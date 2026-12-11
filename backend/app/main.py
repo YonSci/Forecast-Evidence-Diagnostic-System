@@ -18,7 +18,7 @@ from app.config import (
     OCEAN_INCLUDE_PROVISIONAL,
     OCEAN_REFRESH_HOURS,
 )
-from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers
+from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall
 from app.services.ocean import updater as ocean_updater
 
 logger = logging.getLogger(__name__)
@@ -104,6 +104,7 @@ app.include_router(atmospheric.router)
 app.include_router(methodology.router)
 app.include_router(gallery.router)
 app.include_router(drivers.router)
+app.include_router(rainfall.router)
 
 
 @app.get("/api/health", tags=["health"])

@@ -7,6 +7,7 @@ import { AnomalyEvidence } from "./pages/dashboard/AnomalyEvidence";
 import { AtmosphericEvidence } from "./pages/dashboard/AtmosphericEvidence";
 import { OceanicEvidence } from "./pages/dashboard/OceanicEvidence";
 import { OceanicDrivers } from "./pages/dashboard/OceanicDrivers";
+import { EnsoRainfall } from "./pages/dashboard/EnsoRainfall";
 import { EvidenceMatrix } from "./pages/dashboard/EvidenceMatrix";
 import { MapsDiagnostics } from "./pages/dashboard/MapsDiagnostics";
 import { Methodology } from "./pages/dashboard/Methodology";
@@ -24,6 +25,7 @@ export default function App() {
             <Route path="atmospheric" element={<AtmosphericEvidence />} />
             <Route path="oceanic" element={<OceanicEvidence />} />
             <Route path="drivers" element={<OceanicDrivers />} />
+            <Route path="enso-rainfall" element={<EnsoRainfall />} />
             <Route path="matrix" element={<EvidenceMatrix />} />
             <Route path="maps" element={<MapsDiagnostics />} />
             <Route path="methodology" element={<Methodology />} />

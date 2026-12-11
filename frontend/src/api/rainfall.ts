@@ -1,0 +1,92 @@
+// Observed Ethiopian seasonal rainfall by ENSO / IOD phase (CHIRPS):
+// GET /api/rainfall/* (backend/app/routers/rainfall.py).
+import type { EnsoPhase, EnsoStrength } from "./drivers";
+
+export type RainSeason = "belg" | "kiremt" | "ond";
+export type IodPhase = "Positive" | "Neutral" | "Negative";
+export type Grid = (number | null)[][];
+
+export interface RainComposite {
+  season: RainSeason;
+  season_label: string;
+  years: number[];
+  n: number;
+  lats: number[];
+  lons: number[];
+  bounds: [[number, number], [number, number]];
+  /** Mean of the chosen years vs the 1991–2020 normal, %. Null in the dry season (normal < 50 mm) and at sea. */
+  anom_pct: Grid;
+  /** Share of the chosen years below / near / above normal (1991–2020 terciles), %. */
+  p_below: Grid;
+  p_near: Grid;
+  p_above: Grid;
+  ethiopia: {
+    anom_pct: number;
+    below: number;
+    near: number;
+    above: number;
+    area_mostly_below_pct: number;
+    area_mostly_above_pct: number;
+  };
+  base: string;
+  min_clim_mm: number;
+  last_month: string | null;
+  source: string;
+  filter: { enso?: string; min_strength?: string; iod?: string; years?: number[] };
+}
+
+export interface RainHistoryRow {
+  year: number;
+  total: number;
+  anom_pct: number;
+  /** -1 below, 0 near, 1 above normal (1991–2020 terciles). */
+  tercile: -1 | 0 | 1 | null;
+  enso: EnsoPhase | null;
+  strength: EnsoStrength | null;
+  enso_value: number | null;
+  iod: IodPhase | null;
+  dmi: number | null;
+}
+
+export interface RainHistory {
+  season: RainSeason;
+  season_label: string;
+  where: { kind: "ethiopia" | "point"; label: string; lat?: number; lon?: number };
+  normal_mm: number;
+  /** Tercile boundaries as % of normal. */
+  below_pct: number;
+  above_pct: number;
+  base: string;
+  rows: RainHistoryRow[];
+  source: string;
+}
+
+export interface RainAnalogs {
+  window: number;
+  end: string;
+  months: number[];
+  current: { year: number; oni: number[] };
+  upcoming: { season: RainSeason; season_label: string; year: number }[];
+  analogs: {
+    year: number;
+    rmse: number;
+    oni: number[];
+    next: {
+      season: RainSeason;
+      year: number;
+      enso: EnsoPhase | null;
+      strength: EnsoStrength | null;
+      iod: IodPhase | null;
+      eth_anom_pct: number | null;
+      eth_tercile: -1 | 0 | 1 | null;
+    }[];
+  }[];
+  method: string;
+  source: string;
+}
+
+export const RAIN_SEASONS: { key: RainSeason; label: string; short: string }[] = [
+  { key: "belg", label: "Belg (FMAM)", short: "Belg" },
+  { key: "kiremt", label: "Kiremt (JJAS)", short: "Kiremt" },
+  { key: "ond", label: "Bega (OND)", short: "Bega" },
+];

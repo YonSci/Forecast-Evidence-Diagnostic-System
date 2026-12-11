@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, ImageOverlay, GeoJSON, Rectangle, Tooltip, LayersControl, Pane, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, ImageOverlay, GeoJSON, Rectangle, Tooltip, LayersControl, Pane, useMap, useMapEvents, CircleMarker } from "react-leaflet";
 import L from "leaflet";
 import type { LatLngBoundsExpression, LeafletMouseEvent } from "leaflet";
 import type { OverlayInfo, GridResponse } from "../../api/types";
@@ -340,6 +340,11 @@ function GridHoverTooltip({ grid, signed = true }: { grid: GridResponse | null; 
   return null;
 }
 
+function ClickHandler({ onClick }: { onClick: (lat: number, lon: number) => void }) {
+  useMapEvents({ click: (e) => onClick(e.latlng.lat, e.latlng.lng) });
+  return null;
+}
+
 export function AnomalyLeafletMap({
   overlay,
   grid,
@@ -352,6 +357,8 @@ export function AnomalyLeafletMap({
   height,
   hideLegend = false,
   signedValues = true,
+  onMapClick,
+  marker,
 }: {
   overlay: OverlayInfo | null;
   grid?: GridResponse | null;
@@ -380,6 +387,10 @@ export function AnomalyLeafletMap({
   hideLegend?: boolean;
   /** Prefix positive hover values with "+" (anomalies); off for absolute fields. */
   signedValues?: boolean;
+  /** Called with the clicked point (e.g. to show that location's history). */
+  onMapClick?: (lat: number, lon: number) => void;
+  /** A point to mark on the map, [lat, lon]. */
+  marker?: [number, number] | null;
 }) {
   if (!overlay || !overlay.available || !overlay.bounds) {
     return (
@@ -419,6 +430,10 @@ export function AnomalyLeafletMap({
           <FitBounds bounds={bounds} cover={region === "global"} />
           <Graticule bounds={bounds} />
           <GridHoverTooltip grid={grid ?? null} signed={signedValues} />
+          {onMapClick && <ClickHandler onClick={onMapClick} />}
+          {marker && (
+            <CircleMarker center={marker} radius={8} pathOptions={{ color: "#0e1420", weight: 2.5, fillColor: "#ffffff", fillOpacity: 0.9 }} />
+          )}
         </MapContainer>
       </div>
       {!hideLegend && overlay.vmin != null && overlay.vmax != null && (

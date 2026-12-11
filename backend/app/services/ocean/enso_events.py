@@ -13,8 +13,8 @@ Two steps:
 1. NOAA episodes. ONI (rounded to 0.1 °C as NOAA publishes it) at or beyond
    +/-0.5 °C for at least 5 consecutive overlapping seasons is an El Niño /
    La Niña episode, NOAA's own rule.
-2. Each year's Kiremt (June-September) and Belg (February-May) season is
-   classified separately. Its value is the mean of that season's monthly
+2. Each year's Kiremt (June-September), Belg (February-May) and Bega
+   (October-December) season is classified separately. Its value is the mean of that season's monthly
    ONI-basis anomalies. It is El Niño (La Niña) if that value is >= +0.5
    (<= -0.5) and the season overlaps an El Niño (La Niña) episode; anything
    else is neutral. A neutral season that still overlaps an episode (one
@@ -77,6 +77,8 @@ EPISODE_MIN_SEASONS = 5
 SEASONS = {
     "kiremt": {"label": "Kiremt", "months_label": "JJAS", "name": "June–September", "months": [6, 7, 8, 9]},
     "belg": {"label": "Belg", "months_label": "FMAM", "name": "February–May", "months": [2, 3, 4, 5]},
+    # October-December: Bega, the main rains of southern and south-eastern Ethiopia (Deyr / Hagaya).
+    "ond": {"label": "Bega", "months_label": "OND", "name": "October–December", "months": [10, 11, 12]},
 }
 _MONTH_INITIALS = "JFMAMJJASOND"
 

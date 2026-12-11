@@ -75,10 +75,13 @@ export function renderRaster(
   lons: number[],
   bounds: [[number, number], [number, number]],
   scale: BinScale,
+  /** Image pixels per grid column: 2 suits the wide SST grids; a small
+   * national grid needs more, or the browser's smoothing blurs the cells. */
+  pxPerCell = 2,
 ): string {
   const [[south], [north]] = bounds;
   const dLat = lats.length > 1 ? lats[1] - lats[0] : 0.5;
-  const width = Math.min(lons.length * 2, 1600);
+  const width = Math.min(lons.length * pxPerCell, 1600);
   const lonSpanRad = ((lons[lons.length - 1] - lons[0] + (lons[1] - lons[0])) * Math.PI) / 180;
   const yN = mercY(north);
   const yS = mercY(south);

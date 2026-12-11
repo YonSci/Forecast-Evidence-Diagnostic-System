@@ -8,6 +8,7 @@ import type { IndexBox } from "./AnomalyLeafletMap";
 import { ANOMALY_SCALE, SST_SCALE, renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { Pill } from "../ui/Pill";
+import { BinnedLegend } from "./BinnedLegend";
 import { signed } from "../../lib/oceanFormat";
 
 type Field = "anom" | "sst";
@@ -50,28 +51,6 @@ function inYear(iso: string, year: number): string {
   const [, mm, dd] = iso.split("-");
   const day = mm === "02" && dd === "29" && !isLeap(year) ? "28" : dd;
   return `${year}-${mm}-${day}`;
-}
-
-function BinnedLegend({ scale, field }: { scale: BinScale; field: Field }) {
-  const label = (v: number) => (scale.signed ? signed(v, Number.isInteger(v) ? 0 : 1) : String(v));
-  return (
-    <div className="binned-legend" aria-label="Color scale">
-      <div className="binned-legend-title">
-        {field === "anom" ? "SST anomaly vs 1991–2020 (°C); within ±0.5 °C left clear" : "Sea surface temperature (°C)"}
-      </div>
-      <div className="binned-legend-row">
-        {scale.colors.map((c, i) => (
-          <div key={i} className="binned-legend-cell">
-            <span
-              className="binned-legend-swatch"
-              style={i === scale.clearBin ? { background: "var(--surface)", outline: "1px solid var(--hairline)", outlineOffset: -1 } : { background: c }}
-            />
-            {i < scale.edges.length && <span className="binned-legend-tick">{label(scale.edges[i])}</span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function YearMap({
@@ -355,7 +334,7 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
         ))}
       </div>
       <div className="leaflet-map-card" style={{ marginTop: 10 }}>
-        <BinnedLegend scale={scale} field={field} />
+        <BinnedLegend scale={scale} title={field === "anom" ? "SST anomaly vs 1991–2020 (°C); within ±0.5 °C left clear" : "Sea surface temperature (°C)"} />
       </div>
 
       {domainBoxes.length > 0 && (

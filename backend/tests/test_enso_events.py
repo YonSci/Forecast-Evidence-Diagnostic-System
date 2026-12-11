@@ -107,7 +107,7 @@ def test_endpoint_serves_seed(monkeypatch, tmp_path):
     r = TestClient(app).get("/api/drivers/enso-events")
     assert r.status_code == 200
     body = r.json()
-    assert body["from_seed"] is True and set(body["seasons"]) == {"kiremt", "belg"}
+    assert body["from_seed"] is True and set(body["seasons"]) == {"kiremt", "belg", "ond"}
     y1997 = next(y for y in body["years"] if y["year"] == 1997)
     assert y1997["kiremt"]["phase"] == "El Niño"
 

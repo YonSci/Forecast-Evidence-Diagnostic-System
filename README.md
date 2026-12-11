@@ -106,6 +106,14 @@ official ENSO alert status, and how past events of similar strength wound down),
 comparison** chart (the current ONI against chosen past events, lined up by calendar year or
 by event start) and **What usually followed** (the next Belg and Kiremt after past El Niño or
 La Niña Kiremts).
+**ENSO & Rainfall tab** (`/api/rainfall/*`) — observed CHIRPS v2.0 rainfall (0.25°, 1981 on)
+for every Belg (FMAM), Kiremt (JJAS) and Bega (OND) season, grouped by that season's ENSO
+phase (NOAA ONI) and IOD phase (season-mean DMI beyond ±0.4 °C): maps of the change from the
+1991–2020 normal and of the share of years below / above normal, any location's rainfall in
+every year with odds by ENSO × IOD, and the past years whose recent ONI path best matches this
+year's. The data file `backend/app/static_data/rainfall/chirps_seasonal_eth.nc` is built by
+`scripts/34_build_chirps_seasonal.py` (downloads CHIRPS from the IRI Data Library, ~5 min);
+re-run it with `--refresh` after each season to add the new one, and commit the file.
 The live cache is
 written to `backend/app/runtime_data/oceanic/` (gitignored). Until the first check finishes
 on a fresh deploy, the API serves the committed snapshot in

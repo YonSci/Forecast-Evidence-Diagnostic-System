@@ -100,7 +100,8 @@ def refresh() -> dict:
 @router.get("/enso-events")
 def get_enso_events() -> dict:
     """Historical El Niño / La Niña / neutral years since 1950, classified
-    separately for Kiremt (June-September) and Belg (February-May), plus
+    separately for Kiremt (June-September), Belg (February-May) and Bega
+    (October-December), plus
     NOAA's ONI episodes. Re-checked with the indices every
     OCEAN_REFRESH_HOURS hours."""
     data = enso_events.load_events()
