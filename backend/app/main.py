@@ -1,4 +1,6 @@
+import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,17 +14,43 @@ from app.config import (
     ATMOS_PUBLICATION_COMPARISON_DIR,
     GALLERY_DIR,
     FRONTEND_ORIGIN_DEFAULT,
+    OCEAN_INCLUDE_PROVISIONAL,
+    OCEAN_REFRESH_HOURS,
 )
-from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery
+from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers
+from app.services.ocean import updater as ocean_updater
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Observed ENSO/IOD indices re-check NOAA in a daemon thread. Note: with
+    # several uvicorn workers each would run its own scheduler -- this app is
+    # deployed as a single worker (render.yaml).
+    if OCEAN_REFRESH_HOURS > 0:
+        drivers.scheduler = ocean_updater.OceanIndexScheduler(
+            interval_hours=OCEAN_REFRESH_HOURS,
+            include_provisional=OCEAN_INCLUDE_PROVISIONAL,
+        )
+        drivers.scheduler.start()
+        logger.info("Observed ocean indices: auto-update every %.1f h", OCEAN_REFRESH_HOURS)
+    yield
+    if drivers.scheduler is not None:
+        drivers.scheduler.stop()
+        drivers.scheduler = None
+
 
 app = FastAPI(
     title="Forecast Evidence and Diagnostic System API",
     description=(
         "Serves NMME/ERA5/CFSv2-derived rainfall, temperature, and circulation "
         "diagnostics for Ethiopia's Kiremt/JJAS 2026 rainfall outlook, across "
-        "three real NMME initialization cycles (May, June, July 2026)."
+        "three real NMME initialization cycles (May, June, July 2026), plus "
+        "live observed ENSO/IOD indices from NOAA (/api/drivers)."
     ),
-    version="1.0.0",
+    version="1.1.0",
+    lifespan=lifespan,
 )
 
 # FRONTEND_ORIGIN can be a single origin or a comma-separated list (e.g. a
@@ -34,7 +62,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
     allow_credentials=False,
-    allow_methods=["GET"],
+    # POST only for /api/drivers/refresh ("Check for updates").
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -70,6 +99,7 @@ app.include_router(oceanic.router)
 app.include_router(atmospheric.router)
 app.include_router(methodology.router)
 app.include_router(gallery.router)
+app.include_router(drivers.router)
 
 
 @app.get("/api/health", tags=["health"])
@@ -77,7 +107,11 @@ def health() -> dict:
     # "service" is a distinguishing marker, not just a generic {"status":"ok"} --
     # useful when something else is already listening on the expected port
     # (e.g. another local API) and would otherwise look "healthy" too.
-    return {"status": "ok", "service": "forecast-evidence-api"}
+    return {
+        "status": "ok",
+        "service": "forecast-evidence-api",
+        "ocean_indices_available": ocean_updater.has_indices(),
+    }
 
 
 @app.get("/", tags=["health"])

@@ -3,3 +3,8 @@ uvicorn[standard]==0.34.0
 pandas==2.2.3
 pydantic==2.10.4
 python-multipart==0.0.20
+# Observed ENSO/IOD monitor (app/services/ocean/): ERSSTv5 / OISST subsets
+# over OPeNDAP need xarray + a DAP-enabled netCDF4 (the PyPI wheels are).
+numpy==2.2.6
+xarray==2025.6.1
+netCDF4==1.7.2

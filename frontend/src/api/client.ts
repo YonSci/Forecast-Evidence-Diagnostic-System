@@ -22,9 +22,17 @@ async function getJson<T>(path: string, params?: Record<string, string | undefin
   return (await res.json()) as T;
 }
 
+async function postJson<T>(path: string): Promise<T> {
+  const res = await fetch(new URL(path, API_BASE).toString(), { method: "POST" });
+  if (!res.ok) {
+    throw new ApiError(`Request to ${path} failed with ${res.status}`, res.status);
+  }
+  return (await res.json()) as T;
+}
+
 /** Absolute URL for a backend-relative path such as /static/overlays/... */
 export function assetUrl(path: string): string {
   return new URL(path, API_BASE).toString();
 }
 
-export { API_BASE, getJson };
+export { API_BASE, getJson, postJson };

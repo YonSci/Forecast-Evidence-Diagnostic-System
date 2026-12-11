@@ -4,6 +4,7 @@ System API. Mirrors the REGION_META / INIT_META / VARIABLE_META / DOMAINS
 definitions already validated in the project's scripts (04, 05, 15, 19, 21)
 and in the earlier HTML-artifact build of this dashboard.
 """
+import os
 from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parent
@@ -15,6 +16,20 @@ ATMOS_OVERLAYS_DIR = STATIC_DATA / "atmos_overlays"
 ATMOS_PUBLICATION_DIR = STATIC_DATA / "atmos_publication"
 ATMOS_PUBLICATION_COMPARISON_DIR = STATIC_DATA / "atmos_publication_comparison"
 GALLERY_DIR = STATIC_DATA / "gallery"
+
+# --- Observed ocean-driver monitor (app/services/ocean/) -------------------
+# The live cache is written at runtime, so it lives outside the tracked
+# static_data/ tree (gitignored). OCEAN_SEED_DIR holds a committed snapshot
+# that is served until the first successful NOAA check after a fresh deploy
+# (Render's disk is wiped on every restart).
+OCEAN_SEED_DIR = STATIC_DATA / "oceanic"
+OCEAN_DATA_DIR = Path(os.environ.get("OCEAN_DATA_DIR", str(APP_ROOT / "runtime_data" / "oceanic")))
+# Hours between background NOAA checks; 0 disables the scheduler.
+OCEAN_REFRESH_HOURS = float(os.environ.get("OCEAN_REFRESH_HOURS", "6"))
+OCEAN_INCLUDE_PROVISIONAL = os.environ.get("OCEAN_INCLUDE_PROVISIONAL", "1").strip().lower() not in ("0", "false", "no")
+# The refresh endpoint is public: a manual "Check for updates" within this
+# many seconds of the previous check is refused instead of hitting NOAA again.
+OCEAN_MANUAL_COOLDOWN_S = float(os.environ.get("OCEAN_MANUAL_COOLDOWN_S", "60"))
 
 # Same four regions used throughout scripts 04/15/19/21 and the dashboard's
 # region selector.

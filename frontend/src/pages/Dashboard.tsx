@@ -6,6 +6,7 @@ const TABS: { to: string; label: string; icon: string }[] = [
   { to: "anomaly", label: "Anomaly Evidence", icon: '<path d="M12 3v11"/><path d="M7 9l5 5 5-5"/><path d="M5 21h14"/>' },
   { to: "atmospheric", label: "Atmospheric Evidence", icon: '<path d="M3 10c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/><path d="M3 16c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/>' },
   { to: "oceanic", label: "Oceanic Evidence", icon: '<path d="M2 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6-1"/><circle cx="17" cy="6" r="3"/>' },
+  { to: "drivers", label: "Oceanic Drivers", icon: '<path d="M3 17l5-6 4 3 5-7 4 4"/><circle cx="21" cy="11" r="0.6"/><path d="M3 21h18"/>' },
   { to: "matrix", label: "Integrated Evidence Matrix", icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' },
   { to: "maps", label: "Maps & Diagnostics", icon: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 4-5 5 4"/>' },
   { to: "methodology", label: "Methodology & Data", icon: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' },

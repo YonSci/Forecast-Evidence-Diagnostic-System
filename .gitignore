@@ -26,6 +26,9 @@ frontend/.env.*.local
 # Backend
 backend/.env
 backend/__pycache__/
+# Live observed-ocean-index cache, rewritten at runtime (the committed seed
+# snapshot lives in backend/app/static_data/oceanic/).
+backend/app/runtime_data/
 
 # OS / editor
 .DS_Store

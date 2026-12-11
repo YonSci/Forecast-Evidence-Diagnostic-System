@@ -38,7 +38,12 @@ const ENDPOINTS: { group: string; items: EndpointDoc[] }[] = [
   },
   {
     group: "Oceanic",
-    items: [{ method: "GET", path: "/api/oceanic/sst-proxy", desc: "Nino3.4 / IOD-West / IOD-East / DMI proxies from NMME tmpsfc, with classification." }],
+    items: [
+      { method: "GET", path: "/api/oceanic/sst-proxy", desc: "Nino3.4 / IOD-West / IOD-East / DMI proxies from NMME tmpsfc, with classification." },
+      { method: "GET", path: "/api/drivers/indices", desc: "Observed monthly ENSO/IOD indices from NOAA (CPC Niño, ERSSTv5 IOD/DMI) since 1982, an OISST month-to-date provisional value, the derived ENSO/IOD state, and update status." },
+      { method: "GET", path: "/api/drivers/status", desc: "When NOAA was last checked, the result, whether a check is running, and when the next automatic check (every 6 h) is due." },
+      { method: "POST", path: "/api/drivers/refresh", desc: "Start a NOAA check now in the background (refused while one runs or within 60 s of the last). Poll /api/drivers/status for the result." },
+    ],
   },
   {
     group: "Methodology & assets",
@@ -92,7 +97,8 @@ export function Docs() {
           <p>
             The data itself comes from a Python pipeline (CPC NMME downloads, ERA5 climatology, CFSv2 NOMADS extraction,
             anomaly computation, evidence scoring) that runs independently of this web app; the API layer is a thin,
-            read-only surface over its outputs.
+            read-only surface over its outputs. The one exception is the Oceanic Drivers tab: the API itself fetches
+            NOAA&apos;s observed ENSO/IOD indices and re-checks for new data every 6 hours in a background thread.
           </p>
 
           <h2>API reference</h2>

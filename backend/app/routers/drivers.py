@@ -1,0 +1,94 @@
+"""Observed ocean drivers (ENSO / IOD) -- the one live-updating part of the API.
+
+Everything else this API serves is a fixed NMME/ERA5/CFSv2 snapshot curated
+into static_data/. These endpoints instead serve NOAA's observed indices,
+which a background thread (app/services/ocean/updater.py, started from the
+app lifespan in app/main.py) re-checks every OCEAN_REFRESH_HOURS hours.
+"""
+from __future__ import annotations
+
+import threading
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, HTTPException
+
+from app.config import OCEAN_INCLUDE_PROVISIONAL, OCEAN_MANUAL_COOLDOWN_S, OCEAN_REFRESH_HOURS
+from app.services.ocean import updater
+
+router = APIRouter(prefix="/api/drivers", tags=["oceanic drivers (observed)"])
+
+# Set by app.main's lifespan when OCEAN_REFRESH_HOURS > 0.
+scheduler: updater.OceanIndexScheduler | None = None
+
+
+def _status() -> dict:
+    status = updater.load_status()
+    status["auto_update_enabled"] = scheduler is not None
+    status["refresh_interval_hours"] = OCEAN_REFRESH_HOURS
+    next_check = scheduler.next_check if scheduler else None
+    status["next_check"] = next_check.isoformat(timespec="seconds") if next_check else None
+    return status
+
+
+def _seconds_since_last_check(status: dict) -> float | None:
+    last = status.get("last_checked")
+    if not last:
+        return None
+    try:
+        return (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds()
+    except ValueError:
+        return None
+
+
+@router.get("/indices")
+def get_indices() -> dict:
+    """Monthly observed ENSO / IOD indices (Nino 1+2, 3, 3.4, 4, IOD West,
+    IOD East, DMI) from 1982 to the latest released month, as anomalies vs
+    1991-2020, plus an OISST month-to-date provisional value for the next
+    month and the derived ENSO / IOD state. `status` says when NOAA was last
+    checked and when the next automatic check is due."""
+    data = updater.load_indices()
+    if data is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "Observed ocean indices have not been fetched yet. They download automatically a few "
+                "seconds after the API starts (needs internet access to NOAA), or run "
+                "`python scripts/update_ocean_indices.py` from backend/."
+            ),
+        )
+    data["status"] = _status()
+    return data
+
+
+@router.get("/status")
+def get_status() -> dict:
+    return _status()
+
+
+@router.post("/refresh", status_code=202)
+def refresh() -> dict:
+    """Start a check for new NOAA data now. Runs in the background: poll
+    GET /api/drivers/status until `refreshing` is false and `last_checked`
+    has moved. Refused while a check is running, or within
+    OCEAN_MANUAL_COOLDOWN_S of the previous one."""
+    status = _status()
+    if status.get("refreshing"):
+        return {"accepted": False, "detail": "A check is already running.", "status": status}
+    since = _seconds_since_last_check(status)
+    if since is not None and since < OCEAN_MANUAL_COOLDOWN_S:
+        return {
+            "accepted": False,
+            "detail": f"NOAA was checked {int(since)} s ago; try again in {int(OCEAN_MANUAL_COOLDOWN_S - since) + 1} s.",
+            "status": status,
+        }
+    if scheduler is not None:
+        scheduler.trigger_now()
+    else:
+        threading.Thread(
+            target=updater.update_ocean_indices,
+            kwargs={"include_provisional": OCEAN_INCLUDE_PROVISIONAL},
+            name="ocean-index-manual-refresh",
+            daemon=True,
+        ).start()
+    return {"accepted": True, "status": status}

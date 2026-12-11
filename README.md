@@ -85,6 +85,22 @@ jet core and pathway it writes to `outputs/tables/`, and will otherwise render t
 without the pathway line. `31` prints a loud banner if it built the climatology from fewer
 than all thirty years.
 
+**Observed ocean drivers (Oceanic Drivers tab)** — the one part of the API that updates
+itself. It serves NOAA's observed ENSO/IOD indices: CPC monthly Niño indices, IOD West/East
+and DMI computed from ERSSTv5, and an OISST month-to-date provisional value. A background
+thread started with the API re-checks NOAA every 6 hours (`OCEAN_REFRESH_HOURS`, `0` turns it
+off). The dashboard's **Check for updates** button calls `POST /api/drivers/refresh`, which
+is refused within 60 s of the previous check (`OCEAN_MANUAL_COOLDOWN_S`). The live cache is
+written to `backend/app/runtime_data/oceanic/` (gitignored). Until the first check finishes
+on a fresh deploy, the API serves the committed snapshot in
+`backend/app/static_data/oceanic/`. To refresh that snapshot by hand:
+
+```bash
+cd backend
+python scripts/update_ocean_indices.py --write-seed   # ~40 s, needs internet access to NOAA
+python -m pytest                                      # needs requirements-dev.txt
+```
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

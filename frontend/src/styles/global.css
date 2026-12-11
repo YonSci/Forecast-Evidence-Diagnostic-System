@@ -201,7 +201,7 @@ table.data-table th {
 table.data-table th:hover { color: var(--ink); }
 table.data-table td { padding: 9px 12px; border-bottom: 1px solid var(--hairline); color: var(--ink-2); vertical-align: top; }
 table.data-table tr:hover td { background: var(--surface-3); }
-table.data-table td.num { font-family: var(--mono); text-align: right; color: var(--ink); }
+table.data-table td.num { font-family: var(--mono); text-align: right; color: var(--ink); white-space: nowrap; }
 table.data-table td.diag { color: var(--ink); font-weight: 600; }
 
 /* ---- domain / methodology tables ---- */
@@ -271,6 +271,42 @@ table.data-table td.diag { color: var(--ink); font-weight: 600; }
 .endpoint-card .path { font-family: var(--mono); font-size: 0.88rem; color: var(--accent); }
 .endpoint-card .desc { font-size: 0.86rem; color: var(--ink-2); margin-top: 6px; }
 
+/* ---- observed oceanic drivers ---- */
+.btn-sm { padding: 7px 14px; font-size: 0.84rem; border-radius: 7px; }
+.btn:disabled { opacity: 0.65; cursor: default; transform: none; box-shadow: none; }
+.drivers-status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px;
+  background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius);
+  padding: 12px 18px; font-size: 0.85rem; color: var(--ink-2);
+}
+.drivers-status b { color: var(--ink); }
+.drivers-status-action { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.drivers-status-error { flex-basis: 100%; color: var(--critical); }
+.drivers-states { grid-template-columns: 1fr 1fr; margin-top: 18px; }
+.state-card {
+  background: var(--surface); border: 1px solid var(--hairline); border-left: 4px solid var(--neutral-ev);
+  border-radius: var(--radius); padding: 18px 20px;
+}
+.state-card.state-warm { border-left-color: #b8292a; }
+.state-card.state-cool { border-left-color: #1757ac; }
+.state-title { font-family: var(--mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.state-phase { font-family: var(--serif); font-size: 1.45rem; font-weight: 600; margin-top: 4px; }
+.state-headline { font-size: 0.95rem; color: var(--ink); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.state-card p { font-size: 0.82rem; color: var(--ink-2); margin-top: 6px; }
+.state-foot { margin-top: 12px; }
+.drivers-range-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.drivers-range-row h3 { font-size: 1rem; font-family: var(--sans); font-weight: 700; }
+.series-toggle { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: -4px 0 6px; font-size: 0.82rem; color: var(--ink-2); }
+.series-toggle label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.series-swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.heat-scroll { margin-bottom: 22px; }
+table.heat-table { border-collapse: separate; border-spacing: 2px; font-family: var(--mono); font-size: 0.74rem; padding: 8px; }
+.heat-table th { font-weight: 600; color: var(--muted); padding: 4px 6px; white-space: nowrap; font-size: 0.68rem; }
+.heat-table td { text-align: center; padding: 6px 4px; min-width: 52px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.heat-table .heat-row-label { text-align: left; color: var(--ink); font-family: var(--sans); font-size: 0.8rem; }
+.heat-table .heat-prov, .heat-table .heat-prov-head { font-style: italic; }
+.heat-table .heat-prov { outline: 1px dashed var(--neutral-ev); outline-offset: -3px; }
+
 /* ---- misc / chart tooltip ---- */
 .recharts-tooltip-wrapper { z-index: 60; }
 .chart-tooltip {
@@ -280,7 +316,8 @@ table.data-table td.diag { color: var(--ink); font-weight: 600; }
 .chart-tooltip b { display: block; margin-bottom: 2px; }
 
 @media (max-width: 980px) {
-  .grid-2 { grid-template-columns: 1fr; }
+  .grid-2, .drivers-states { grid-template-columns: 1fr; }
+  .drivers-status-action { margin-left: 0; }
   .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
   .pillars, .howitworks { grid-template-columns: 1fr; }
   .map-grid { grid-template-columns: 1fr; }
