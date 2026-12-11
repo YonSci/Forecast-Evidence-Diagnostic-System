@@ -26,6 +26,9 @@ frontend/.env.*.local
 # Backend
 backend/.env
 backend/__pycache__/
+backend/.cache/
+.pytest_cache/
+*.json.tmp
 
 # OS / editor
 .DS_Store
