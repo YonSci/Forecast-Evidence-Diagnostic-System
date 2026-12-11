@@ -122,9 +122,74 @@ export interface EnsoEpisode {
   peak_season: string;
   strength: EnsoStrength;
   ongoing: boolean;
+  /** Centre month of the peak ONI season, "YYYY-MM". */
+  peak_month: string;
+}
+
+export type EnsoStageKey = "neutral" | "emerging" | "onset" | "growing" | "peak" | "decaying" | "ended";
+
+export interface EnsoStage {
+  phase: EnsoPhase;
+  strength: EnsoStrength | null;
+  oni: { season: string; month: string; value: number };
+  monthly: { month: string; value: number };
+  weekly: { week: string; value: number } | null;
+  /** ONI change over the last 3 months, °C. */
+  trend_3mo: number | null;
+  consecutive_seasons: number;
+  threshold: number;
+  stage: EnsoStageKey;
+  stage_label: string;
+  episode: {
+    name: string;
+    phase: Exclude<EnsoPhase, "Neutral">;
+    start: string;
+    start_season: string;
+    end: string;
+    end_season: string;
+    ongoing: boolean;
+    peak: number;
+    peak_season: string;
+    strength: EnsoStrength;
+    months_since_start: number;
+  } | null;
+  /** How completed past episodes of this phase and similar strength wound down. */
+  typical: {
+    phase: Exclude<EnsoPhase, "Neutral">;
+    min_abs_peak: number;
+    n: number;
+    episodes: string[];
+    median_months_peak_to_neutral: number;
+    range_months_peak_to_neutral: [number, number];
+    median_length_seasons: number;
+    followed_by_opposite_within_12mo: string[];
+  } | null;
+}
+
+export interface EnsoWeekly {
+  week: string;
+  value: number;
+  sst: number;
+  recent: { week: string; value: number }[];
+  basis: string;
+  url: string;
+}
+
+export interface EnsoAlert {
+  status: string;
+  synopsis: string | null;
+  issued: string | null;
+  next_update: string | null;
+  url: string;
 }
 
 export interface EnsoEvents {
+  /** Optional: absent in a cache written before the event tracker existed. */
+  stage?: EnsoStage;
+  weekly?: EnsoWeekly | null;
+  alert?: EnsoAlert | null;
+  /** ONI by centre month, contiguous from `start`. */
+  oni_series?: { start: string; values: (number | null)[] };
   latest_month: string;
   latest_oni: { season: string; value: number };
   seasons: Record<EnsoSeasonKey, { label: string; months_label: string; name: string; months: number[] }>;

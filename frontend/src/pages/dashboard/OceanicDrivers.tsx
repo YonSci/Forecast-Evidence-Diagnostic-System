@@ -9,6 +9,9 @@ import { IndexHistoryChart } from "../../components/charts/IndexHistoryChart";
 import { SstMapCompare } from "../../components/maps/SstMapCompare";
 import type { YearPick } from "../../components/maps/SstMapCompare";
 import { EnsoYears } from "../../components/drivers/EnsoYears";
+import { EnsoTracker } from "../../components/drivers/EnsoTracker";
+import { EnsoEventCompare } from "../../components/drivers/EnsoEventCompare";
+import { EnsoAfterEvents } from "../../components/drivers/EnsoAfterEvents";
 import { useFetch } from "../../hooks/useFetch";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
@@ -469,6 +472,22 @@ export function OceanicDrivers() {
         />
       </div>
 
+      {events.data?.stage && (
+        <>
+          <div className="card-head" style={{ marginTop: 30 }}>
+            <h3>ENSO event tracker</h3>
+            <span className="hint">NOAA CPC ONI, weekly OISST Niño 3.4 and the official ENSO alert</span>
+          </div>
+          <EnsoTracker data={events.data} />
+
+          <div className="card-head" style={{ marginTop: 30 }}>
+            <h3>This event against past events</h3>
+            <span className="hint">ONI (3-month running mean of Niño 3.4), °C</span>
+          </div>
+          <EnsoEventCompare data={events.data} />
+        </>
+      )}
+
       <div className="card-head" style={{ marginTop: 30, scrollMarginTop: 150 }} ref={mapsRef}>
         <h3>SST maps: this year against past events</h3>
         <span className="hint">NOAA OISST v2.1, any week or month since Sept 1981</span>
@@ -480,7 +499,14 @@ export function OceanicDrivers() {
         <span className="hint">NOAA Oceanic Niño Index, Kiremt and Belg classified separately</span>
       </div>
       {events.data ? (
-        <EnsoYears data={events.data} season={ensoSeason} onSeason={setEnsoSeason} onPickYear={pickYear} />
+        <>
+          <EnsoYears data={events.data} season={ensoSeason} onSeason={setEnsoSeason} onPickYear={pickYear} />
+          <div className="card-head" style={{ marginTop: 30 }}>
+            <h3>What usually followed</h3>
+            <span className="hint">The next Belg and Kiremt after past El Niño or La Niña Kiremts</span>
+          </div>
+          <EnsoAfterEvents data={events.data} />
+        </>
       ) : events.error ? (
         <p className="hint">The ENSO year list isn&apos;t available right now ({events.error}).</p>
       ) : (

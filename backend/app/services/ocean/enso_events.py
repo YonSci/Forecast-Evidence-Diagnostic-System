@@ -22,12 +22,25 @@ Two steps:
 
 Strength follows the season value: weak 0.5-0.9, moderate 1.0-1.4, strong
 1.5-1.9, very strong >= 2.0 °C.
+
+Also here, for the event tracker on the Oceanic Drivers tab:
+
+* `stage` -- where the current (or just-ended) event is in its life cycle,
+  from the ONI and its 3-month change, plus how past events of the same
+  phase and similar strength wound down;
+* `weekly` -- CPC's latest weekly OISST Niño 3.4 (wksst9120.for, 1991-2020
+  base), the freshest reading for the gauge;
+* `alert` -- NOAA's official ENSO Alert System status and synopsis, read
+  from CPC's monthly ENSO diagnostic discussion;
+* `oni_series` -- the full ONI by centre month, for the event comparison.
 """
 from __future__ import annotations
 
+import html
 import io
 import json
 import logging
+import re
 import threading
 import urllib.request
 from datetime import datetime, timezone
@@ -43,6 +56,19 @@ logger = logging.getLogger(__name__)
 
 CPC_ONI_URL = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
 CPC_ONI_MONTHLY_URL = "https://www.cpc.ncep.noaa.gov/data/indices/detrend.nino34.ascii.txt"
+CPC_WEEKLY_URL = "https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for"
+CPC_DISCUSSION_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml"
+# ONI change over 3 months (°C) that counts as growing / decaying.
+STAGE_TREND_C = 0.3
+STAGE_LABELS = {
+    "neutral": "ENSO-neutral",
+    "emerging": "Emerging",
+    "onset": "Onset",
+    "growing": "Growing",
+    "peak": "Near peak",
+    "decaying": "Decaying",
+    "ended": "Just ended",
+}
 EVENTS_PATH = OCEAN_DATA_DIR / "enso_events.json"
 SEED_PATH = OCEAN_SEED_DIR / "enso_events.json"
 SCHEMA_VERSION = 1
@@ -128,6 +154,7 @@ def find_episodes(oni_series: pd.Series, threshold: float = ENSO_THRESHOLD, min_
                     "seasons": int(j - i),
                     "peak": float(seg[peak_at]),
                     "peak_season": season_label(peak_at),
+                    "peak_month": peak_at.strftime("%Y-%m"),
                     "strength": _strength(float(seg[peak_at])),
                     "ongoing": bool(end == last),
                 })
@@ -158,8 +185,184 @@ def classify_season(monthly: pd.Series, episodes: list[dict], year: int, season:
     return out
 
 
-def build_events(monthly: pd.Series, series: pd.Series) -> dict:
-    """`monthly`: parse_cpc_monthly(); `series`: parse_cpc_oni()."""
+_WEEK_RE = re.compile(r"^\s*(\d{2}[A-Za-z]{3}\d{4})\s+(.*)$")
+_NUM_RE = re.compile(r"-?\d+\.\d")
+
+
+def parse_cpc_weekly(text: str, keep: int = 13) -> dict:
+    """CPC wksst9120.for -> the latest `keep` weekly Niño 3.4 anomalies.
+    Columns can run together ("20.6-0.1"), so numbers are matched, not split."""
+    rows = []
+    for line in text.splitlines():
+        m = _WEEK_RE.match(line)
+        if not m:
+            continue
+        nums = [float(x) for x in _NUM_RE.findall(m.group(2))]
+        if len(nums) != 8:
+            continue
+        week = datetime.strptime(m.group(1), "%d%b%Y").date()
+        rows.append({"week": week.isoformat(), "sst": nums[4], "value": nums[5]})
+    if not rows:
+        raise ValueError("No weeks found in the CPC weekly Niño file")
+    last = rows[-1]
+    return {
+        "week": last["week"],
+        "value": last["value"],
+        "sst": last["sst"],
+        "recent": [{"week": r["week"], "value": r["value"]} for r in rows[-keep:]],
+        "basis": "OISST v2.1 weekly Niño 3.4 anomaly vs 1991–2020 (week centred on the date)",
+        "url": CPC_WEEKLY_URL,
+    }
+
+
+def _date_iso(text: str | None) -> str | None:
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, "%d %B %Y").date().isoformat()
+    except ValueError:
+        return None
+
+
+def parse_enso_discussion(page: str) -> dict:
+    """NOAA's ENSO Alert System status, synopsis and issue / next-update dates
+    from CPC's ENSO diagnostic discussion page."""
+    txt = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page)))
+    m = re.search(r"ENSO Alert System Status:\s*(.+?)\s*(?:Synopsis:|$)", txt)
+    if not m or len(m.group(1)) > 80:
+        raise ValueError("ENSO Alert System Status not found in the CPC discussion")
+    syn = re.search(r"Synopsis:\s*(.+?\.)(?=\s+[A-Z]|$)", txt)
+    issued = re.search(r"issued by [^0-9]*?(\d{1,2} [A-Z][a-z]+ \d{4})", txt)
+    nxt = re.search(r"next ENSO[^.]*?scheduled for (\d{1,2} [A-Z][a-z]+ \d{4})", txt, re.I)
+    return {
+        "status": m.group(1).strip(" .-–"),
+        "synopsis": syn.group(1).strip() if syn else None,
+        "issued": _date_iso(issued.group(1) if issued else None),
+        "next_update": _date_iso(nxt.group(1) if nxt else None),
+        "url": CPC_DISCUSSION_URL,
+    }
+
+
+def _months_between(a: str | pd.Timestamp, b: str | pd.Timestamp) -> int:
+    a, b = pd.Timestamp(a), pd.Timestamp(b)
+    return (b.year - a.year) * 12 + (b.month - a.month)
+
+
+def decay_stats(episodes: list[dict], phase: str, min_abs_peak: float) -> dict | None:
+    """How completed past episodes of `phase` with |peak| >= min_abs_peak
+    wound down: months from the peak season to the first neutral season,
+    total length, and how many were followed by the opposite phase within
+    12 months of ending."""
+    done = [e for e in episodes if e["phase"] == phase and not e["ongoing"] and abs(e["peak"]) >= min_abs_peak]
+    if not done:
+        return None
+    to_neutral = [_months_between(e["peak_month"], e["end"]) + 1 for e in done]
+    opposite = "La Niña" if phase == "El Niño" else "El Niño"
+    followed = [
+        e["name"] for e in done
+        if any(o["phase"] == opposite and 0 < _months_between(e["end"], o["start"]) <= 12 for o in episodes)
+    ]
+    return {
+        "phase": phase,
+        "min_abs_peak": min_abs_peak,
+        "n": len(done),
+        "episodes": [e["name"] for e in done],
+        "median_months_peak_to_neutral": float(np.median(to_neutral)),
+        "range_months_peak_to_neutral": [int(min(to_neutral)), int(max(to_neutral))],
+        "median_length_seasons": float(np.median([e["seasons"] for e in done])),
+        "followed_by_opposite_within_12mo": followed,
+    }
+
+
+def _episode_brief(e: dict, now: pd.Timestamp) -> dict:
+    return {
+        "name": e["name"], "phase": e["phase"], "start": e["start"], "start_season": e["start_season"],
+        "end": e["end"], "end_season": e["end_season"], "ongoing": e["ongoing"],
+        "peak": e["peak"], "peak_season": e["peak_season"], "strength": e["strength"],
+        "months_since_start": _months_between(e["start"], now),
+    }
+
+
+def event_stage(series: pd.Series, monthly: pd.Series, episodes: list[dict], weekly: dict | None = None,
+                threshold: float = ENSO_THRESHOLD) -> dict:
+    """Where ENSO is in an event's life cycle right now.
+
+    onset    ONI beyond threshold for fewer than 5 seasons (not yet a NOAA episode)
+    growing  in an episode, ONI moved >= STAGE_TREND_C further from zero over 3 months
+    decaying in an episode, ONI moved >= STAGE_TREND_C towards zero, or is falling
+             and already 20% below the episode's peak
+    peak     in an episode, neither of the above
+    ended    ONI neutral, an episode ended within the last 3 months
+    emerging ONI neutral but the latest weekly Niño 3.4 is beyond threshold
+    neutral  otherwise
+    """
+    t = series.index[-1]
+    v = float(series.iloc[-1])
+    sign = 1 if v >= threshold else -1 if v <= -threshold else 0
+    prev = series.get(t - pd.DateOffset(months=3))
+    trend = round(v - float(prev), 2) if prev is not None and not pd.isna(prev) else None
+    n = 0
+    if sign:
+        for x in series.values[::-1]:
+            if sign * x >= threshold:
+                n += 1
+            else:
+                break
+    m_last = monthly.dropna()
+    out = {
+        "phase": {1: "El Niño", -1: "La Niña"}.get(sign, "Neutral"),
+        "strength": _strength(v) if sign else None,
+        "oni": {"season": season_label(t), "month": t.strftime("%Y-%m"), "value": v},
+        "monthly": {"month": m_last.index[-1].strftime("%Y-%m"), "value": round(float(m_last.iloc[-1]), 2)},
+        "weekly": {k: weekly[k] for k in ("week", "value")} if weekly else None,
+        "trend_3mo": trend,
+        "consecutive_seasons": n,
+        "threshold": threshold,
+        "episode": None,
+        "typical": None,
+    }
+    phase_of_interest = out["phase"]
+    if sign:
+        ep = next((e for e in episodes if e["ongoing"] and e["phase"] == out["phase"]), None)
+        if n < EPISODE_MIN_SEASONS or ep is None:
+            stage = "onset"
+        else:
+            s = sign * trend if trend is not None else 0.0
+            if s >= STAGE_TREND_C:
+                stage = "growing"
+            elif s <= -STAGE_TREND_C or (s < 0 and sign * v <= 0.8 * abs(ep["peak"])):
+                stage = "decaying"
+            else:
+                stage = "peak"
+            out["episode"] = _episode_brief(ep, t)
+    else:
+        last_ep = max(episodes, key=lambda e: e["end"]) if episodes else None
+        if last_ep and 0 < _months_between(last_ep["end"], t) <= 3:
+            stage = "ended"
+            out["episode"] = _episode_brief(last_ep, t)
+            phase_of_interest = last_ep["phase"]
+        elif weekly and abs(weekly["value"]) >= threshold:
+            stage = "emerging"
+            phase_of_interest = "El Niño" if weekly["value"] > 0 else "La Niña"
+        else:
+            stage = "neutral"
+    out["stage"] = stage
+    out["stage_label"] = STAGE_LABELS[stage]
+    if phase_of_interest != "Neutral":
+        ref = abs(out["episode"]["peak"]) if out["episode"] else abs(v)
+        min_peak = 1.5 if ref >= 1.5 else 0.5  # strong events vs all events
+        out["typical"] = decay_stats(episodes, phase_of_interest, min_peak)
+    return out
+
+
+def _oni_series_payload(series: pd.Series) -> dict:
+    s = series.asfreq("MS")
+    return {"start": s.index[0].strftime("%Y-%m"), "values": [None if pd.isna(x) else float(x) for x in s.values]}
+
+
+def build_events(monthly: pd.Series, series: pd.Series, weekly: dict | None = None, alert: dict | None = None) -> dict:
+    """`monthly`: parse_cpc_monthly(); `series`: parse_cpc_oni();
+    `weekly`: parse_cpc_weekly(); `alert`: parse_enso_discussion()."""
     episodes = find_episodes(series)
     years = []
     for year in range(int(monthly.index[0].year), int(monthly.index[-1].year) + 1):
@@ -178,8 +381,12 @@ def build_events(monthly: pd.Series, series: pd.Series) -> dict:
         "episode_min_seasons": EPISODE_MIN_SEASONS,
         "episodes": episodes,
         "years": years,
+        "stage": event_stage(series, monthly, episodes, weekly),
+        "weekly": weekly,
+        "alert": alert,
+        "oni_series": _oni_series_payload(series),
         "source": "NOAA CPC Oceanic Niño Index and monthly Niño 3.4 on the same basis (ERSSTv5, centred 30-year base periods updated every 5 years)",
-        "source_urls": [CPC_ONI_URL, CPC_ONI_MONTHLY_URL],
+        "source_urls": [CPC_ONI_URL, CPC_ONI_MONTHLY_URL, CPC_WEEKLY_URL, CPC_DISCUSSION_URL],
         "method": (
             "Season value = mean of the season's monthly ONI-basis Niño 3.4 anomalies. El Niño / La Niña when it is at "
             "or beyond ±0.5 °C and the season overlaps a NOAA episode (ONI beyond ±0.5 °C for at least 5 consecutive "
@@ -209,7 +416,11 @@ def load_events() -> dict | None:
 def _fetch_text(url: str) -> str:
     def _do():
         with urllib.request.urlopen(src._request(url), timeout=60) as resp:
-            return resp.read().decode("utf-8", "replace")
+            raw = resp.read()
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:  # CPC's HTML pages are Windows-1252
+            return raw.decode("cp1252", "replace")
 
     return src._retry(_do, f"Download {url}", attempts=3, base_delay=3.0)
 
@@ -218,12 +429,23 @@ def update_enso_events() -> dict:
     """Re-download the CPC series and rebuild the year list. Keeps the last
     good cache on failure. Returns {"result": "updated"|"no_new_data"|"error", ...}."""
     with _lock:
+        current = load_events() or {}
+        # The weekly value and NOAA's alert are extras: if either fails, keep
+        # the last good one rather than failing the whole update.
+        extras = {}
+        for key, url, parse in (("weekly", CPC_WEEKLY_URL, parse_cpc_weekly), ("alert", CPC_DISCUSSION_URL, parse_enso_discussion)):
+            try:
+                extras[key] = parse(_fetch_text(url))
+            except Exception as exc:
+                logger.warning("ENSO %s not updated: %s", key, exc)
+                extras[key] = current.get(key)
         try:
-            payload = build_events(parse_cpc_monthly(_fetch_text(CPC_ONI_MONTHLY_URL)), parse_cpc_oni(_fetch_text(CPC_ONI_URL)))
+            payload = build_events(
+                parse_cpc_monthly(_fetch_text(CPC_ONI_MONTHLY_URL)), parse_cpc_oni(_fetch_text(CPC_ONI_URL)), **extras
+            )
         except Exception as exc:  # network or format problem: keep what we have
             logger.warning("ENSO event list not updated: %s", exc)
             return {"result": "error", "error": str(exc)}
-        current = load_events() or {}
         strip = lambda d: {k: v for k, v in d.items() if k not in ("generated_at", "from_seed")}  # noqa: E731
         if strip(current) == strip(json.loads(json.dumps(payload, ensure_ascii=False))) and EVENTS_PATH.exists():
             return {"result": "no_new_data", "latest_month": payload["latest_month"]}

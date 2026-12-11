@@ -1,36 +1,20 @@
 import { useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 import { FIRST_MAP_YEAR } from "../../api/drivers";
 import type { EnsoEvents, EnsoPhase, EnsoSeasonClass, EnsoSeasonKey, EnsoStrength } from "../../api/drivers";
 import { signed } from "../../lib/oceanFormat";
+import { STRENGTH_ORDER, phaseFill, phaseName } from "../../lib/ensoStyle";
 
 const PHASES: EnsoPhase[] = ["El Niño", "La Niña", "Neutral"];
-const STRENGTH_ORDER: EnsoStrength[] = ["weak", "moderate", "strong", "very strong"];
 const STRENGTH_ABBR: Record<EnsoStrength, string> = { weak: "W", moderate: "M", strong: "S", "very strong": "VS" };
 const STRENGTH_FILTERS: { label: string; min: EnsoStrength }[] = [
   { label: "All", min: "weak" },
   { label: "Moderate+", min: "moderate" },
   { label: "Strong+", min: "strong" },
 ];
-// Same warm/cool poles and neutral midpoint as the page's 12-month grid;
-// the shade steps with strength, which is also written on each chip.
-const WARM = "#b8292a";
-const COOL = "#1757ac";
-const SHADE: Record<EnsoStrength, number> = { weak: 0.22, moderate: 0.42, strong: 0.68, "very strong": 0.92 };
-
 function phaseStrengthLabel(c: EnsoSeasonClass | null): string {
   if (!c) return "not yet";
   if (c.phase === "Neutral") return c.transition ? `Neutral (${c.transition})` : "Neutral";
-  return `${c.strength ? c.strength[0].toUpperCase() + c.strength.slice(1) + " " : ""}${c.phase}`;
-}
-
-function chipStyle(c: EnsoSeasonClass): CSSProperties {
-  if (c.phase === "Neutral" || !c.strength) return { background: "var(--neutral-soft)", color: "var(--ink)" };
-  const t = SHADE[c.strength];
-  return {
-    background: `color-mix(in oklab, ${c.phase === "El Niño" ? WARM : COOL} ${Math.round(t * 100)}%, var(--neutral-soft))`,
-    color: t > 0.55 ? "#ffffff" : "var(--ink)",
-  };
+  return phaseName(c.phase, c.strength);
 }
 
 function chipTitle(year: number, c: EnsoSeasonClass, seasonName: string, mappable: boolean): string {
@@ -119,7 +103,7 @@ export function EnsoYears({
                     key={year}
                     type="button"
                     className={`enso-chip${c.transition ? " enso-chip-transition" : ""}`}
-                    style={chipStyle(c)}
+                    style={phaseFill(c.phase, c.strength)}
                     disabled={!mappable}
                     title={chipTitle(year, c, seasonName, mappable)}
                     onClick={() => onPickYear(year)}

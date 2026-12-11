@@ -100,7 +100,12 @@ since 1950 as El Niño, La Niña or neutral, separately for Kiremt (JJAS) and Be
 NOAA CPC's Oceanic Niño Index: a season counts as El Niño / La Niña when its mean monthly
 Niño 3.4 (ONI basis) is at or beyond ±0.5 °C and it overlaps a NOAA ONI episode (5 or more
 consecutive overlapping seasons beyond ±0.5 °C). Clicking a year from 1982 on adds it to the
-SST map comparison. It is refreshed with the indices.
+SST map comparison. It is refreshed with the indices. The same endpoint drives the **ENSO
+event tracker** (a gauge of the ONI and the latest weekly Niño 3.4, the event's stage, NOAA's
+official ENSO alert status, and how past events of similar strength wound down), the **event
+comparison** chart (the current ONI against chosen past events, lined up by calendar year or
+by event start) and **What usually followed** (the next Belg and Kiremt after past El Niño or
+La Niña Kiremts).
 The live cache is
 written to `backend/app/runtime_data/oceanic/` (gitignored). Until the first check finishes
 on a fresh deploy, the API serves the committed snapshot in
