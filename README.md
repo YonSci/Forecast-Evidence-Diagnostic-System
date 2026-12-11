@@ -150,6 +150,14 @@ repo yet.
    charts load real data (not stuck on "Loading…", which usually means the `VITE_API_BASE_URL`
    or `FRONTEND_ORIGIN` values don't match).
 
+6. **Keep the API awake (optional)** — Render's free tier puts the service to sleep after 15
+   minutes without traffic; the next visitor then waits ~30–60 s and the SST-map caches are
+   lost. `.github/workflows/keep-render-awake.yml` calls `/api/health` every 5 minutes from
+   GitHub Actions (set a repository variable `KEEPALIVE_URL` if your API URL differs). One
+   always-on free service uses ~744 of Render's 750 free hours a month, so don't run a second
+   free service in the same workspace. GitHub pauses scheduled workflows after 60 days
+   without repository activity; re-enable it from the Actions tab.
+
 ## Known caveats
 
 - **react-router-dom** currently carries an upstream advisory
