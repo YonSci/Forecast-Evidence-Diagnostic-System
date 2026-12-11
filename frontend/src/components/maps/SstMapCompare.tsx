@@ -168,13 +168,18 @@ export function SstMapCompare() {
   const [weekDate, setWeekDate] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [compare, setCompare] = useState<(number | null)[] | null>(null);
+  // Off shows only the selected year; the chosen comparison years are kept
+  // and come back when it's switched on again.
+  const [compareOn, setCompareOn] = useState(true);
 
   const day = weekDate ?? periods?.default_week ?? null;
   const mon = month ?? periods?.latest_month ?? null;
   const selected = res === "week" ? day : mon ? `${mon}-01` : null;
   const primaryYear = selected ? Number(selected.slice(0, 4)) : null;
   const compareYears = compare ?? periods?.compare_years ?? [];
-  const years: number[] = primaryYear ? [primaryYear, ...compareYears.filter((y): y is number => y != null && y !== primaryYear)] : [];
+  const years: number[] = primaryYear
+    ? [primaryYear, ...(compareOn ? compareYears.filter((y): y is number => y != null && y !== primaryYear) : [])]
+    : [];
   const scale = field === "anom" ? ANOMALY_SCALE : SST_SCALE;
 
   const params = (y: number | undefined) => (selected && y ? { res, start: inYear(selected, y), domain } : undefined);
@@ -247,12 +252,29 @@ export function SstMapCompare() {
             ))}
           </select>
         </div>
+        <div className="control-field sst-control-narrow">
+          <label id="sst-cmp-label">Compare years</label>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={compareOn}
+            aria-labelledby="sst-cmp-label"
+            className={`switch${compareOn ? " on" : ""}`}
+            onClick={() => setCompareOn((v) => !v)}
+          >
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
+            {compareOn ? "On" : "Off"}
+          </button>
+        </div>
         {Array.from({ length: MAX_COMPARE }, (_, i) => (
-          <div className="control-field sst-control-narrow" key={i}>
+          <div className={`control-field sst-control-narrow${compareOn ? "" : " is-disabled"}`} key={i}>
             <label htmlFor={`sst-cmp-${i}`}>Compare with</label>
             <select
               id={`sst-cmp-${i}`}
               className="control-select"
+              disabled={!compareOn}
               value={compareYears[i] ?? ""}
               onChange={(e) => {
                 const next = [...compareYears];
@@ -271,9 +293,9 @@ export function SstMapCompare() {
       </div>
       <p className="hint" style={{ margin: "8px 0 16px" }}>
         {res === "week"
-          ? "Weeks run Sunday–Saturday and are named by their middle Wednesday, as in NOAA CPC's weekly SST updates; each comparison year shows the week containing the same calendar date."
+          ? "Weeks run Sunday–Saturday and are named by their middle Wednesday, as in NOAA CPC's weekly SST updates" + (compareOn ? "; each comparison year shows the week containing the same calendar date." : ".")
           : "Monthly means; the current month, before NOAA publishes its mean, is built from the daily fields so far and marked partial."}{" "}
-        All maps share one fixed color scale. Hover for values.
+        {compareOn ? "All maps share one fixed color scale. " : ""}Hover for values.
       </p>
 
       <div className="sst-stack">

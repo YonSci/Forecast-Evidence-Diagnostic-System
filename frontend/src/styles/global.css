@@ -311,6 +311,22 @@ table.heat-table { border-collapse: separate; border-spacing: 2px; font-family: 
 .sst-controls .control-field { flex: 1 1 150px; min-width: 140px; }
 .sst-controls .sst-control-narrow { flex: 0 1 auto; min-width: 0; }
 .sst-date { background-image: none; padding-right: 12px; }
+.sst-controls .is-disabled { opacity: 0.5; }
+.sst-controls .is-disabled .control-select { cursor: not-allowed; }
+.switch {
+  appearance: none; display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 4px;
+  border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 0.86rem; font-weight: 600; color: var(--ink);
+}
+.switch-track {
+  width: 38px; height: 22px; border-radius: 999px; background: var(--hairline); position: relative; flex: none;
+  transition: background-color .15s ease;
+}
+.switch-thumb {
+  position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface-2);
+  box-shadow: 0 1px 2px rgba(14, 20, 32, 0.3); transition: transform .15s ease;
+}
+.switch.on .switch-track { background: var(--accent); }
+.switch.on .switch-thumb { transform: translateX(16px); }
 .sst-stack { display: flex; flex-direction: column; gap: 16px; }
 .sst-year-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .sst-year-badge {
