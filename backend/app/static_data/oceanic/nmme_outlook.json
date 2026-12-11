@@ -1,0 +1,348 @@
+{
+ "schema_version": 1,
+ "run": "2026-12",
+ "targets": [
+  "2026-12",
+  "2027-01",
+  "2027-02",
+  "2027-03",
+  "2027-04",
+  "2027-05",
+  "2027-06",
+  "2027-07",
+  "2027-08"
+ ],
+ "mean": {
+  "key": "NMME",
+  "label": "NMME mean",
+  "note": "CPC's NMME multi-model ensemble mean",
+  "nino34": [
+   3.43,
+   3.4,
+   3.06,
+   2.42,
+   1.97,
+   1.67,
+   0.96,
+   0.36,
+   0.03
+  ],
+  "dmi": [
+   0.48,
+   0.45,
+   0.11,
+   0.04,
+   0.13,
+   0.33,
+   0.28,
+   -0.0,
+   -0.16
+  ]
+ },
+ "models": [
+  {
+   "key": "CanESM5",
+   "label": "ECCC CanESM5",
+   "nino34": [
+    3.4,
+    3.26,
+    2.84,
+    2.25,
+    1.89,
+    1.66,
+    0.96,
+    0.5,
+    0.34
+   ],
+   "dmi": [
+    0.43,
+    0.44,
+    0.05,
+    0.13,
+    0.41,
+    0.66,
+    0.72,
+    0.72,
+    1.16
+   ]
+  },
+  {
+   "key": "CFSv2",
+   "label": "NCEP CFSv2",
+   "nino34": [
+    3.26,
+    3.15,
+    2.9,
+    2.25,
+    1.65,
+    1.16,
+    0.81,
+    0.56,
+    -0.04
+   ],
+   "dmi": [
+    0.39,
+    0.15,
+    -0.08,
+    -0.15,
+    -0.09,
+    0.12,
+    0.05,
+    -0.32,
+    -0.7
+   ]
+  },
+  {
+   "key": "GEM5.2_NEMO",
+   "label": "ECCC GEM5.2-NEMO",
+   "nino34": [
+    3.99,
+    4.2,
+    3.84,
+    3.28,
+    2.91,
+    2.35,
+    0.71,
+    0.08,
+    0.19
+   ],
+   "dmi": [
+    0.51,
+    0.42,
+    0.14,
+    -0.07,
+    -0.09,
+    0.14,
+    0.22,
+    0.08,
+    -0.01
+   ]
+  },
+  {
+   "key": "NCAR_CCSM4",
+   "label": "NCAR CCSM4",
+   "nino34": [
+    3.19,
+    3.0,
+    2.42,
+    1.56,
+    1.16,
+    1.13,
+    0.71,
+    0.02,
+    -0.3
+   ],
+   "dmi": [
+    0.6,
+    0.57,
+    0.25,
+    0.18,
+    0.3,
+    0.31,
+    0.12,
+    -0.26,
+    -0.66
+   ]
+  },
+  {
+   "key": "NCAR_CESM1",
+   "label": "NCAR CESM1",
+   "nino34": [
+    3.34,
+    3.39,
+    3.32,
+    2.77,
+    2.26,
+    2.03,
+    1.63,
+    0.64,
+    -0.05
+   ],
+   "dmi": [
+    0.56,
+    0.62,
+    0.03,
+    -0.07,
+    -0.0,
+    0.29,
+    0.15,
+    -0.41,
+    -0.86
+   ]
+  }
+ ],
+ "seasons": [
+  {
+   "season": "DJF",
+   "centre": "2027-01",
+   "label": "DJF 2026–27",
+   "lead": 1,
+   "nino34": 3.3,
+   "dmi": 0.35,
+   "model_min": 2.87,
+   "model_max": 4.01,
+   "sd": 0.3,
+   "probs": {
+    "la_nina": 0,
+    "neutral": 0,
+    "el_nino": 100,
+    "strong_el_nino": 100,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "JFM",
+   "centre": "2027-02",
+   "label": "JFM 2027",
+   "lead": 2,
+   "nino34": 2.96,
+   "dmi": 0.2,
+   "model_min": 2.32,
+   "model_max": 3.77,
+   "sd": 0.4,
+   "probs": {
+    "la_nina": 0,
+    "neutral": 0,
+    "el_nino": 100,
+    "strong_el_nino": 100,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "FMA",
+   "centre": "2027-03",
+   "label": "FMA 2027",
+   "lead": 3,
+   "nino34": 2.49,
+   "dmi": 0.09,
+   "model_min": 1.71,
+   "model_max": 3.34,
+   "sd": 0.5,
+   "probs": {
+    "la_nina": 0,
+    "neutral": 0,
+    "el_nino": 100,
+    "strong_el_nino": 98,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "MAM",
+   "centre": "2027-04",
+   "label": "MAM 2027",
+   "lead": 4,
+   "nino34": 2.02,
+   "dmi": 0.17,
+   "model_min": 1.28,
+   "model_max": 2.85,
+   "sd": 0.6,
+   "probs": {
+    "la_nina": 0,
+    "neutral": 1,
+    "el_nino": 99,
+    "strong_el_nino": 81,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "AMJ",
+   "centre": "2027-05",
+   "label": "AMJ 2027",
+   "lead": 5,
+   "nino34": 1.53,
+   "dmi": 0.25,
+   "model_min": 1.0,
+   "model_max": 1.99,
+   "sd": 0.7,
+   "probs": {
+    "la_nina": 0,
+    "neutral": 7,
+    "el_nino": 93,
+    "strong_el_nino": 52,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "MJJ",
+   "centre": "2027-06",
+   "label": "MJJ 2027",
+   "lead": 6,
+   "nino34": 1.0,
+   "dmi": 0.2,
+   "model_min": 0.62,
+   "model_max": 1.43,
+   "sd": 0.75,
+   "probs": {
+    "la_nina": 2,
+    "neutral": 23,
+    "el_nino": 75,
+    "strong_el_nino": 25,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "JJA",
+   "centre": "2027-07",
+   "label": "JJA 2027",
+   "lead": 7,
+   "nino34": 0.45,
+   "dmi": 0.04,
+   "model_min": 0.15,
+   "model_max": 0.74,
+   "sd": 0.8,
+   "probs": {
+    "la_nina": 12,
+    "neutral": 40,
+    "el_nino": 48,
+    "strong_el_nino": 9,
+    "strong_la_nina": 1
+   }
+  }
+ ],
+ "ethiopia_seasons": [
+  {
+   "season": "belg",
+   "label": "Belg",
+   "months_label": "FMAM",
+   "year": 2027,
+   "covered": "FMAM",
+   "partial": false,
+   "nino34": 2.28,
+   "dmi": 0.15,
+   "lead": 3.5,
+   "sd": 0.6,
+   "probs": {
+    "la_nina": 0,
+    "neutral": 0,
+    "el_nino": 100,
+    "strong_el_nino": 90,
+    "strong_la_nina": 0
+   }
+  },
+  {
+   "season": "kiremt",
+   "label": "Kiremt",
+   "months_label": "JJAS",
+   "year": 2027,
+   "covered": "JJA",
+   "partial": true,
+   "nino34": 0.45,
+   "dmi": 0.04,
+   "lead": 7.0,
+   "sd": 0.8,
+   "probs": {
+    "la_nina": 12,
+    "neutral": 40,
+    "el_nino": 48,
+    "strong_el_nino": 9,
+    "strong_la_nina": 1
+   }
+  }
+ ],
+ "threshold": 0.5,
+ "base": "1991–2020 (each model's hindcast climatology)",
+ "method": "Niño 3.4 and DMI are area means of each model's ensemble-mean surface-temperature anomaly. Probabilities: a normal distribution centred on the NMME-mean 3-month value, with a width equal to the typical error of NMME at that lead (about 0.3 °C one month ahead, 0.9 °C nine months ahead). El Niño ≥ +0.5 °C, La Niña ≤ −0.5 °C.",
+ "source": "NOAA CPC North American Multi-Model Ensemble (NMME), real-time ensemble-mean anomalies",
+ "source_url": "https://ftp.cpc.ncep.noaa.gov/NMME/realtime_anom/ENSMEAN/2026120800/",
+ "generated_at": "2026-12-11T17:34:08+00:00"
+}

@@ -77,3 +77,26 @@ def test_endpoints():
     assert c.get("/api/rainfall/history", params={"season": "belg"}).json()["where"]["kind"] == "ethiopia"
     assert c.get("/api/rainfall/history", params={"season": "kiremt", "lat": 20, "lon": 40}).status_code == 404
     assert c.get("/api/rainfall/analogs", params={"window": 2}).status_code == 422
+
+
+def test_concurrent_first_load_is_safe():
+    """Cold-start requests arriving together must not open the netCDF file
+    at the same time (HDF5 is not thread-safe; it used to crash the API)."""
+    import threading
+
+    r._data.cache_clear()
+    results, errors = [], []
+
+    def call():
+        try:
+            results.append(r._data())
+        except Exception as exc:  # pragma: no cover - the failure being tested
+            errors.append(exc)
+
+    threads = [threading.Thread(target=call) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors and len(results) == 8
+    assert all(x is results[0] for x in results)

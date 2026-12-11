@@ -9,6 +9,7 @@ import { ANOMALY_SCALE, SST_SCALE, renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { Pill } from "../ui/Pill";
 import { BinnedLegend } from "./BinnedLegend";
+import { SstAnimation } from "./SstAnimation";
 import { signed } from "../../lib/oceanFormat";
 
 type Field = "anom" | "sst";
@@ -30,6 +31,7 @@ const KEY_NAME: Record<OceanIndexKey, string> = {
 // Per-domain map height: roughly the domain's own aspect ratio at full width.
 const MAP_HEIGHT: Record<SstMapDomain, number> = { pacific: 380, indian: 440, tropics: 280 };
 const MAX_COMPARE = 2;
+const SCALES: Record<Field, BinScale> = { anom: ANOMALY_SCALE, sst: SST_SCALE };
 
 function fmtDay(iso: string, withYear = false): string {
   return new Date(iso + "T00:00:00Z").toLocaleString("en-GB", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
@@ -159,6 +161,9 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
   // Off shows only the selected year; the chosen comparison years are kept
   // and come back when it's switched on again.
   const [compareOn, setCompareOn] = useState(true);
+  // "animate" plays the last weeks/months up to the chosen period instead.
+  const [view, setView] = useState<"still" | "animate">("still");
+  const animating = view === "animate";
 
   const day = weekDate ?? periods?.default_week ?? null;
   const mon = month ?? periods?.latest_month ?? null;
@@ -166,7 +171,7 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
   const primaryYear = selected ? Number(selected.slice(0, 4)) : null;
   const compareYears = compare ?? periods?.compare_years ?? [];
   const years: number[] = primaryYear
-    ? [primaryYear, ...(compareOn ? compareYears.filter((y): y is number => y != null && y !== primaryYear) : [])]
+    ? [primaryYear, ...(compareOn && !animating ? compareYears.filter((y): y is number => y != null && y !== primaryYear) : [])]
     : [];
   const scale = field === "anom" ? ANOMALY_SCALE : SST_SCALE;
 
@@ -273,12 +278,20 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
           </select>
         </div>
         <div className="control-field sst-control-narrow">
+          <label>View</label>
+          <div className="scope-toggle">
+            <button className={!animating ? "active" : ""} aria-pressed={!animating} onClick={() => setView("still")}>Maps</button>
+            <button className={animating ? "active" : ""} aria-pressed={animating} onClick={() => setView("animate")}>▶ Animation</button>
+          </div>
+        </div>
+        <div className={`control-field sst-control-narrow${animating ? " is-disabled" : ""}`}>
           <label id="sst-cmp-label">Compare years</label>
           <button
             type="button"
             role="switch"
             aria-checked={compareOn}
             aria-labelledby="sst-cmp-label"
+            disabled={animating}
             className={`switch${compareOn ? " on" : ""}`}
             onClick={() => setCompareOn((v) => !v)}
           >
@@ -289,12 +302,12 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
           </button>
         </div>
         {Array.from({ length: MAX_COMPARE }, (_, i) => (
-          <div className={`control-field sst-control-narrow${compareOn ? "" : " is-disabled"}`} key={i}>
+          <div className={`control-field sst-control-narrow${compareOn && !animating ? "" : " is-disabled"}`} key={i}>
             <label htmlFor={`sst-cmp-${i}`}>Compare with</label>
             <select
               id={`sst-cmp-${i}`}
               className="control-select"
-              disabled={!compareOn}
+              disabled={!compareOn || animating}
               value={compareYears[i] ?? ""}
               onChange={(e) => {
                 const next = [...compareYears];
@@ -325,19 +338,25 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
         {res === "week"
           ? "Weeks run Sunday–Saturday and are named by their middle Wednesday, as in NOAA CPC's weekly SST updates" + (compareOn ? "; each comparison year shows the week containing the same calendar date." : ".")
           : "Monthly means; the current month, before NOAA publishes its mean, is built from the daily fields so far and marked partial."}{" "}
-        {compareOn ? "All maps share one fixed color scale. " : ""}Hover for values.
+        {animating
+          ? `The animation runs up to the ${res === "week" ? "week" : "month"} chosen above, on one fixed color scale. `
+          : compareOn ? "All maps share one fixed color scale. " : ""}Hover for values.
       </p>
 
-      <div className="sst-stack">
-        {years.map((y, i) => (
-          <YearMap key={y} year={y} state={states[i]} field={field} domain={domain} scale={scale} />
-        ))}
-      </div>
+      {animating ? (
+        <SstAnimation res={res} end={selected} domain={domain} field={field} scales={SCALES} height={MAP_HEIGHT[domain]} />
+      ) : (
+        <div className="sst-stack">
+          {years.map((y, i) => (
+            <YearMap key={y} year={y} state={states[i]} field={field} domain={domain} scale={scale} />
+          ))}
+        </div>
+      )}
       <div className="leaflet-map-card" style={{ marginTop: 10 }}>
         <BinnedLegend scale={scale} title={field === "anom" ? "SST anomaly vs 1991–2020 (°C); within ±0.5 °C left clear" : "Sea surface temperature (°C)"} />
       </div>
 
-      {domainBoxes.length > 0 && (
+      {domainBoxes.length > 0 && !animating && (
         <div className="table-scroll" style={{ marginTop: 18 }}>
           <table className="data-table" style={{ minWidth: 0 }}>
             <thead>

@@ -16,7 +16,7 @@ import gzip
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.config import OCEAN_INCLUDE_PROVISIONAL, OCEAN_MANUAL_COOLDOWN_S, OCEAN_REFRESH_HOURS
-from app.services.ocean import enso_events, sst_maps, updater
+from app.services.ocean import enso_diagnostics, enso_events, nmme_outlook, sst_maps, updater
 
 router = APIRouter(prefix="/api/drivers", tags=["oceanic drivers (observed)"])
 
@@ -110,6 +110,42 @@ def get_enso_events() -> dict:
             status_code=404,
             detail="The ENSO year list has not been built yet; it downloads from NOAA CPC shortly after the API starts.",
         )
+    return data
+
+
+@router.get("/enso-outlook")
+def get_enso_outlook() -> dict:
+    """ENSO and IOD outlook from the latest NMME run: each model's
+    ensemble-mean Niño 3.4 and DMI by target month, the multi-model mean,
+    La Niña / neutral / El Niño chances for each 3-month season, and for
+    the coming Belg, Kiremt and Bega seasons. Re-checked with the indices;
+    NMME publishes a new run around the 8th-10th of each month."""
+    data = nmme_outlook.load_outlook()
+    if data is None:
+        raise HTTPException(status_code=404, detail="The NMME outlook has not been downloaded yet; it is fetched shortly after the API starts.")
+    # The last 12 observed months (CPC ERSSTv5, same 1991-2020 base) lead into the forecast.
+    obs = (updater.load_indices() or {}).get("monthly")
+    if obs:
+        n = 12
+        data["observed"] = {
+            "months": obs["months"][-n:],
+            "nino34": obs["anom"]["nino34"][-n:],
+            "dmi": obs["anom"]["dmi"][-n:],
+            "source": "NOAA CPC monthly Niño 3.4 (ERSSTv5) and DMI from ERSSTv5, 1991–2020 base",
+        }
+    return data
+
+
+@router.get("/enso-diagnostics")
+def get_enso_diagnostics() -> dict:
+    """Below-surface and atmospheric ENSO indicators: SOI, OLR near the date
+    line and the central-Pacific trade winds (standardised), whether they are
+    responding to the ocean ("coupling"), the Relative ONI next to the ONI,
+    equatorial upper-ocean heat content, and an equatorial SST anomaly
+    time-longitude section (Hovmöller)."""
+    data = enso_diagnostics.load_diagnostics()
+    if data is None:
+        raise HTTPException(status_code=404, detail="ENSO diagnostics have not been downloaded yet; they are fetched shortly after the API starts.")
     return data
 
 

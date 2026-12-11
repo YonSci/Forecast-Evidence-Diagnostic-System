@@ -106,6 +106,19 @@ official ENSO alert status, and how past events of similar strength wound down),
 comparison** chart (the current ONI against chosen past events, lined up by calendar year or
 by event start) and **What usually followed** (the next Belg and Kiremt after past El Niño or
 La Niña Kiremts).
+**ENSO Outlook tab** (`GET /api/drivers/enso-outlook`, `GET /api/drivers/enso-diagnostics`)
+— where NOAA's NMME models expect ENSO and the IOD to go (a plume of each model's
+ensemble-mean Niño 3.4 or DMI, and the chance of La Niña / neutral / El Niño for each season
+and for the coming Belg, Kiremt and Bega, each with the observed rainfall in past seasons of
+the most likely phase); whether the atmosphere is responding (SOI, OLR near the date line and
+the trade winds); equatorial upper-ocean heat content and the relative ONI; an equatorial SST
+time–longitude section; and an interactive explainer of the Walker circulation. NMME files
+(~15 MB per monthly run, from `ftp.cpc.ncep.noaa.gov/NMME/realtime_anom/ENSMEAN/`) are only
+downloaded when a new run appears. Probabilities put a normal distribution around the NMME
+mean with a width set by NMME's typical error at each lead (`ERROR_SD_BY_LEAD` in
+`nmme_outlook.py`). The tab links to a printable one-page **ENSO briefing** (`/briefing`).
+The SST maps on the Oceanic Drivers tab also have an **Animation** view: the last 8–26 weeks
+or 6–24 months up to the chosen period, played as a loop.
 **ENSO & Rainfall tab** (`/api/rainfall/*`) — observed CHIRPS v2.0 rainfall (0.25°, 1981 on)
 for every Belg (FMAM), Kiremt (JJAS) and Bega (OND) season, grouped by that season's ENSO
 phase (NOAA ONI) and IOD phase (season-mean DMI beyond ±0.4 °C): maps of the change from the
@@ -121,7 +134,7 @@ on a fresh deploy, the API serves the committed snapshot in
 
 ```bash
 cd backend
-python scripts/update_ocean_indices.py --write-seed   # ~40 s, needs internet access to NOAA
+python scripts/update_ocean_indices.py --write-seed   # 1–2 min (more for a new NMME run), needs internet access to NOAA
 python -m pytest                                      # needs requirements-dev.txt
 ```
 

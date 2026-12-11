@@ -7,6 +7,7 @@ const TABS: { to: string; label: string; icon: string }[] = [
   { to: "atmospheric", label: "Atmospheric Evidence", icon: '<path d="M3 10c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/><path d="M3 16c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/>' },
   { to: "oceanic", label: "Oceanic Evidence", icon: '<path d="M2 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6-1"/><circle cx="17" cy="6" r="3"/>' },
   { to: "drivers", label: "Oceanic Drivers", icon: '<path d="M3 17l5-6 4 3 5-7 4 4"/><circle cx="21" cy="11" r="0.6"/><path d="M3 21h18"/>' },
+  { to: "enso-outlook", label: "ENSO Outlook", icon: '<path d="M3 12h4l3-7 4 14 3-7h4"/>' },
   { to: "enso-rainfall", label: "ENSO & Rainfall", icon: '<path d="M7 16a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5 3.5 3.5 0 0 1 0 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>' },
   { to: "matrix", label: "Integrated Evidence Matrix", icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' },
   { to: "maps", label: "Maps & Diagnostics", icon: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 4-5 5 4"/>' },

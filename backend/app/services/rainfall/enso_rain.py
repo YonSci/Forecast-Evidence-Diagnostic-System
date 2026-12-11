@@ -47,12 +47,21 @@ class RainfallUnavailable(Exception):
     """No rainfall data for this request (missing file, no years, outside the grid)."""
 
 
+_load_lock = threading.Lock()
+
+
 @lru_cache(maxsize=1)
 def _data() -> dict:
-    with warnings.catch_warnings():
-        # Sea and out-of-season cells are all-NaN: their means are NaN on purpose.
-        warnings.simplefilter("ignore", RuntimeWarning)
-        return _load()
+    # One load at a time: FastAPI runs sync endpoints in a thread pool, and
+    # the netCDF4/HDF5 library is not thread-safe -- two requests opening the
+    # file at once on a cold start crash the whole process.
+    with _load_lock:
+        if _data.cache_info().currsize:  # pragma: no cover - another thread just loaded it
+            return _data()
+        with warnings.catch_warnings():
+            # Sea and out-of-season cells are all-NaN: their means are NaN on purpose.
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return _load()
 
 
 def _load() -> dict:
@@ -61,7 +70,11 @@ def _load() -> dict:
 
     if not DATA_PATH.exists():
         raise RainfallUnavailable("The CHIRPS seasonal rainfall file is missing; run scripts/34_build_chirps_seasonal.py.")
-    with netCDF4.Dataset(DATA_PATH) as ds:
+    # xarray's HDF5 lock too, so this never overlaps an xarray netCDF read in
+    # another thread (SST maps, NMME).
+    from xarray.backends.locks import HDF5_LOCK
+
+    with HDF5_LOCK, netCDF4.Dataset(DATA_PATH) as ds:
         def arr(name: str) -> np.ndarray:
             v = ds[name][:]
             return np.ma.filled(v.astype("float64"), np.nan) if np.ma.isMaskedArray(v) else np.asarray(v, dtype="float64")

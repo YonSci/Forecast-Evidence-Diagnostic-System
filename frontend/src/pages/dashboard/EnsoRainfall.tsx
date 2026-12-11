@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
 import type { EnsoPhase, EnsoStrength } from "../../api/drivers";
 import { RAIN_SEASONS } from "../../api/rainfall";
@@ -42,10 +43,21 @@ function StatTile({ value, label }: { value: string; label: string }) {
  * La Niña / neutral seasons, by IOD phase too; each location's year-by-year
  * record and odds; and the past years that best match this year's ENSO path.
  */
+const SEASON_KEYS: RainSeason[] = RAIN_SEASONS.map((s) => s.key);
+const ENSO_CHOICES: EnsoChoice[] = ["El Niño", "La Niña", "Neutral", "any"];
+const STRENGTH_KEYS: EnsoStrength[] = ["weak", "moderate", "strong"];
+
 export function EnsoRainfall() {
-  const [season, setSeason] = useState<RainSeason>("kiremt");
-  const [enso, setEnso] = useState<EnsoChoice>("El Niño");
-  const [minStrength, setMinStrength] = useState<EnsoStrength>("weak");
+  // Optional starting choice from the URL (?season=&enso=&min_strength=),
+  // e.g. from the ENSO Outlook tab's season cards.
+  const [search] = useSearchParams();
+  const pick = <T extends string>(key: string, allowed: T[], fallback: T): T => {
+    const v = search.get(key) as T | null;
+    return v && allowed.includes(v) ? v : fallback;
+  };
+  const [season, setSeason] = useState<RainSeason>(() => pick("season", SEASON_KEYS, "kiremt"));
+  const [enso, setEnso] = useState<EnsoChoice>(() => pick("enso", ENSO_CHOICES, "El Niño"));
+  const [minStrength, setMinStrength] = useState<EnsoStrength>(() => pick("min_strength", STRENGTH_KEYS, "weak"));
   const [iod, setIod] = useState<IodChoice>("any");
   const [explicit, setExplicit] = useState<{ years: number[]; label: string } | null>(null);
   const [metric, setMetric] = useState<Metric>("pct");

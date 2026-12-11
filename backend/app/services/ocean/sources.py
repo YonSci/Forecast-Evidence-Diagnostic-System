@@ -124,13 +124,28 @@ def _download_ersst_file(last_modified: str | None) -> Path:  # pragma: no cover
     return target
 
 
+def has_interannual_signal(sst: xr.DataArray, min_std: float = 0.02) -> bool:
+    """False for a degenerate SST field in which every year repeats the same
+    seasonal cycle (no anomalies at all). PSL's OPeNDAP server has been seen
+    to return such data for a long time range; real tropical-mean anomalies
+    vary by about 0.2 degC."""
+    mean = sst.mean(("lat", "lon"))
+    if mean.sizes.get("time", 0) < 24:
+        return True  # too short to tell
+    anom = mean.groupby("time.month") - mean.groupby("time.month").mean()
+    return bool(float(anom.std()) > min_std)
+
+
 def fetch_ersst_tropics(start: str = "1981-01-01", last_modified: str | None = None) -> xr.DataArray:
     """ERSSTv5 monthly SST over 12S-12N, all longitudes, from `start` to the
     latest available month (time, lat, lon; lon 0..360)."""
 
     def _dap():
         with xr.open_dataset(ERSST_DAP_URL) as ds:
-            return _sel_band(ds["sst"], _TROPICS_LAT).sel(time=slice(start, None)).load()
+            sst = _sel_band(ds["sst"], _TROPICS_LAT).sel(time=slice(start, None)).load()
+        if not has_interannual_signal(sst):
+            raise RuntimeError("ERSSTv5 OPeNDAP returned a field with no year-to-year variation")
+        return sst
 
     try:
         sst = _retry(_dap, "ERSSTv5 OPeNDAP subset", attempts=4)
@@ -138,6 +153,8 @@ def fetch_ersst_tropics(start: str = "1981-01-01", last_modified: str | None = N
         path = _download_ersst_file(last_modified)
         with xr.open_dataset(path) as ds:
             sst = _sel_band(ds["sst"], _TROPICS_LAT).sel(time=slice(start, None)).load()
+        if not has_interannual_signal(sst):
+            raise ValueError("ERSSTv5 file has no year-to-year variation; not using it.")
     if sst.sizes.get("time", 0) == 0:
         raise ValueError(f"ERSSTv5 returned no months from {start}.")
     return sst

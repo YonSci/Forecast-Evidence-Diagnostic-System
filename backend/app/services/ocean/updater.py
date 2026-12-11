@@ -277,6 +277,10 @@ def update_ocean_indices(force: bool = False, include_provisional: bool = True) 
             logger.info("Recomputing monthly ocean indices (force=%s, cpc_changed=%s, ersst_changed=%s)", force, cpc_changed, ersst_changed)
             ersst_sst = src.fetch_ersst_tropics(start="1982-01-01", last_modified=ersst_lm)
             anom, sst, provenance = build_monthly(cpc, ersst_sst)
+            # The equatorial time-longitude section comes from the same grid.
+            from app.services.ocean import enso_diagnostics
+
+            enso_diagnostics.save_hovmoller(ersst_sst)
             sources["ersst"] = {
                 "url": src.ERSST_DAP_URL,
                 "last_modified": ersst_lm,
@@ -404,9 +408,18 @@ class OceanIndexScheduler:
             from app.services.ocean import enso_events
 
             enso_events.update_enso_events()
+            # SOI / OLR / trade winds / RONI / heat content (small CPC files).
+            from app.services.ocean import enso_diagnostics
+
+            enso_diagnostics.update_enso_diagnostics()
             # Warm the SST-map cache for the page's default view (after the
             # index update, so a slow map fetch never delays the indices).
             from app.services.ocean import sst_maps
 
             sst_maps.prewarm()
+            # NMME's monthly run: one directory listing; ~15 MB of files only
+            # when a new run is out (around the 8th-10th of each month).
+            from app.services.ocean import nmme_outlook
+
+            nmme_outlook.update_nmme_outlook()
             delay = self.interval.total_seconds()
