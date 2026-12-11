@@ -1,0 +1,1952 @@
+{
+ "schema_version": 1,
+ "latest_month": "2026-11",
+ "latest_oni": {
+  "season": "SON 2026",
+  "value": 2.7
+ },
+ "seasons": {
+  "kiremt": {
+   "label": "Kiremt",
+   "months_label": "JJAS",
+   "name": "June–September",
+   "months": [
+    6,
+    7,
+    8,
+    9
+   ]
+  },
+  "belg": {
+   "label": "Belg",
+   "months_label": "FMAM",
+   "name": "February–May",
+   "months": [
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ },
+ "threshold": 0.5,
+ "episode_min_seasons": 5,
+ "episodes": [
+  {
+   "phase": "La Niña",
+   "name": "1950–51",
+   "start": "1950-01",
+   "end": "1951-01",
+   "start_season": "DJF 1950",
+   "end_season": "DJF 1951",
+   "seasons": 13,
+   "peak": -1.3,
+   "peak_season": "DJF 1950",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1951–52",
+   "start": "1951-06",
+   "end": "1952-01",
+   "start_season": "MJJ 1951",
+   "end_season": "DJF 1952",
+   "seasons": 8,
+   "peak": 1.0,
+   "peak_season": "ASO 1951",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1953",
+   "start": "1953-02",
+   "end": "1953-12",
+   "start_season": "JFM 1953",
+   "end_season": "NDJ 1953",
+   "seasons": 11,
+   "peak": 0.8,
+   "peak_season": "AMJ 1953",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1954",
+   "start": "1954-05",
+   "end": "1954-10",
+   "start_season": "AMJ 1954",
+   "end_season": "SON 1954",
+   "seasons": 6,
+   "peak": -0.8,
+   "peak_season": "JAS 1954",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1955–56",
+   "start": "1955-01",
+   "end": "1956-08",
+   "start_season": "DJF 1955",
+   "end_season": "JAS 1956",
+   "seasons": 20,
+   "peak": -1.6,
+   "peak_season": "OND 1955",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1957–58",
+   "start": "1957-04",
+   "end": "1958-06",
+   "start_season": "MAM 1957",
+   "end_season": "MJJ 1958",
+   "seasons": 15,
+   "peak": 1.7,
+   "peak_season": "DJF 1958",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1963–64",
+   "start": "1963-06",
+   "end": "1964-02",
+   "start_season": "MJJ 1963",
+   "end_season": "JFM 1964",
+   "seasons": 9,
+   "peak": 1.2,
+   "peak_season": "OND 1963",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1964–65",
+   "start": "1964-05",
+   "end": "1965-01",
+   "start_season": "AMJ 1964",
+   "end_season": "DJF 1965",
+   "seasons": 9,
+   "peak": -0.8,
+   "peak_season": "SON 1964",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1965–66",
+   "start": "1965-05",
+   "end": "1966-03",
+   "start_season": "AMJ 1965",
+   "end_season": "FMA 1966",
+   "seasons": 11,
+   "peak": 1.8,
+   "peak_season": "OND 1965",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1968–69",
+   "start": "1968-10",
+   "end": "1969-06",
+   "start_season": "SON 1968",
+   "end_season": "MJJ 1969",
+   "seasons": 9,
+   "peak": 1.0,
+   "peak_season": "DJF 1969",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1969–70",
+   "start": "1969-09",
+   "end": "1970-01",
+   "start_season": "ASO 1969",
+   "end_season": "DJF 1970",
+   "seasons": 5,
+   "peak": 0.8,
+   "peak_season": "OND 1969",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1970–72",
+   "start": "1970-07",
+   "end": "1972-01",
+   "start_season": "JJA 1970",
+   "end_season": "DJF 1972",
+   "seasons": 19,
+   "peak": -1.4,
+   "peak_season": "JFM 1971",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1972–73",
+   "start": "1972-05",
+   "end": "1973-03",
+   "start_season": "AMJ 1972",
+   "end_season": "FMA 1973",
+   "seasons": 11,
+   "peak": 1.8,
+   "peak_season": "OND 1972",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1973–74",
+   "start": "1973-05",
+   "end": "1974-07",
+   "start_season": "AMJ 1973",
+   "end_season": "JJA 1974",
+   "seasons": 15,
+   "peak": -2.0,
+   "peak_season": "NDJ 1973",
+   "strength": "very strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1974–76",
+   "start": "1974-09",
+   "end": "1976-04",
+   "start_season": "ASO 1974",
+   "end_season": "MAM 1976",
+   "seasons": 20,
+   "peak": -1.6,
+   "peak_season": "NDJ 1975",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1976–77",
+   "start": "1976-09",
+   "end": "1977-02",
+   "start_season": "ASO 1976",
+   "end_season": "JFM 1977",
+   "seasons": 6,
+   "peak": 0.8,
+   "peak_season": "SON 1976",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1977–78",
+   "start": "1977-09",
+   "end": "1978-02",
+   "start_season": "ASO 1977",
+   "end_season": "JFM 1978",
+   "seasons": 6,
+   "peak": 0.8,
+   "peak_season": "OND 1977",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1979–80",
+   "start": "1979-10",
+   "end": "1980-02",
+   "start_season": "SON 1979",
+   "end_season": "JFM 1980",
+   "seasons": 5,
+   "peak": 0.6,
+   "peak_season": "NDJ 1979",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1982–83",
+   "start": "1982-05",
+   "end": "1983-06",
+   "start_season": "AMJ 1982",
+   "end_season": "MJJ 1983",
+   "seasons": 14,
+   "peak": 2.1,
+   "peak_season": "NDJ 1982",
+   "strength": "very strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1983–84",
+   "start": "1983-10",
+   "end": "1984-02",
+   "start_season": "SON 1983",
+   "end_season": "JFM 1984",
+   "seasons": 5,
+   "peak": -1.0,
+   "peak_season": "OND 1983",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1984–85",
+   "start": "1984-10",
+   "end": "1985-06",
+   "start_season": "SON 1984",
+   "end_season": "MJJ 1985",
+   "seasons": 9,
+   "peak": -1.1,
+   "peak_season": "NDJ 1984",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1986–88",
+   "start": "1986-08",
+   "end": "1988-01",
+   "start_season": "JAS 1986",
+   "end_season": "DJF 1988",
+   "seasons": 18,
+   "peak": 1.5,
+   "peak_season": "JAS 1987",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1988–89",
+   "start": "1988-04",
+   "end": "1989-05",
+   "start_season": "MAM 1988",
+   "end_season": "AMJ 1989",
+   "seasons": 14,
+   "peak": -1.9,
+   "peak_season": "NDJ 1988",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1991–92",
+   "start": "1991-05",
+   "end": "1992-06",
+   "start_season": "AMJ 1991",
+   "end_season": "MJJ 1992",
+   "seasons": 14,
+   "peak": 1.5,
+   "peak_season": "DJF 1992",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1994–95",
+   "start": "1994-09",
+   "end": "1995-03",
+   "start_season": "ASO 1994",
+   "end_season": "FMA 1995",
+   "seasons": 7,
+   "peak": 1.0,
+   "peak_season": "NDJ 1994",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1995–96",
+   "start": "1995-08",
+   "end": "1996-03",
+   "start_season": "JAS 1995",
+   "end_season": "FMA 1996",
+   "seasons": 8,
+   "peak": -1.1,
+   "peak_season": "OND 1995",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "1997–98",
+   "start": "1997-05",
+   "end": "1998-04",
+   "start_season": "AMJ 1997",
+   "end_season": "MAM 1998",
+   "seasons": 12,
+   "peak": 2.4,
+   "peak_season": "NDJ 1997",
+   "strength": "very strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "1998–00",
+   "start": "1998-07",
+   "end": "2000-07",
+   "start_season": "JJA 1998",
+   "end_season": "JJA 2000",
+   "seasons": 25,
+   "peak": -1.5,
+   "peak_season": "NDJ 1998",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2000–01",
+   "start": "2000-10",
+   "end": "2001-02",
+   "start_season": "SON 2000",
+   "end_season": "JFM 2001",
+   "seasons": 5,
+   "peak": -0.8,
+   "peak_season": "OND 2000",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2002–03",
+   "start": "2002-06",
+   "end": "2003-02",
+   "start_season": "MJJ 2002",
+   "end_season": "JFM 2003",
+   "seasons": 9,
+   "peak": 1.2,
+   "peak_season": "OND 2002",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2004–05",
+   "start": "2004-08",
+   "end": "2005-02",
+   "start_season": "JAS 2004",
+   "end_season": "JFM 2005",
+   "seasons": 7,
+   "peak": 0.7,
+   "peak_season": "NDJ 2004",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2005–06",
+   "start": "2005-11",
+   "end": "2006-04",
+   "start_season": "OND 2005",
+   "end_season": "MAM 2006",
+   "seasons": 6,
+   "peak": -0.9,
+   "peak_season": "DJF 2006",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2006–07",
+   "start": "2006-09",
+   "end": "2007-01",
+   "start_season": "ASO 2006",
+   "end_season": "DJF 2007",
+   "seasons": 5,
+   "peak": 0.9,
+   "peak_season": "OND 2006",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2007–08",
+   "start": "2007-07",
+   "end": "2008-06",
+   "start_season": "JJA 2007",
+   "end_season": "MJJ 2008",
+   "seasons": 12,
+   "peak": -1.8,
+   "peak_season": "DJF 2008",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2008–09",
+   "start": "2008-11",
+   "end": "2009-03",
+   "start_season": "OND 2008",
+   "end_season": "FMA 2009",
+   "seasons": 5,
+   "peak": -0.9,
+   "peak_season": "DJF 2009",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2009–10",
+   "start": "2009-07",
+   "end": "2010-03",
+   "start_season": "JJA 2009",
+   "end_season": "FMA 2010",
+   "seasons": 9,
+   "peak": 1.5,
+   "peak_season": "NDJ 2009",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2010–11",
+   "start": "2010-06",
+   "end": "2011-05",
+   "start_season": "MJJ 2010",
+   "end_season": "AMJ 2011",
+   "seasons": 12,
+   "peak": -1.6,
+   "peak_season": "OND 2010",
+   "strength": "strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2011–12",
+   "start": "2011-08",
+   "end": "2012-02",
+   "start_season": "JAS 2011",
+   "end_season": "JFM 2012",
+   "seasons": 7,
+   "peak": -1.0,
+   "peak_season": "OND 2011",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2014–16",
+   "start": "2014-10",
+   "end": "2016-05",
+   "start_season": "SON 2014",
+   "end_season": "AMJ 2016",
+   "seasons": 20,
+   "peak": 2.6,
+   "peak_season": "NDJ 2015",
+   "strength": "very strong",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2017–18",
+   "start": "2017-11",
+   "end": "2018-03",
+   "start_season": "OND 2017",
+   "end_season": "FMA 2018",
+   "seasons": 5,
+   "peak": -0.8,
+   "peak_season": "NDJ 2017",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2018–19",
+   "start": "2018-09",
+   "end": "2019-06",
+   "start_season": "ASO 2018",
+   "end_season": "MJJ 2019",
+   "seasons": 10,
+   "peak": 1.1,
+   "peak_season": "NDJ 2018",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2019–20",
+   "start": "2019-10",
+   "end": "2020-03",
+   "start_season": "SON 2019",
+   "end_season": "FMA 2020",
+   "seasons": 6,
+   "peak": 0.8,
+   "peak_season": "NDJ 2019",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2020–21",
+   "start": "2020-09",
+   "end": "2021-04",
+   "start_season": "ASO 2020",
+   "end_season": "MAM 2021",
+   "seasons": 8,
+   "peak": -1.1,
+   "peak_season": "OND 2020",
+   "strength": "moderate",
+   "ongoing": false
+  },
+  {
+   "phase": "La Niña",
+   "name": "2021–23",
+   "start": "2021-08",
+   "end": "2023-01",
+   "start_season": "JAS 2021",
+   "end_season": "DJF 2023",
+   "seasons": 18,
+   "peak": -0.9,
+   "peak_season": "OND 2021",
+   "strength": "weak",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2023–24",
+   "start": "2023-05",
+   "end": "2024-04",
+   "start_season": "AMJ 2023",
+   "end_season": "MAM 2024",
+   "seasons": 12,
+   "peak": 2.0,
+   "peak_season": "NDJ 2023",
+   "strength": "very strong",
+   "ongoing": false
+  },
+  {
+   "phase": "El Niño",
+   "name": "2026",
+   "start": "2026-04",
+   "end": "2026-10",
+   "start_season": "MAM 2026",
+   "end_season": "SON 2026",
+   "seasons": 7,
+   "peak": 2.7,
+   "peak_season": "SON 2026",
+   "strength": "very strong",
+   "ongoing": true
+  }
+ ],
+ "years": [
+  {
+   "year": 1950,
+   "kiremt": {
+    "value": -0.63,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1950–51",
+    "transition": null
+   },
+   "belg": {
+    "value": -1.17,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1950–51",
+    "transition": null
+   }
+  },
+  {
+   "year": 1951,
+   "kiremt": {
+    "value": 0.78,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1951–52",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.04,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1952,
+   "kiremt": {
+    "value": -0.33,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.23,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1953,
+   "kiremt": {
+    "value": 0.75,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1953",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.54,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1953",
+    "transition": null
+   }
+  },
+  {
+   "year": 1954,
+   "kiremt": {
+    "value": -0.74,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1954",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.08,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1954",
+    "transition": "La Niña onset"
+   }
+  },
+  {
+   "year": 1955,
+   "kiremt": {
+    "value": -0.83,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1955–56",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.69,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1955–56",
+    "transition": null
+   }
+  },
+  {
+   "year": 1956,
+   "kiremt": {
+    "value": -0.49,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1955–56",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.53,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1955–56",
+    "transition": null
+   }
+  },
+  {
+   "year": 1957,
+   "kiremt": {
+    "value": 0.94,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1957–58",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.43,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1957–58",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 1958,
+   "kiremt": {
+    "value": 0.36,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1957–58",
+    "transition": "El Niño decay"
+   },
+   "belg": {
+    "value": 1.04,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1957–58",
+    "transition": null
+   }
+  },
+  {
+   "year": 1959,
+   "kiremt": {
+    "value": -0.17,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.46,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1960,
+   "kiremt": {
+    "value": 0.09,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.1,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1961,
+   "kiremt": {
+    "value": -0.03,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.07,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1962,
+   "kiremt": {
+    "value": -0.09,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.19,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1963,
+   "kiremt": {
+    "value": 0.85,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1963–64",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.04,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1964,
+   "kiremt": {
+    "value": -0.7,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1964–65",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.11,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1963–64",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 1965,
+   "kiremt": {
+    "value": 1.18,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1965–66",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.08,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1965–66",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 1966,
+   "kiremt": {
+    "value": 0.18,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.51,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1965–66",
+    "transition": null
+   }
+  },
+  {
+   "year": 1967,
+   "kiremt": {
+    "value": -0.14,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.39,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1968,
+   "kiremt": {
+    "value": 0.39,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.56,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1969,
+   "kiremt": {
+    "value": 0.43,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1968–69",
+    "transition": "El Niño decay"
+   },
+   "belg": {
+    "value": 0.78,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1968–69",
+    "transition": null
+   }
+  },
+  {
+   "year": 1970,
+   "kiremt": {
+    "value": -0.6,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1970–72",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.22,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1971,
+   "kiremt": {
+    "value": -0.67,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1970–72",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.95,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1970–72",
+    "transition": null
+   }
+  },
+  {
+   "year": 1972,
+   "kiremt": {
+    "value": 1.11,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1972–73",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.15,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1972–73",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 1973,
+   "kiremt": {
+    "value": -1.04,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1973–74",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.29,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1972–73",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 1974,
+   "kiremt": {
+    "value": -0.4,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1973–74",
+    "transition": "La Niña decay"
+   },
+   "belg": {
+    "value": -1.13,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1973–74",
+    "transition": null
+   }
+  },
+  {
+   "year": 1975,
+   "kiremt": {
+    "value": -1.13,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1974–76",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.62,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1974–76",
+    "transition": null
+   }
+  },
+  {
+   "year": 1976,
+   "kiremt": {
+    "value": 0.32,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1976–77",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": -0.57,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1974–76",
+    "transition": null
+   }
+  },
+  {
+   "year": 1977,
+   "kiremt": {
+    "value": 0.39,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1977–78",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": 0.33,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1976–77",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 1978,
+   "kiremt": {
+    "value": -0.36,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.08,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1977–78",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 1979,
+   "kiremt": {
+    "value": 0.22,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.29,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1980,
+   "kiremt": {
+    "value": 0.1,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.38,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1979–80",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 1981,
+   "kiremt": {
+    "value": -0.22,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.33,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1982,
+   "kiremt": {
+    "value": 0.99,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1982–83",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.23,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1982–83",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 1983,
+   "kiremt": {
+    "value": 0.13,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1982–83",
+    "transition": "El Niño decay"
+   },
+   "belg": {
+    "value": 1.42,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1982–83",
+    "transition": null
+   }
+  },
+  {
+   "year": 1984,
+   "kiremt": {
+    "value": -0.35,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.4,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1983–84",
+    "transition": "La Niña decay"
+   }
+  },
+  {
+   "year": 1985,
+   "kiremt": {
+    "value": -0.42,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1984–85",
+    "transition": "La Niña decay"
+   },
+   "belg": {
+    "value": -0.81,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1984–85",
+    "transition": null
+   }
+  },
+  {
+   "year": 1986,
+   "kiremt": {
+    "value": 0.35,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1986–88",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": -0.22,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1987,
+   "kiremt": {
+    "value": 1.38,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1986–88",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.99,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1986–88",
+    "transition": null
+   }
+  },
+  {
+   "year": 1988,
+   "kiremt": {
+    "value": -1.21,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1988–89",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.3,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1988–89",
+    "transition": "La Niña onset"
+   }
+  },
+  {
+   "year": 1989,
+   "kiremt": {
+    "value": -0.34,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.96,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "1988–89",
+    "transition": null
+   }
+  },
+  {
+   "year": 1990,
+   "kiremt": {
+    "value": 0.26,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.31,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1991,
+   "kiremt": {
+    "value": 0.68,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "1991–92",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.28,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1991–92",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 1992,
+   "kiremt": {
+    "value": 0.23,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1991–92",
+    "transition": "El Niño decay"
+   },
+   "belg": {
+    "value": 1.35,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1991–92",
+    "transition": null
+   }
+  },
+  {
+   "year": 1993,
+   "kiremt": {
+    "value": 0.28,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.65,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1994,
+   "kiremt": {
+    "value": 0.29,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1994–95",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": 0.09,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 1995,
+   "kiremt": {
+    "value": -0.43,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1995–96",
+    "transition": "La Niña onset"
+   },
+   "belg": {
+    "value": 0.34,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1994–95",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 1996,
+   "kiremt": {
+    "value": -0.26,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.45,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1995–96",
+    "transition": null
+   }
+  },
+  {
+   "year": 1997,
+   "kiremt": {
+    "value": 1.63,
+    "phase": "El Niño",
+    "strength": "strong",
+    "episode": "1997–98",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.17,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1997–98",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 1998,
+   "kiremt": {
+    "value": -0.73,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1998–00",
+    "transition": null
+   },
+   "belg": {
+    "value": 1.27,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "1997–98",
+    "transition": null
+   }
+  },
+  {
+   "year": 1999,
+   "kiremt": {
+    "value": -0.9,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1998–00",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.9,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1998–00",
+    "transition": null
+   }
+  },
+  {
+   "year": 2000,
+   "kiremt": {
+    "value": -0.43,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "1998–00",
+    "transition": "La Niña decay"
+   },
+   "belg": {
+    "value": -0.92,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "1998–00",
+    "transition": null
+   }
+  },
+  {
+   "year": 2001,
+   "kiremt": {
+    "value": -0.1,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.37,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2000–01",
+    "transition": "La Niña decay"
+   }
+  },
+  {
+   "year": 2002,
+   "kiremt": {
+    "value": 0.63,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "2002–03",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.15,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2003,
+   "kiremt": {
+    "value": 0.09,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.17,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2002–03",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 2004,
+   "kiremt": {
+    "value": 0.44,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2004–05",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": 0.16,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2005,
+   "kiremt": {
+    "value": -0.05,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.38,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2004–05",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 2006,
+   "kiremt": {
+    "value": 0.24,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2006–07",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": -0.51,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2005–06",
+    "transition": null
+   }
+  },
+  {
+   "year": 2007,
+   "kiremt": {
+    "value": -0.63,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2007–08",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.21,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2008,
+   "kiremt": {
+    "value": -0.31,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2007–08",
+    "transition": "La Niña decay"
+   },
+   "belg": {
+    "value": -1.23,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "2007–08",
+    "transition": null
+   }
+  },
+  {
+   "year": 2009,
+   "kiremt": {
+    "value": 0.53,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "2009–10",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.46,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2008–09",
+    "transition": null
+   }
+  },
+  {
+   "year": 2010,
+   "kiremt": {
+    "value": -1.1,
+    "phase": "La Niña",
+    "strength": "moderate",
+    "episode": "2010–11",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.6,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "2009–10",
+    "transition": null
+   }
+  },
+  {
+   "year": 2011,
+   "kiremt": {
+    "value": -0.45,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2011–12",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.76,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2010–11",
+    "transition": null
+   }
+  },
+  {
+   "year": 2012,
+   "kiremt": {
+    "value": 0.31,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.38,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2011–12",
+    "transition": "La Niña decay"
+   }
+  },
+  {
+   "year": 2013,
+   "kiremt": {
+    "value": -0.37,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.24,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2014,
+   "kiremt": {
+    "value": 0.13,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.11,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2015,
+   "kiremt": {
+    "value": 1.6,
+    "phase": "El Niño",
+    "strength": "strong",
+    "episode": "2014–16",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.8,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "2014–16",
+    "transition": null
+   }
+  },
+  {
+   "year": 2016,
+   "kiremt": {
+    "value": -0.22,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 1.4,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "2014–16",
+    "transition": null
+   }
+  },
+  {
+   "year": 2017,
+   "kiremt": {
+    "value": 0.03,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.32,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2018,
+   "kiremt": {
+    "value": 0.26,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2018–19",
+    "transition": "El Niño onset"
+   },
+   "belg": {
+    "value": -0.41,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2017–18",
+    "transition": "La Niña decay"
+   }
+  },
+  {
+   "year": 2019,
+   "kiremt": {
+    "value": 0.31,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2018–19",
+    "transition": "El Niño decay"
+   },
+   "belg": {
+    "value": 0.84,
+    "phase": "El Niño",
+    "strength": "weak",
+    "episode": "2018–19",
+    "transition": null
+   }
+  },
+  {
+   "year": 2020,
+   "kiremt": {
+    "value": -0.4,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2020–21",
+    "transition": "La Niña onset"
+   },
+   "belg": {
+    "value": 0.4,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2019–20",
+    "transition": "El Niño decay"
+   }
+  },
+  {
+   "year": 2021,
+   "kiremt": {
+    "value": -0.39,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2021–23",
+    "transition": "La Niña onset"
+   },
+   "belg": {
+    "value": -0.66,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2020–21",
+    "transition": null
+   }
+  },
+  {
+   "year": 2022,
+   "kiremt": {
+    "value": -0.74,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2021–23",
+    "transition": null
+   },
+   "belg": {
+    "value": -0.81,
+    "phase": "La Niña",
+    "strength": "weak",
+    "episode": "2021–23",
+    "transition": null
+   }
+  },
+  {
+   "year": 2023,
+   "kiremt": {
+    "value": 1.14,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "2023–24",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.04,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2023–24",
+    "transition": "El Niño onset"
+   }
+  },
+  {
+   "year": 2024,
+   "kiremt": {
+    "value": -0.0,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": 0.97,
+    "phase": "El Niño",
+    "strength": "moderate",
+    "episode": "2023–24",
+    "transition": null
+   }
+  },
+  {
+   "year": 2025,
+   "kiremt": {
+    "value": -0.19,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   },
+   "belg": {
+    "value": -0.06,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": null,
+    "transition": null
+   }
+  },
+  {
+   "year": 2026,
+   "kiremt": {
+    "value": 1.99,
+    "phase": "El Niño",
+    "strength": "very strong",
+    "episode": "2026",
+    "transition": null
+   },
+   "belg": {
+    "value": 0.32,
+    "phase": "Neutral",
+    "strength": null,
+    "episode": "2026",
+    "transition": "El Niño onset"
+   }
+  }
+ ],
+ "source": "NOAA CPC Oceanic Niño Index and monthly Niño 3.4 on the same basis (ERSSTv5, centred 30-year base periods updated every 5 years)",
+ "source_urls": [
+  "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt",
+  "https://www.cpc.ncep.noaa.gov/data/indices/detrend.nino34.ascii.txt"
+ ],
+ "method": "Season value = mean of the season's monthly ONI-basis Niño 3.4 anomalies. El Niño / La Niña when it is at or beyond ±0.5 °C and the season overlaps a NOAA episode (ONI beyond ±0.5 °C for at least 5 consecutive overlapping 3-month seasons); otherwise neutral.",
+ "generated_at": "2026-12-11T15:20:52+00:00"
+}

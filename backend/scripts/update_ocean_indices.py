@@ -4,7 +4,7 @@ API runs every OCEAN_REFRESH_HOURS hours in the background).
     cd backend
     python scripts/update_ocean_indices.py              # update the live cache
     python scripts/update_ocean_indices.py --force      # recompute everything
-    python scripts/update_ocean_indices.py --write-seed # also refresh the committed seed
+    python scripts/update_ocean_indices.py --write-seed # also refresh the committed seeds
 
 --write-seed copies the result into app/static_data/oceanic/, the snapshot a
 fresh deploy serves until its own first NOAA check finishes. Commit it.
@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.services.ocean import updater  # noqa: E402
+from app.services.ocean import enso_events, updater  # noqa: E402
 
 
 def main() -> int:
@@ -39,10 +39,16 @@ def main() -> int:
     if status.get("last_result") == "error":
         return 1
 
+    events = enso_events.update_enso_events()
+    print(f"ENSO year list: {events}")
+
     if args.write_seed:
         updater.SEED_PATH.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(updater.INDICES_PATH, updater.SEED_PATH)
         print(f"Seed snapshot written to {updater.SEED_PATH}")
+        if enso_events.EVENTS_PATH.exists():
+            shutil.copyfile(enso_events.EVENTS_PATH, enso_events.SEED_PATH)
+            print(f"Seed snapshot written to {enso_events.SEED_PATH}")
 
     data = updater.load_indices() or {}
     state = data.get("state", {})

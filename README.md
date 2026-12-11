@@ -95,6 +95,12 @@ any week (Sunday–Saturday, CPC's convention) or month since September 1981, an
 to three years on one colour scale (defaults: this year, 1997, 2015). A period nobody has
 viewed yet is fetched from NOAA on demand, taking roughly 10–40 s. After that it is served
 from a disk cache. The background job pre-loads the default view after each index check.
+**Historical El Niño and La Niña years** (`GET /api/drivers/enso-events`) lists every year
+since 1950 as El Niño, La Niña or neutral, separately for Kiremt (JJAS) and Belg (FMAM), from
+NOAA CPC's Oceanic Niño Index: a season counts as El Niño / La Niña when its mean monthly
+Niño 3.4 (ONI basis) is at or beyond ±0.5 °C and it overlaps a NOAA ONI episode (5 or more
+consecutive overlapping seasons beyond ±0.5 °C). Clicking a year from 1982 on adds it to the
+SST map comparison. It is refreshed with the indices.
 The live cache is
 written to `backend/app/runtime_data/oceanic/` (gitignored). Until the first check finishes
 on a fresh deploy, the API serves the committed snapshot in

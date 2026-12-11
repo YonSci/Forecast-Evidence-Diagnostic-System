@@ -93,6 +93,55 @@ export const getOceanIndices = () => getJson<OceanIndices>("/api/drivers/indices
 export const getOceanStatus = () => getJson<OceanStatus>("/api/drivers/status");
 export const requestOceanRefresh = () => postJson<RefreshResponse>("/api/drivers/refresh");
 
+// --- Historical ENSO years: GET /api/drivers/enso-events (backend/app/services/ocean/enso_events.py)
+
+export type EnsoPhase = "El Niño" | "La Niña" | "Neutral";
+export type EnsoSeasonKey = "kiremt" | "belg";
+export type EnsoStrength = "weak" | "moderate" | "strong" | "very strong";
+
+export interface EnsoSeasonClass {
+  /** Mean of the season's monthly ONI-basis Niño 3.4 anomalies, °C. */
+  value: number;
+  phase: EnsoPhase;
+  strength: EnsoStrength | null;
+  /** Name of the NOAA episode the season overlaps, e.g. "1997–98". */
+  episode: string | null;
+  /** Neutral season that an episode starts or ends in, e.g. "El Niño onset". */
+  transition: string | null;
+}
+
+export interface EnsoEpisode {
+  phase: Exclude<EnsoPhase, "Neutral">;
+  name: string;
+  start: string;
+  end: string;
+  start_season: string;
+  end_season: string;
+  seasons: number;
+  peak: number;
+  peak_season: string;
+  strength: EnsoStrength;
+  ongoing: boolean;
+}
+
+export interface EnsoEvents {
+  latest_month: string;
+  latest_oni: { season: string; value: number };
+  seasons: Record<EnsoSeasonKey, { label: string; months_label: string; name: string; months: number[] }>;
+  threshold: number;
+  episode_min_seasons: number;
+  episodes: EnsoEpisode[];
+  years: { year: number; kiremt: EnsoSeasonClass | null; belg: EnsoSeasonClass | null }[];
+  source: string;
+  source_urls: string[];
+  method: string;
+  generated_at?: string;
+  from_seed?: boolean;
+}
+
+/** First year OISST (and so the SST maps) fully covers. */
+export const FIRST_MAP_YEAR = 1982;
+
 // --- SST maps: GET /api/drivers/sst-map(/periods) (backend/app/services/ocean/sst_maps.py)
 
 export type SstMapRes = "week" | "month";

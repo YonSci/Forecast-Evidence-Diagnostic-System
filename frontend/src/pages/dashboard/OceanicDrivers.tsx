@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { getOceanIndices, getOceanStatus, requestOceanRefresh } from "../../api/drivers";
-import type { OceanIndexKey, OceanIndices, OceanStatus } from "../../api/drivers";
+import type { EnsoEvents, EnsoSeasonKey, OceanIndexKey, OceanIndices, OceanStatus } from "../../api/drivers";
 import { Callout } from "../../components/ui/Callout";
 import { Pill } from "../../components/ui/Pill";
 import type { PillTone } from "../../components/ui/Pill";
 import { IndexHistoryChart } from "../../components/charts/IndexHistoryChart";
 import { SstMapCompare } from "../../components/maps/SstMapCompare";
+import type { YearPick } from "../../components/maps/SstMapCompare";
+import { EnsoYears } from "../../components/drivers/EnsoYears";
+import { useFetch } from "../../hooks/useFetch";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
 
@@ -301,6 +304,14 @@ export function OceanicDrivers() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
+  const events = useFetch<EnsoEvents>("/api/drivers/enso-events");
+  const [ensoSeason, setEnsoSeason] = useState<EnsoSeasonKey>("kiremt");
+  const [pick, setPick] = useState<YearPick | null>(null);
+  const mapsRef = useRef<HTMLDivElement | null>(null);
+  const pickYear = useCallback((year: number) => {
+    setPick((p) => ({ year, n: (p?.n ?? 0) + 1 }));
+    mapsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const stopPolling = () => {
     if (pollRef.current) window.clearInterval(pollRef.current);
@@ -458,11 +469,23 @@ export function OceanicDrivers() {
         />
       </div>
 
-      <div className="card-head" style={{ marginTop: 30 }}>
+      <div className="card-head" style={{ marginTop: 30, scrollMarginTop: 150 }} ref={mapsRef}>
         <h3>SST maps: this year against past events</h3>
         <span className="hint">NOAA OISST v2.1, any week or month since Sept 1981</span>
       </div>
-      <SstMapCompare />
+      <SstMapCompare events={events.data} season={ensoSeason} pick={pick} />
+
+      <div className="card-head" style={{ marginTop: 30 }}>
+        <h3>Historical El Niño and La Niña years</h3>
+        <span className="hint">NOAA Oceanic Niño Index, Kiremt and Belg classified separately</span>
+      </div>
+      {events.data ? (
+        <EnsoYears data={events.data} season={ensoSeason} onSeason={setEnsoSeason} onPickYear={pickYear} />
+      ) : events.error ? (
+        <p className="hint">The ENSO year list isn&apos;t available right now ({events.error}).</p>
+      ) : (
+        <p className="hint">Loading ENSO years…</p>
+      )}
 
       <div className="card-head" style={{ marginTop: 30 }}>
         <h3>Latest index values, {monthLabel(data.latest_month)}</h3>

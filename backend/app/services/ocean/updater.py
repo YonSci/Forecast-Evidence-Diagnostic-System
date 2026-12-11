@@ -400,6 +400,10 @@ class OceanIndexScheduler:
                 break
             self.next_check = None
             update_ocean_indices(include_provisional=self.include_provisional)
+            # Historical El Niño / La Niña years (two small CPC text files).
+            from app.services.ocean import enso_events
+
+            enso_events.update_enso_events()
             # Warm the SST-map cache for the page's default view (after the
             # index update, so a slow map fetch never delays the indices).
             from app.services.ocean import sst_maps

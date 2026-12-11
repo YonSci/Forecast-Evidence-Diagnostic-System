@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFetch } from "../../hooks/useFetch";
-import type { OceanIndexKey, SstMap, SstMapDomain, SstMapPeriods, SstMapRes } from "../../api/drivers";
+import { FIRST_MAP_YEAR } from "../../api/drivers";
+import type { EnsoEvents, EnsoPhase, EnsoSeasonKey, OceanIndexKey, SstMap, SstMapDomain, SstMapPeriods, SstMapRes } from "../../api/drivers";
 import type { OverlayInfo, GridResponse } from "../../api/types";
 import { AnomalyLeafletMap } from "./AnomalyLeafletMap";
 import type { IndexBox } from "./AnomalyLeafletMap";
@@ -155,12 +156,20 @@ function YearMap({
   );
 }
 
+/** A year handed over from the ENSO year list; `n` makes repeat picks of the same year count. */
+export interface YearPick {
+  year: number;
+  n: number;
+}
+
 /**
  * Weekly or monthly OISST maps (anomaly or absolute SST) for a chosen period,
  * stacked for up to three years on the same fixed color scale, with the
- * Niño / IOD box means written on the boxes and tabulated underneath.
+ * Niño / IOD box means written on the boxes and tabulated underneath. With
+ * `events`, the comparison-year lists are grouped by that year's ENSO phase
+ * in `season`; `pick` adds a year to the comparison.
  */
-export function SstMapCompare() {
+export function SstMapCompare({ events, season = "kiremt", pick }: { events?: EnsoEvents | null; season?: EnsoSeasonKey; pick?: YearPick | null }) {
   const { data: periods, error: periodsError } = useFetch<SstMapPeriods>("/api/drivers/sst-map/periods");
   const [field, setField] = useState<Field>("anom");
   const [res, setRes] = useState<SstMapRes>("week");
@@ -189,7 +198,39 @@ export function SstMapCompare() {
   const states = [s0, s1, s2];
 
   const latestYear = periods ? Number(periods.latest_day.slice(0, 4)) : new Date().getUTCFullYear();
-  const yearOptions = useMemo(() => Array.from({ length: latestYear - 1981 }, (_, i) => latestYear - i), [latestYear]);
+  const yearOptions = useMemo(() => Array.from({ length: latestYear - FIRST_MAP_YEAR + 1 }, (_, i) => latestYear - i), [latestYear]);
+  // Comparison years grouped by their ENSO phase in the chosen season.
+  const yearGroups = useMemo(() => {
+    if (!events) return [{ label: null as string | null, years: yearOptions.map((y) => ({ y, text: String(y) })) }];
+    const byYear = new Map(events.years.map((r) => [r.year, r[season]]));
+    const groups: { label: string | null; years: { y: number; text: string }[] }[] = [];
+    const order: (EnsoPhase | null)[] = ["El Niño", "La Niña", "Neutral", null];
+    for (const ph of order) {
+      const ys = yearOptions.filter((y) => (byYear.get(y)?.phase ?? null) === ph);
+      if (!ys.length) continue;
+      groups.push({
+        label: ph ? `${ph} ${events.seasons[season].label}` : "Not yet classified",
+        years: ys.map((y) => {
+          const c = byYear.get(y);
+          return { y, text: c?.strength ? `${y} · ${c.strength}` : c?.transition ? `${y} · ${c.transition}` : String(y) };
+        }),
+      });
+    }
+    return groups;
+  }, [events, season, yearOptions]);
+
+  // A year clicked in the ENSO list goes into the first comparison slot (the
+  // previous first moves down) and comparison is switched on.
+  useEffect(() => {
+    if (!pick) return;
+    setCompareOn(true);
+    setCompare((prev) => {
+      const cur = prev ?? periods?.compare_years ?? [];
+      if (cur.includes(pick.year)) return [...cur];
+      return [pick.year, cur[0] ?? null].slice(0, MAX_COMPARE);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick?.n]);
 
   if (periodsError) {
     return (
@@ -284,9 +325,19 @@ export function SstMapCompare() {
               }}
             >
               <option value="">None</option>
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>{y}</option>
-              ))}
+              {yearGroups.map((g) =>
+                g.label ? (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.years.map(({ y, text }) => (
+                      <option key={y} value={y}>{text}</option>
+                    ))}
+                  </optgroup>
+                ) : (
+                  g.years.map(({ y, text }) => (
+                    <option key={y} value={y}>{text}</option>
+                  ))
+                ),
+              )}
             </select>
           </div>
         ))}

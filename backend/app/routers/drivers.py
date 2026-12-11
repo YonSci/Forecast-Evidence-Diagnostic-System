@@ -16,7 +16,7 @@ import gzip
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.config import OCEAN_INCLUDE_PROVISIONAL, OCEAN_MANUAL_COOLDOWN_S, OCEAN_REFRESH_HOURS
-from app.services.ocean import sst_maps, updater
+from app.services.ocean import enso_events, sst_maps, updater
 
 router = APIRouter(prefix="/api/drivers", tags=["oceanic drivers (observed)"])
 
@@ -95,6 +95,21 @@ def refresh() -> dict:
             daemon=True,
         ).start()
     return {"accepted": True, "status": status}
+
+
+@router.get("/enso-events")
+def get_enso_events() -> dict:
+    """Historical El Niño / La Niña / neutral years since 1950, classified
+    separately for Kiremt (June-September) and Belg (February-May), plus
+    NOAA's ONI episodes. Re-checked with the indices every
+    OCEAN_REFRESH_HOURS hours."""
+    data = enso_events.load_events()
+    if data is None:
+        raise HTTPException(
+            status_code=404,
+            detail="The ENSO year list has not been built yet; it downloads from NOAA CPC shortly after the API starts.",
+        )
+    return data
 
 
 @router.get("/sst-map/periods")
