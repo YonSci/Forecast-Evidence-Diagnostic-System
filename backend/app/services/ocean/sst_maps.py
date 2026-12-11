@@ -12,12 +12,16 @@ period since September 1981 -- the map layer on the Oceanic Drivers page.
   NOAA's published week-of-early-December Niño values for 2026, 1997 and
   2015: agreement within ~0.1 °C.
 
-Fields are read over OPeNDAP for the 30S-30N band at every other 0.25-degree
-grid point (0.5-degree sampling): a full-resolution week is ~10 MB and ~20 s
-to fetch, the strided one ~2.5 MB and ~6 s, and the maps display at 0.5
-degree anyway. Niño / IOD box means are computed on that same sampled field,
-so they can differ by a few hundredths from full-resolution values and, being
-OISST, by a few tenths from the CPC/ERSSTv5 monthly numbers in the index table.
+Fetch cost is set by NOAA PSL's OPeNDAP server: ~0.8 s per request plus
+only ~100-200 kB/s of uncompressed float32 (it ignores Accept-Encoding, and
+parallel requests just share the same throughput). So each field is read for
+its own domain only, at the resolution it is displayed at: every other
+0.25-degree point (0.5 degree) for the Pacific and Indian Ocean, every fourth
+(1 degree) for the whole tropical belt. That is 47% / 25% / 25% of the bytes
+of reading the full 30S-30N belt at 0.5 degree for every map. Niño / IOD box
+means are computed on the same sampled field, so they can differ by a few
+hundredths from full-resolution values and, being OISST, by a few tenths
+from the CPC/ERSSTv5 monthly numbers in the index table.
 
 Completed periods never change, so they are cached on disk for good
 (OCEAN_DATA_DIR/sst_maps, oldest evicted beyond CACHE_MAX_ENTRIES); a partial
@@ -26,10 +30,13 @@ period is re-fetched once its cache entry is PARTIAL_TTL_S old.
 from __future__ import annotations
 
 import calendar
+import gzip
 import json
 import logging
 import threading
 import time
+from collections import OrderedDict
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
@@ -47,11 +54,9 @@ DAILY_URL = DAP_BASE + "sst.day.mean.{year}.nc"
 DAILY_LTM_URL = DAP_BASE + "sst.day.mean.ltm.1991-2020.nc"
 MONTHLY_URL = DAP_BASE + "sst.mon.mean.nc"
 MONTHLY_LTM_URL = DAP_BASE + "sst.mon.ltm.1991-2020.nc"
-SOURCE = "NOAA OISST v2.1 (0.25°, sampled every 0.5°); anomaly vs OISST 1991–2020 climatology"
+SOURCE = "NOAA OISST v2.1 (0.25°, sampled every 0.5°, or 1° for the tropical belt); anomaly vs OISST 1991–2020 climatology"
 
 FIRST_DAY = date(1981, 9, 1)
-BAND_LAT = 30.0
-STRIDE = 2
 WEEK_DAYS = 7
 CACHE_DIR = OCEAN_DATA_DIR / "sst_maps"
 CACHE_MAX_ENTRIES = 150
@@ -61,11 +66,12 @@ META_TTL_S = 3600
 COMPARE_YEARS = (1997, 2015)
 
 DOMAINS: dict[str, dict] = {
-    "pacific": {"label": "Tropical Pacific", "lat": (-30.0, 30.0), "lon": (120.0, 290.0), "thin": 1,
+    # stride: every n-th 0.25-degree grid point is read (2 -> 0.5 deg, 4 -> 1 deg).
+    "pacific": {"label": "Tropical Pacific", "lat": (-30.0, 30.0), "lon": (120.0, 290.0), "stride": 2,
                 "boxes": ["nino12", "nino3", "nino34", "nino4"]},
-    "indian": {"label": "Indian Ocean", "lat": (-30.0, 30.0), "lon": (30.0, 120.0), "thin": 1,
+    "indian": {"label": "Indian Ocean", "lat": (-30.0, 30.0), "lon": (30.0, 120.0), "stride": 2,
                "boxes": ["iod_west", "iod_east"]},
-    "tropics": {"label": "Tropical belt, all longitudes", "lat": (-30.0, 30.0), "lon": (0.0, 360.0), "thin": 2,
+    "tropics": {"label": "Tropical belt, all longitudes", "lat": (-30.0, 30.0), "lon": (0.0, 360.0), "stride": 4,
                 "boxes": ["nino12", "nino3", "nino34", "nino4", "iod_west", "iod_east"]},
 }
 
@@ -127,11 +133,14 @@ def period_window(res: str, start: date, latest_day: date) -> tuple[date, date, 
     return start, min(end, latest_day), expected
 
 
-def _band_isel(da: xr.DataArray) -> xr.DataArray:
-    lat = da["lat"].values
-    lo = int(np.searchsorted(lat, -BAND_LAT, side="left"))
-    hi = int(np.searchsorted(lat, BAND_LAT, side="right"))
-    return da.isel(lat=slice(lo, hi, STRIDE), lon=slice(0, None, STRIDE))
+def _domain_isel(da: xr.DataArray, domain: str) -> xr.DataArray:
+    """`da` (ascending lat, 0..360 lon) cut to `domain` at its stride -- a
+    single contiguous, strided OPeNDAP slice."""
+    d = DOMAINS[domain]
+    lat, lon = da["lat"].values, da["lon"].values
+    i0, i1 = (int(np.searchsorted(lat, v, side=sd)) for v, sd in ((d["lat"][0], "left"), (d["lat"][1], "right")))
+    j0, j1 = (int(np.searchsorted(lon, v, side=sd)) for v, sd in ((d["lon"][0], "left"), (d["lon"][1], "right")))
+    return da.isel(lat=slice(i0, i1, d["stride"]), lon=slice(j0, j1, d["stride"]))
 
 
 # --------------------------------------------------------------------------
@@ -146,47 +155,148 @@ def _load(da: xr.DataArray, what: str) -> xr.DataArray:
     return _retry(lambda: da.load(), what, attempts=3, base_delay=2.0)
 
 
+# Opening an OPeNDAP dataset costs 2-6 s (it pulls the full lat/lon/time
+# coordinates), often more than reading the strided subset itself. Handles
+# are kept and reused: a DAP handle holds only metadata, every read is its
+# own HTTP request, and xarray serialises netCDF4 reads with its own lock.
+# Files that grow (this year's daily file, the monthly file) are re-opened
+# after DS_GROWING_TTL_S so new days/months become visible.
+DS_MAX = 8
+DS_GROWING_TTL_S = 3600
+DS_STATIC_TTL_S = 24 * 3600
+_ds_lock = threading.Lock()
+_ds_cache: OrderedDict[str, tuple[xr.Dataset, float]] = OrderedDict()
+
+
+def _ds_ttl(url: str) -> float:
+    growing = url == MONTHLY_URL or url == DAILY_URL.format(year=datetime.now(timezone.utc).year)
+    return DS_GROWING_TTL_S if growing else DS_STATIC_TTL_S
+
+
+@contextmanager
+def _dataset(url: str, **kw):
+    """A cached open handle for `url` (never closed by the caller; dropped
+    from the cache on expiry, eviction, or a read error)."""
+    now = time.time()
+    with _ds_lock:
+        hit = _ds_cache.get(url)
+        ds = hit[0] if hit and now - hit[1] < _ds_ttl(url) else None
+        if ds is not None:
+            _ds_cache.move_to_end(url)
+    if ds is None:
+        ds = _open(url, **kw)
+        with _ds_lock:
+            _ds_cache[url] = (ds, now)
+            _ds_cache.move_to_end(url)
+            while len(_ds_cache) > DS_MAX:
+                # Not closed here: another thread may still be reading it.
+                # xarray closes the underlying file when it is garbage collected.
+                _ds_cache.popitem(last=False)
+    try:
+        yield ds
+    except (OSError, RuntimeError):
+        with _ds_lock:
+            if url in _ds_cache and _ds_cache[url][0] is ds:
+                del _ds_cache[url]
+        raise
+
+
+_CFTIME = {"decode_times": xr.coders.CFDatetimeCoder(use_cftime=True)}
+
 _meta_lock = threading.Lock()
 _meta_cache: dict = {}
+_meta_refreshing = threading.Event()
 
 
-def latest_available() -> dict:
-    """{"latest_day": date, "latest_month": date (first of month)} from the
-    current daily file and the monthly file; cached for META_TTL_S."""
-    with _meta_lock:
-        if _meta_cache and time.time() - _meta_cache["at"] < META_TTL_S:
-            return dict(_meta_cache["value"])
+def _fetch_latest() -> dict:
     today = datetime.now(timezone.utc).date()
     latest_day = None
     for year in (today.year, today.year - 1):
         try:
-            with _open(DAILY_URL.format(year=year)) as ds:
+            with _dataset(DAILY_URL.format(year=year)) as ds:
                 latest_day = pd.Timestamp(ds["time"].values[-1]).date()
                 break
         except RuntimeError:
             continue
     if latest_day is None:
         raise RuntimeError("Could not reach NOAA OISST to find the latest available day.")
-    with _open(MONTHLY_URL) as ds:
+    with _dataset(MONTHLY_URL) as ds:
         latest_month = pd.Timestamp(ds["time"].values[-1]).date()
     value = {"latest_day": latest_day, "latest_month": latest_month}
     with _meta_lock:
         _meta_cache.update(at=time.time(), value=value)
-    return dict(value)
+    return value
 
 
-def _daily_mean(start: date, end: date) -> tuple[xr.DataArray, list[date]]:
+def _refresh_latest_in_background() -> None:
+    if _meta_refreshing.is_set():
+        return
+    _meta_refreshing.set()
+
+    def run():
+        try:
+            _fetch_latest()
+        except Exception as exc:  # noqa: BLE001 - keep serving the last known value
+            logger.warning("Refreshing latest OISST dates failed: %s", exc)
+        finally:
+            _meta_refreshing.clear()
+
+    threading.Thread(target=run, name="oisst-latest-refresh", daemon=True).start()
+
+
+def _latest_from_index_cache() -> dict | None:
+    """Latest OISST day from the ocean-index cache (live or committed seed):
+    its provisional month-to-date value runs through the latest daily file.
+    The monthly mean is assumed published for the month before that day."""
+    from app.services.ocean import updater
+
+    through = ((updater.load_indices() or {}).get("provisional") or {}).get("through")
+    if not through:
+        return None
+    try:
+        latest_day = date.fromisoformat(through)
+    except ValueError:
+        return None
+    latest_month = (latest_day.replace(day=1) - timedelta(days=1)).replace(day=1)
+    return {"latest_day": latest_day, "latest_month": latest_month}
+
+
+def latest_available() -> dict:
+    """{"latest_day": date, "latest_month": date (first of month)} from the
+    current daily file and the monthly file. Only the very first call waits
+    on NOAA: after that a value older than META_TTL_S is still returned at
+    once while a background thread fetches the new one."""
+    with _meta_lock:
+        cached = dict(_meta_cache["value"]) if _meta_cache else None
+        stale = not _meta_cache or time.time() - _meta_cache["at"] >= META_TTL_S
+    if cached is None:
+        guess = _latest_from_index_cache()
+        if guess is None:
+            return dict(_fetch_latest())
+        # Cold start (every Render wake-up): answer now from the dates the
+        # ocean-index cache already holds, confirm with NOAA in the background.
+        with _meta_lock:
+            if not _meta_cache:
+                _meta_cache.update(at=0.0, value=guess)  # at=0 -> stale, so it refreshes
+        _refresh_latest_in_background()
+        return dict(guess)
+    if stale:
+        _refresh_latest_in_background()
+    return cached
+
+
+def _daily_mean(start: date, end: date, domain: str) -> tuple[xr.DataArray, list[date]]:
     parts: list[xr.DataArray] = []
     days: list[date] = []
     for year in range(start.year, end.year + 1):
         lo, hi = max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
-        with _open(DAILY_URL.format(year=year)) as ds:
+        with _dataset(DAILY_URL.format(year=year)) as ds:
             times = pd.DatetimeIndex(ds["time"].values)
             mask = (times >= pd.Timestamp(lo)) & (times <= pd.Timestamp(hi))
             if not mask.any():
                 continue
             idx = np.nonzero(mask)[0]
-            sub = _band_isel(ds["sst"]).isel(time=slice(int(idx[0]), int(idx[-1]) + 1))
+            sub = _domain_isel(ds["sst"], domain).isel(time=slice(int(idx[0]), int(idx[-1]) + 1))
             parts.append(_load(sub, f"OISST daily {lo}..{hi}"))
             days.extend(t.date() for t in times[mask])
     if not parts:
@@ -194,41 +304,60 @@ def _daily_mean(start: date, end: date) -> tuple[xr.DataArray, list[date]]:
     return xr.concat(parts, "time").mean("time"), days
 
 
+# Daily climatology cached per calendar day: the "same" week in different
+# years covers slightly different calendar days (weeks run Sunday-Saturday),
+# so a whole-window cache missed on every comparison year. Keyed by
+# (domain, day); <= ~160 kB per entry.
+LTM_DAYS_MAX = 96
 _ltm_lock = threading.Lock()
-_ltm_cache: dict[tuple[int, ...], np.ndarray] = {}
+_ltm_days: OrderedDict[tuple[str, int], np.ndarray] = OrderedDict()
 
 
-def _daily_ltm_mean(days: list[date]) -> np.ndarray:
-    key = tuple(ltm_day_index(d) for d in days)
+def _daily_ltm_mean(days: list[date], domain: str) -> np.ndarray:
+    keys = [(domain, ltm_day_index(d)) for d in days]
     with _ltm_lock:
-        if key in _ltm_cache:
-            return _ltm_cache[key]
-    total, n = None, 0
-    with _open(DAILY_LTM_URL, decode_times=xr.coders.CFDatetimeCoder(use_cftime=True)) as ltm:
-        band = _band_isel(ltm["sst"])
-        for a, b in contiguous_runs(sorted(key)):
-            chunk = _load(band.isel(time=slice(a, b)), "OISST daily climatology").values
-            total = chunk.sum(axis=0) if total is None else total + chunk.sum(axis=0)
-            n += b - a
-    # The days are a set of calendar days, so duplicates can't occur except
-    # Feb 28/29 in a leap week -- weight those like any other day.
-    mean = (total / n).astype("float32")
+        missing = sorted({k[1] for k in keys if k not in _ltm_days})
+    if missing:
+        fetched: dict[tuple[str, int], np.ndarray] = {}
+        with _dataset(DAILY_LTM_URL, **_CFTIME) as ltm:
+            band = _domain_isel(ltm["sst"], domain)
+            for a, b in contiguous_runs(missing):
+                chunk = _load(band.isel(time=slice(a, b)), "OISST daily climatology").values.astype("float32")
+                for k in range(a, b):
+                    fetched[(domain, k)] = chunk[k - a]
+        with _ltm_lock:
+            _ltm_days.update(fetched)
+            while len(_ltm_days) > max(LTM_DAYS_MAX, len(set(keys))):
+                _ltm_days.popitem(last=False)
     with _ltm_lock:
-        if len(_ltm_cache) > 48:
-            _ltm_cache.pop(next(iter(_ltm_cache)))
-        _ltm_cache[key] = mean
-    return mean
+        for k in keys:
+            _ltm_days.move_to_end(k)
+        # A leap week has Feb 28 twice (Feb 29 uses its climatology): weight
+        # it like any other day, matching the daily data it is subtracted from.
+        return np.mean([_ltm_days[k] for k in keys], axis=0).astype("float32")
 
 
-def _monthly(start: date) -> tuple[xr.DataArray, np.ndarray]:
-    with _open(MONTHLY_URL) as ds:
+# Monthly climatology per (domain, calendar month): every comparison year of
+# a month shares it, so only the first one reads it from NOAA.
+_mon_clim_lock = threading.Lock()
+_mon_clim: dict[tuple[str, int], np.ndarray] = {}
+
+
+def _monthly(start: date, domain: str) -> tuple[xr.DataArray, np.ndarray]:
+    with _dataset(MONTHLY_URL) as ds:
         times = pd.DatetimeIndex(ds["time"].values)
         hit = np.nonzero(times == pd.Timestamp(start))[0]
         if not hit.size:
             raise SstMapUnavailable(f"OISST has no monthly mean for {start:%B %Y} yet.")
-        sst = _load(_band_isel(ds["sst"]).isel(time=int(hit[0])), f"OISST monthly {start:%Y-%m}")
-    with _open(MONTHLY_LTM_URL, decode_times=xr.coders.CFDatetimeCoder(use_cftime=True)) as ltm:
-        clim = _load(_band_isel(ltm["sst"]).isel(time=start.month - 1), "OISST monthly climatology").values
+        sst = _load(_domain_isel(ds["sst"], domain).isel(time=int(hit[0])), f"OISST monthly {start:%Y-%m}")
+    key = (domain, start.month)
+    with _mon_clim_lock:
+        clim = _mon_clim.get(key)
+    if clim is None:
+        with _dataset(MONTHLY_LTM_URL, **_CFTIME) as ltm:
+            clim = _load(_domain_isel(ltm["sst"], domain).isel(time=start.month - 1), "OISST monthly climatology").values
+        with _mon_clim_lock:
+            _mon_clim[key] = clim
     return sst, clim
 
 
@@ -274,27 +403,31 @@ def _write_cache(key: str, field: dict) -> None:
         old.with_suffix(".json").unlink(missing_ok=True)
 
 
-def _box_means(sst: xr.DataArray, anom: xr.DataArray) -> dict:
+def _box_means(sst: xr.DataArray, anom: xr.DataArray, domain: str) -> dict:
+    """Means over the boxes that lie inside `domain` (+ DMI when both IOD
+    boxes do)."""
     out: dict[str, dict] = {}
-    for k, box in OCEAN_BOXES.items():
+    for k in DOMAINS[domain]["boxes"]:
+        box = OCEAN_BOXES[k]
         out[k] = {"sst": round_or_none(float(box_mean(sst, box))), "anom": round_or_none(float(box_mean(anom, box)))}
-    w, e = out["iod_west"]["anom"], out["iod_east"]["anom"]
-    out["dmi"] = {"sst": None, "anom": round_or_none(w - e) if w is not None and e is not None else None}
-    return {k: out[k] for k in INDEX_KEYS}
+    if "iod_west" in out and "iod_east" in out:
+        w, e = out["iod_west"]["anom"], out["iod_east"]["anom"]
+        out["dmi"] = {"sst": None, "anom": round_or_none(w - e) if w is not None and e is not None else None}
+    return {k: out[k] for k in INDEX_KEYS if k in out}
 
 
-def _build(res: str, start: date, end: date, expected: int) -> dict:
+def _build(res: str, start: date, end: date, expected: int, domain: str) -> dict:
     if res == "month" and end.day == expected:
         try:
-            sst, clim = _monthly(start)
+            sst, clim = _monthly(start, domain)
             days = [start + timedelta(days=i) for i in range(expected)]
         except SstMapUnavailable:
             # Month is over but NOAA hasn't published its monthly mean yet.
-            sst, days = _daily_mean(start, end)
-            clim = _daily_ltm_mean(days)
+            sst, days = _daily_mean(start, end, domain)
+            clim = _daily_ltm_mean(days, domain)
     else:
-        sst, days = _daily_mean(start, end)
-        clim = _daily_ltm_mean(days)
+        sst, days = _daily_mean(start, end, domain)
+        clim = _daily_ltm_mean(days, domain)
     anom = sst - clim
     return {
         "res": res,
@@ -304,7 +437,8 @@ def _build(res: str, start: date, end: date, expected: int) -> dict:
         "days": len(days),
         "expected_days": expected,
         "partial": len(days) < expected,
-        "box_means": _box_means(sst, anom),
+        "domain": domain,
+        "box_means": _box_means(sst, anom, domain),
         "source": SOURCE,
         "created": time.time(),
         "lat": sst["lat"].values.astype("float32"),
@@ -314,15 +448,14 @@ def _build(res: str, start: date, end: date, expected: int) -> dict:
     }
 
 
-def get_field(res: str, start: date, latest_day: date | None = None) -> dict:
-    """The full 30S-30N field for one period (cached). Raises
-    SstMapUnavailable for a period with no data, RuntimeError if NOAA can't
-    be reached."""
+def get_field(res: str, start: date, latest_day: date | None = None, domain: str = "pacific") -> dict:
+    """One period's field over `domain` (cached). Raises SstMapUnavailable
+    for a period with no data, RuntimeError if NOAA can't be reached."""
     if res not in ("week", "month"):
         raise ValueError("res must be 'week' or 'month'")
     latest_day = latest_day or latest_available()["latest_day"]
     start, end, expected = period_window(res, start, latest_day)
-    key = f"{res}_{start.isoformat()}"
+    key = f"{res}_{start.isoformat()}_{domain}"
     cached = _read_cache(key)
     if cached is not None and (cached["partial"] is False or cached["end"] >= end.isoformat()):
         return cached
@@ -334,8 +467,8 @@ def get_field(res: str, start: date, latest_day: date | None = None) -> dict:
             return cached
         with _fetch_sem:
             t0 = time.time()
-            field = _build(res, start, end, expected)
-            logger.info("Built OISST %s map for %s in %.1f s", res, start, time.time() - t0)
+            field = _build(res, start, end, expected, domain)
+            logger.info("Built OISST %s %s map for %s in %.1f s", domain, res, start, time.time() - t0)
         _write_cache(key, field)
         return field
 
@@ -346,13 +479,8 @@ def _grid_list(a: np.ndarray) -> list[list[float | None]]:
 
 
 def map_payload(field: dict, domain: str) -> dict:
-    d = DOMAINS[domain]
-    lat, lon = field["lat"], field["lon"]
-    li = np.nonzero((lat >= d["lat"][0]) & (lat <= d["lat"][1]))[0][:: d["thin"]]
-    lj = np.nonzero((lon >= d["lon"][0]) & (lon <= d["lon"][1]))[0][:: d["thin"]]
-    lats, lons = lat[li], lon[lj]
+    lats, lons = field["lat"], field["lon"]
     half = float(np.median(np.diff(lats))) / 2 if lats.size > 1 else 0.25
-    ix = np.ix_(li, lj)
     return {
         "res": field["res"],
         "start": field["start"],
@@ -365,12 +493,55 @@ def map_payload(field: dict, domain: str) -> dict:
         "bounds": [[float(lats[0]) - half, float(lons[0]) - half], [float(lats[-1]) + half, float(lons[-1]) + half]],
         "lats": [round(float(v), 3) for v in lats],
         "lons": [round(float(v), 3) for v in lons],
-        "sst": _grid_list(field["sst"][ix]),
-        "anom": _grid_list(field["anom"][ix]),
-        "box_means": {k: v for k, v in field["box_means"].items() if k in d["boxes"] or (k == "dmi" and "iod_west" in d["boxes"])},
+        "sst": _grid_list(field["sst"]),
+        "anom": _grid_list(field["anom"]),
+        "box_means": field["box_means"],
         "unit": "°C",
         "source": field["source"],
     }
+
+
+# Ready-to-send responses: gzip-compressed JSON, built once per period and
+# domain. Building one costs ~0.25 s of CPU (grid -> JSON -> gzip), which on
+# Render's fractional free-tier CPU became ~1-2 s per request, paid again on
+# every view and queued behind the page's other two maps. ~50 kB each.
+PAYLOAD_MEM_MAX = 300
+_payload_lock = threading.Lock()
+_payload_cache: OrderedDict[str, dict] = OrderedDict()
+
+
+def _payload_fresh(entry: dict, end: date) -> bool:
+    if not entry["partial"]:
+        return True
+    return time.time() - entry["created"] < PARTIAL_TTL_S and entry["end"] >= end.isoformat()
+
+
+def map_response(res: str, start: date, domain: str) -> dict:
+    """{"body": gzipped JSON of map_payload(), "etag", "partial"} for the week
+    or month containing `start`. Raises like get_field()."""
+    latest_day = latest_available()["latest_day"]
+    period_start, end, _ = period_window(res, start, latest_day)
+    key = f"{res}_{period_start.isoformat()}_{domain}"
+    with _payload_lock:
+        hit = _payload_cache.get(key)
+        if hit is not None and _payload_fresh(hit, end):
+            _payload_cache.move_to_end(key)
+            return hit
+    field = get_field(res, start, latest_day, domain)
+    raw = json.dumps(map_payload(field, domain), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    entry = {
+        "body": gzip.compress(raw, compresslevel=9),
+        "etag": f'"{key}-{int(field["created"])}"',
+        "partial": field["partial"],
+        "end": field["end"],
+        "created": field["created"],
+    }
+    with _payload_lock:
+        _payload_cache[key] = entry
+        _payload_cache.move_to_end(key)
+        while len(_payload_cache) > PAYLOAD_MEM_MAX:
+            _payload_cache.popitem(last=False)
+    return entry
 
 
 def periods_payload() -> dict:
@@ -408,6 +579,7 @@ def prewarm() -> None:
     for res, d in (("week", week), ("month", month)):
         for year in (d.year, *COMPARE_YEARS):
             try:
-                get_field(res, same_day_in_year(d, year), latest_day)
+                # Also builds the ready-to-send default-region response.
+                map_response(res, same_day_in_year(d, year), "pacific")
             except Exception as exc:  # noqa: BLE001 - best effort
                 logger.warning("SST map prewarm %s %s failed: %s", res, year, exc)

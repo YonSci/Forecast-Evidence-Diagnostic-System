@@ -11,7 +11,9 @@ import threading
 from datetime import date, datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+import gzip
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.config import OCEAN_INCLUDE_PROVISIONAL, OCEAN_MANUAL_COOLDOWN_S, OCEAN_REFRESH_HOURS
 from app.services.ocean import sst_maps, updater
@@ -108,18 +110,35 @@ def get_sst_map_periods() -> dict:
 
 @router.get("/sst-map")
 def get_sst_map(
+    request: Request,
     res: Literal["week", "month"] = Query("week", description="week = the Sunday-Saturday week containing `start` (CPC convention); month = the month containing `start`"),
     start: date = Query(..., description="Any day in the week or month (YYYY-MM-DD)"),
     domain: Literal["pacific", "indian", "tropics"] = Query("pacific"),
-) -> dict:
+) -> Response:
     """Absolute SST and SST anomaly (vs OISST 1991-2020) for one week or
     month, on a 0.5-degree grid over the domain, plus Niño / IOD box means.
     A period not yet cached is fetched from NOAA first (roughly 5-20 s);
-    after that it is served from the disk cache."""
+    after that the ready-made gzipped response is served from memory.
+
+    A completed period never changes, so it is sent with a long-lived
+    Cache-Control and the browser doesn't ask again; a partial (current)
+    period may be cached for 10 minutes. Both carry an ETag."""
     try:
-        field = sst_maps.get_field(res, start)
+        entry = sst_maps.map_response(res, start, domain)
     except sst_maps.SstMapUnavailable as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=f"Could not fetch OISST from NOAA: {exc}") from exc
-    return sst_maps.map_payload(field, domain)
+
+    headers = {
+        "ETag": entry["etag"],
+        "Cache-Control": "public, max-age=600" if entry["partial"] else "public, max-age=2592000, immutable",
+        "Vary": "Accept-Encoding",
+    }
+    if request.headers.get("if-none-match") == entry["etag"]:
+        return Response(status_code=304, headers=headers)
+    if "gzip" in request.headers.get("accept-encoding", "").lower():
+        # Already compressed: GZipMiddleware leaves a response that sets
+        # Content-Encoding alone.
+        return Response(entry["body"], media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(gzip.decompress(entry["body"]), media_type="application/json", headers=headers)
