@@ -116,7 +116,13 @@ time–longitude section; and an interactive explainer of the Walker circulation
 (~15 MB per monthly run, from `ftp.cpc.ncep.noaa.gov/NMME/realtime_anom/ENSMEAN/`) are only
 downloaded when a new run appears. Probabilities put a normal distribution around the NMME
 mean with a width set by NMME's typical error at each lead (`ERROR_SD_BY_LEAD` in
-`nmme_outlook.py`). The tab links to a printable one-page **ENSO briefing** (`/briefing`).
+`nmme_outlook.py`). A **rainfall outlook** (`GET /api/rainfall/outlook`,
+`app/services/rainfall/outlook.py`) turns those ENSO odds into the chance of a below-, near-
+or above-normal Belg, Kiremt or Bega at every CHIRPS cell: Σ P(phase) × how often each
+category came in past seasons of that phase, shrunk towards 1/3 with the weight of 3 seasons.
+The odds can be changed by hand, and a leave-one-out hindcast (RPSS, an upper bound since it
+knows the phase) shows where the method has worked: well for Kiremt, little for Belg and Bega.
+The tab links to a printable one-page **ENSO briefing** (`/briefing`).
 The SST maps on the Oceanic Drivers tab also have an **Animation** view: the last 8–26 weeks
 or 6–24 months up to the chosen period, played as a loop.
 **ENSO & Rainfall tab** (`/api/rainfall/*`) — observed CHIRPS v2.0 rainfall (0.25°, 1981 on)

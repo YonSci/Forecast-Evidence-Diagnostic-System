@@ -1,0 +1,433 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useFetch } from "../../hooks/useFetch";
+import { RAIN_SEASONS } from "../../api/rainfall";
+import type { OutlookPhaseKey, RainOutlook, RainSeason } from "../../api/rainfall";
+import type { GridResponse, OverlayInfo } from "../../api/types";
+import { monthLabel } from "../../api/outlook";
+import { AnomalyLeafletMap } from "../maps/AnomalyLeafletMap";
+import { BinnedLegend } from "../maps/BinnedLegend";
+import { renderRaster } from "../../lib/sstRaster";
+import type { BinScale } from "../../lib/sstRaster";
+import { DRY_HEX, OUTLOOK_BINS, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, PROB_ABOVE_SCALE, PROB_BELOW_SCALE, SKILL_SCALE, WET_HEX } from "../../lib/rainScales";
+import { COOL, WARM } from "../../lib/ensoStyle";
+import { signed } from "../../lib/oceanFormat";
+import { LIKELY_MIN, combineEthiopia, likelyText, nmmeWeights } from "../../lib/rainOutlook";
+import type { PhaseWeights, Tercile } from "../../lib/rainOutlook";
+
+type Metric = "likely" | "below" | "above" | "skill";
+type Weights = PhaseWeights;
+
+const METRICS: { key: Metric; label: string }[] = [
+  { key: "likely", label: "Most likely" },
+  { key: "below", label: "Chance below normal" },
+  { key: "above", label: "Chance above normal" },
+  { key: "skill", label: "Past skill" },
+];
+const PHASES: { key: OutlookPhaseKey; name: string; color: string }[] = [
+  { key: "la_nina", name: "La Niña", color: COOL },
+  { key: "neutral", name: "Neutral", color: "var(--neutral-soft)" },
+  { key: "el_nino", name: "El Niño", color: WARM },
+];
+const PRESETS: { label: string; w: Weights }[] = [
+  { label: "El Niño certain", w: { el_nino: 100, neutral: 0, la_nina: 0 } },
+  { label: "Neutral certain", w: { el_nino: 0, neutral: 100, la_nina: 0 } },
+  { label: "La Niña certain", w: { el_nino: 0, neutral: 0, la_nina: 100 } },
+  { label: "Equal odds", w: { el_nino: 33, neutral: 34, la_nina: 33 } },
+];
+const SEASON_KEYS: RainSeason[] = RAIN_SEASONS.map((s) => s.key);
+
+/** P(category) = Σ P(phase) × P(category | phase), at every cell. */
+function combine(o: RainOutlook, w: Weights): { below: (number | null)[][]; near: (number | null)[][]; above: (number | null)[][] } {
+  const phases = PHASES.map((p) => ({ f: w[p.key] / 100, c: o.conditional[p.key] }));
+  const one = (k: "p_below" | "p_near" | "p_above") =>
+    o.lats.map((_, i) =>
+      o.lons.map((_, j) => {
+        let s = 0;
+        for (const { f, c } of phases) {
+          const v = c[k][i][j];
+          if (v == null) return null;
+          s += f * v;
+        }
+        return s;
+      }),
+    );
+  return { below: one("p_below"), near: one("p_near"), above: one("p_above") };
+}
+
+function nearest(arr: number[], v: number): number {
+  let best = 0;
+  for (let i = 1; i < arr.length; i++) if (Math.abs(arr[i] - v) < Math.abs(arr[best] - v)) best = i;
+  return best;
+}
+
+/** 100% stacked bar: below | near | above normal. */
+export function TercileBar({ t, compact = false }: { t: Tercile; compact?: boolean }) {
+  const segs = [
+    { k: "below", name: "Below normal", v: t.below, bg: DRY_HEX, ink: "#ffffff" },
+    { k: "near", name: "Near normal", v: t.near, bg: OUTLOOK_NEAR_HEX, ink: "#1f2328" },
+    { k: "above", name: "Above normal", v: t.above, bg: WET_HEX, ink: "#ffffff" },
+  ];
+  return (
+    <div className={`prob-bar${compact ? " compact" : ""}`} role="img" aria-label={segs.map((s) => `${s.name} ${Math.round(s.v)}%`).join(", ")}>
+      {segs.map((s) => (
+        <div key={s.k} className="prob-seg" style={{ flexGrow: Math.max(s.v, 0.5), background: s.bg, color: s.ink }} title={`${s.name}: ${Math.round(s.v)}%`}>
+          {s.v >= (compact ? 14 : 10) ? `${Math.round(s.v)}%` : ""}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TercileLegend() {
+  return (
+    <div className="prob-legend">
+      <span><i style={{ background: DRY_HEX }} /> Below normal (driest third of 1991–2020)</span>
+      <span><i style={{ background: OUTLOOK_NEAR_HEX }} /> Near normal</span>
+      <span><i style={{ background: WET_HEX }} /> Above normal (wettest third)</span>
+    </div>
+  );
+}
+
+/** Legend of the "most likely" map: below bins | near | above bins. */
+function LikelyLegend() {
+  const below = OUTLOOK_SCALE.colors.slice(0, 4).reverse();
+  const above = OUTLOOK_SCALE.colors.slice(5);
+  const group = (title: string, colors: string[]) => (
+    <div className="rain-outlook-legend-group">
+      <div className="binned-legend-title">{title}</div>
+      <div className="binned-legend-row">
+        {colors.map((c, i) => (
+          <div key={i} className="binned-legend-cell">
+            <span className="binned-legend-swatch" style={{ background: c }} />
+            <span className="binned-legend-tick rain-outlook-tick">{OUTLOOK_BINS[i]}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className="binned-legend rain-outlook-legend" aria-label="Color scale">
+      {group("Below normal most likely (%)", below)}
+      <div className="rain-outlook-legend-group">
+        <div className="binned-legend-title">Near normal</div>
+        <div className="binned-legend-row">
+          <div className="binned-legend-cell">
+            <span className="binned-legend-swatch" style={{ background: OUTLOOK_NEAR_HEX }} />
+            <span className="binned-legend-tick rain-outlook-tick">≥40</span>
+          </div>
+        </div>
+      </div>
+      {group("Above normal most likely (%)", above)}
+      <div className="hint rain-outlook-legend-note">Clear: no category reaches {LIKELY_MIN}% (equal chances), sea, or the dry season.</div>
+    </div>
+  );
+}
+
+/**
+ * ENSO-based rainfall outlook: the chance of a below-, near- or above-normal
+ * Belg / Kiremt / Bega at every location, from the chances of El Niño,
+ * neutral and La Niña (NMME by default, or set by hand) and how often each
+ * category came in past seasons of each phase. Plus how well this would have
+ * worked in past years (leave-one-out RPSS).
+ */
+export function RainfallOutlook() {
+  const [season, setSeason] = useState<RainSeason>("belg");
+  const [custom, setCustom] = useState<Weights | null>(null);
+  const [metric, setMetric] = useState<Metric>("likely");
+  const [point, setPoint] = useState<[number, number] | null>(null);
+  const res = useFetch<RainOutlook>("/api/rainfall/outlook", { season });
+  // Ignore a response still in flight for the previous season.
+  const o = res.data && res.data.season === season ? res.data : null;
+
+  const fromNmme = useMemo(() => (o ? nmmeWeights(o) : null), [o]);
+  const w: Weights = custom ?? fromNmme ?? PRESETS[3].w;
+  const usingNmme = !custom && !!fromNmme;
+
+  const combined = useMemo(() => (o ? combine(o, w) : null), [o, w]);
+  const eth = o ? combineEthiopia(o.conditional, w) : null;
+
+  const { values, hover, scale, unit, signedHover } = useMemo(() => {
+    const none = { values: null, hover: null, scale: OUTLOOK_SCALE as BinScale, unit: "%", signedHover: false };
+    if (!o || !combined) return none;
+    if (metric === "skill") {
+      const v = o.skill.rpss.map((r) => r.map((x) => (x == null ? null : x * 100)));
+      return { values: v, hover: v, scale: SKILL_SCALE, unit: "%", signedHover: true };
+    }
+    if (metric === "below") return { values: combined.below, hover: combined.below, scale: PROB_BELOW_SCALE, unit: "%", signedHover: false };
+    if (metric === "above") return { values: combined.above, hover: combined.above, scale: PROB_ABOVE_SCALE, unit: "%", signedHover: false };
+    const v: (number | null)[][] = [];
+    const h: (number | null)[][] = [];
+    combined.below.forEach((row, i) => {
+      v.push([]);
+      h.push([]);
+      row.forEach((b, j) => {
+        const n = combined.near[i][j];
+        const a = combined.above[i][j];
+        if (b == null || n == null || a == null) {
+          v[i].push(null);
+          h[i].push(null);
+          return;
+        }
+        const top = Math.max(b, n, a);
+        h[i].push(top);
+        if (Math.round(top) < LIKELY_MIN) v[i].push(null);
+        else if (top === b) v[i].push(-b);
+        else if (top === a) v[i].push(a);
+        else v[i].push(0);
+      });
+    });
+    return { values: v, hover: h, scale: OUTLOOK_SCALE, unit: "%", signedHover: false };
+  }, [o, combined, metric]);
+
+  const overlay: OverlayInfo | null = useMemo(
+    () => (o && values ? { available: true, url: renderRaster(values, o.lats, o.lons, o.bounds, scale, 10), bounds: o.bounds, unit } : null),
+    [o, values, scale, unit],
+  );
+  const grid: GridResponse | null = useMemo(() => (o && hover ? { lats: o.lats, lons: o.lons, values: hover, unit } : null), [o, hover, unit]);
+
+  // The clicked cell: combined odds, the odds in each phase, and past skill.
+  const cell = useMemo(() => {
+    if (!o || !combined || !point) return null;
+    const i = nearest(o.lats, point[0]);
+    const j = nearest(o.lons, point[1]);
+    const b = combined.below[i][j];
+    const n = combined.near[i][j];
+    const a = combined.above[i][j];
+    if (b == null || n == null || a == null) return { blank: true as const };
+    return {
+      blank: false as const,
+      lat: o.lats[i],
+      lon: o.lons[j],
+      t: { below: b, near: n, above: a },
+      phases: PHASES.map((p) => {
+        const c = o.conditional[p.key];
+        return { ...p, n: c.n, t: { below: c.p_below[i][j] ?? 0, near: c.p_near[i][j] ?? 0, above: c.p_above[i][j] ?? 0 } };
+      }),
+      rpss: o.skill.rpss[i][j],
+      hit: o.skill.hit_pct[i][j],
+    };
+  }, [o, combined, point]);
+
+  const setPhase = (key: "el_nino" | "la_nina", v: number) => {
+    const other = key === "el_nino" ? "la_nina" : "el_nino";
+    const val = Math.max(0, Math.min(100, Math.round(v)));
+    const otherVal = Math.min(w[other], 100 - val);
+    setCustom({ [key]: val, [other]: otherVal, neutral: 100 - val - otherVal } as Weights);
+  };
+
+  const sk = o?.skill.ethiopia;
+  const lowSkill = sk != null && sk.rpss < 0.05;
+  const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
+  const target = o?.nmme ? `${seasonShort} ${o.nmme.year}` : `the next ${seasonShort}`;
+
+  const legendTitle =
+    metric === "skill"
+      ? "Past skill: RPSS vs always forecasting 1/3 each (%); gray = no better than that"
+      : `Chance of a ${metric === "below" ? "below" : "above"}-normal season (%); the usual chance is 33%, so less is left clear`;
+
+  return (
+    <div className="rain-outlook">
+      <div className="control-bar sst-controls">
+        <div className="control-field sst-control-narrow">
+          <label>Season</label>
+          <div className="scope-toggle">
+            {SEASON_KEYS.map((k) => (
+              <button key={k} className={season === k ? "active" : ""} aria-pressed={season === k}
+                onClick={() => { setSeason(k); setCustom(null); setPoint(null); }}>
+                {RAIN_SEASONS.find((x) => x.key === k)!.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="control-field sst-control-narrow">
+          <label>Map shows</label>
+          <div className="scope-toggle">
+            {METRICS.map((m) => (
+              <button key={m.key} className={metric === m.key ? "active" : ""} aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {res.error ? (
+        <p className="hint">The rainfall outlook is not available right now ({res.error}).</p>
+      ) : !o || !eth ? (
+        <p className="hint">Loading the rainfall outlook…</p>
+      ) : (
+        <>
+          <div className="rain-outlook-phases card">
+            <div className="rain-outlook-phases-head">
+              <b>ENSO during {target}</b>
+              <span className="hint">
+                {usingNmme && o.nmme
+                  ? `From the NMME run of ${monthLabel(o.nmme.run)} (${o.nmme.covered}${o.nmme.partial ? ", part of the season" : ""}). Drag to try other odds.`
+                  : o.nmme
+                    ? "Your own odds."
+                    : `NMME does not reach ${seasonShort} yet, so the odds start equal. Set them by hand.`}
+              </span>
+            </div>
+            <div className="prob-bar compact" role="img" aria-label={PHASES.map((p) => `${p.name} ${w[p.key]}%`).join(", ")}>
+              {PHASES.map((p) =>
+                w[p.key] > 0 ? (
+                  <div key={p.key} className="prob-seg" style={{ flexGrow: w[p.key], background: p.color, color: p.key === "neutral" ? "var(--ink)" : "#ffffff" }}>
+                    {w[p.key] >= 12 ? `${p.name} ${w[p.key]}%` : ""}
+                  </div>
+                ) : null,
+              )}
+            </div>
+            <div className="rain-outlook-sliders">
+              <label>
+                <span style={{ color: WARM }}>El Niño</span>
+                <input type="range" min={0} max={100} step={1} value={w.el_nino} onChange={(e) => setPhase("el_nino", +e.target.value)} />
+                <b>{w.el_nino}%</b>
+              </label>
+              <label>
+                <span style={{ color: COOL }}>La Niña</span>
+                <input type="range" min={0} max={100} step={1} value={w.la_nina} onChange={(e) => setPhase("la_nina", +e.target.value)} />
+                <b>{w.la_nina}%</b>
+              </label>
+              <span className="hint">Neutral: {w.neutral}% (the rest)</span>
+            </div>
+            <div className="chip-toggle" role="group" aria-label="Preset ENSO odds">
+              {fromNmme && (
+                <button className={usingNmme ? "on" : undefined} aria-pressed={usingNmme} onClick={() => setCustom(null)}>
+                  NMME forecast
+                </button>
+              )}
+              {PRESETS.map((p) => {
+                const on = !usingNmme && p.w.el_nino === w.el_nino && p.w.la_nina === w.la_nina;
+                return (
+                  <button key={p.label} className={on ? "on" : undefined} aria-pressed={on} onClick={() => setCustom(p.w)}>
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rain-outlook-summary">
+            <div className="rain-outlook-eth">
+              <div className="rain-outlook-eth-head">
+                Ethiopia average, {target}: <b>{likelyText(eth)}</b>
+              </div>
+              <TercileBar t={eth} />
+              <TercileLegend />
+            </div>
+            <div className="rain-stats rain-outlook-skill">
+              <div className="rain-stat">
+                <div className="rain-stat-value">{sk ? `${signed(sk.rpss * 100, 0)}%` : "–"}</div>
+                <div className="rain-stat-label">past skill (RPSS), Ethiopia average</div>
+              </div>
+              <div className="rain-stat">
+                <div className="rain-stat-value">{sk ? `${sk.hit_pct}%` : "–"}</div>
+                <div className="rain-stat-label">of {sk?.n ?? "past"} years the favoured category came (chance: 33%)</div>
+              </div>
+              <div className="rain-stat">
+                <div className="rain-stat-value">{o.skill.area_positive_pct}%</div>
+                <div className="rain-stat-label">of the rainy area where it beat climatology</div>
+              </div>
+            </div>
+          </div>
+
+          {lowSkill && (
+            <div className="rain-outlook-warn" role="note">
+              <b>Weak link.</b> In past {seasonShort} seasons, knowing the ENSO phase gave little or no skill for Ethiopia as a whole,
+              so treat this map as close to climatology and lean on the official outlooks. Switch the map to <i>Past skill</i> to see
+              the places where it did help.
+            </div>
+          )}
+
+          <AnomalyLeafletMap
+            overlay={overlay}
+            grid={grid}
+            height={520}
+            hideLegend
+            signedValues={signedHover}
+            onMapClick={(lat, lon) => setPoint([lat, lon])}
+            marker={point}
+            emptyReason="No map for this choice."
+          />
+          <div className="leaflet-map-card" style={{ marginTop: 10 }}>
+            {metric === "likely" ? (
+              <LikelyLegend />
+            ) : (
+              <BinnedLegend scale={scale} title={legendTitle} format={(v) => (metric === "skill" ? `${signed(v, 0)}%` : `${v}%`)} />
+            )}
+          </div>
+          <p className="hint" style={{ marginTop: 6 }}>
+            {metric === "likely"
+              ? "Hover for the chance of the most likely category; click a location for all three, and its odds in each ENSO phase."
+              : metric === "skill"
+                ? "Hover for the skill score; click a location for details. Purple: the ENSO relation beat climatology there in past years."
+                : "Hover for values; click a location for all three categories and its odds in each ENSO phase."}
+          </p>
+
+          {cell && (
+            <div className="card rain-outlook-cell">
+              {cell.blank ? (
+                <p className="hint">That location is sea, outside the map, or in its dry season for {seasonShort}. Pick another point.</p>
+              ) : (
+                <>
+                  <div className="rain-outlook-cell-head">
+                    <span><b>{cell.lat.toFixed(2)}°N, {cell.lon.toFixed(2)}°E</b>: {likelyText(cell.t)}</span>
+                    <button type="button" className="btn btn-sm" onClick={() => setPoint(null)}>Close</button>
+                  </div>
+                  <TercileBar t={cell.t} />
+                  <table className="rain-outlook-cell-table">
+                    <thead>
+                      <tr>
+                        <th>In past seasons of…</th>
+                        <th>Below / near / above normal</th>
+                        <th>Weight now</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cell.phases.map((p) => (
+                        <tr key={p.key}>
+                          <td>{p.name} <span className="hint">({p.n} seasons)</span></td>
+                          <td style={{ minWidth: 200 }}><TercileBar t={p.t} compact /></td>
+                          <td className="num">{w[p.key]}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="hint">
+                    Past skill here:{" "}
+                    {cell.rpss == null
+                      ? "too few scored seasons."
+                      : `RPSS ${signed(cell.rpss * 100, 0)}% vs climatology; the favoured category came in ${cell.hit}% of years (chance: 33%).`}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          <details className="rain-outlook-method">
+            <summary>How this outlook is made, and its limits</summary>
+            <p>
+              <b>Method.</b> {o.method} Seasons are classed by NOAA&apos;s ONI; rainfall is {o.source}. Past seasons per phase:{" "}
+              {PHASES.map((p) => `${p.name} ${o.conditional[p.key].n}`).join(", ")}.
+            </p>
+            <p>
+              <b>Past skill.</b> Each of the {o.skill.years} past {seasonShort} seasons was &quot;forecast&quot; from all the others
+              (leave-one-out), knowing its actual ENSO phase, and scored with the ranked probability skill score (RPSS): 0% is no
+              better than always forecasting a third each, 100% is perfect. Because the phase was known, this is an upper bound for
+              a real forecast, which only has the odds of each phase.
+            </p>
+            <p>
+              <b>Limits.</b> It uses the ENSO phase only, not its strength or the Indian Ocean Dipole, and there are only{" "}
+              {Math.min(...PHASES.map((p) => o.conditional[p.key].n))}–{Math.max(...PHASES.map((p) => o.conditional[p.key].n))}{" "}
+              past seasons per phase, so local odds are noisy (they are pulled towards a third each to damp this). It is a
+              statistical guide to ENSO&apos;s pull on the rains, not an official forecast. Compare it with the Ethiopian
+              Meteorology Institute and ICPAC outlooks, and see the observed years behind it on the{" "}
+              <Link to={`/dashboard/enso-rainfall?season=${season}`}>ENSO &amp; Rainfall tab</Link>.
+            </p>
+          </details>
+        </>
+      )}
+    </div>
+  );
+}

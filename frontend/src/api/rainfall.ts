@@ -90,3 +90,53 @@ export const RAIN_SEASONS: { key: RainSeason; label: string; short: string }[] =
   { key: "kiremt", label: "Kiremt (JJAS)", short: "Kiremt" },
   { key: "ond", label: "Bega (OND)", short: "Bega" },
 ];
+
+// --- ENSO-based rainfall outlook: GET /api/rainfall/outlook (backend/app/services/rainfall/outlook.py)
+export type OutlookPhaseKey = "el_nino" | "neutral" | "la_nina";
+export interface OutlookConditional {
+  n: number;
+  years: number[];
+  p_below: Grid;
+  p_near: Grid;
+  p_above: Grid;
+  ethiopia: { below: number; near: number; above: number };
+}
+export interface RainOutlook {
+  season: RainSeason;
+  season_label: string;
+  lats: number[];
+  lons: number[];
+  bounds: [[number, number], [number, number]];
+  conditional: Record<OutlookPhaseKey, OutlookConditional>;
+  skill: {
+    rpss: Grid;
+    hit_pct: Grid;
+    ethiopia: { rpss: number; hit_pct: number; n: number } | null;
+    area_positive_pct: number;
+    years: number;
+  };
+  prior_years: number;
+  base: string;
+  last_month: string | null;
+  method: string;
+  source: string;
+  nmme: {
+    year: number;
+    run: string;
+    covered: string;
+    partial: boolean;
+    nino34: number | null;
+    el_nino: number;
+    neutral: number;
+    la_nina: number;
+  } | null;
+}
+
+/** GET /api/rainfall/outlook?summary=1: Ethiopia averages and skill, no grids. */
+export interface RainOutlookSummary {
+  season: RainSeason;
+  season_label: string;
+  conditional: Record<OutlookPhaseKey, Pick<OutlookConditional, "n" | "years" | "ethiopia">>;
+  skill: Pick<RainOutlook["skill"], "ethiopia" | "area_positive_pct" | "years">;
+  nmme: RainOutlook["nmme"];
+}

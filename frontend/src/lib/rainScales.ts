@@ -20,3 +20,24 @@ export const PROB_ABOVE_SCALE: BinScale = { edges: PROB_EDGES, colors: ["#ffffff
 
 export const DRY_HEX = BROWN[1];
 export const WET_HEX = TEAL[2];
+
+// Tercile outlook, "most likely category": the map value is −p where below
+// normal is most likely, +p where above is, 0 where near normal is; cells
+// where no category reaches 40 % are left out ("equal chances").
+export const OUTLOOK_NEAR_HEX = "#b9bec6";
+export const OUTLOOK_SCALE: BinScale = {
+  edges: [-70, -60, -50, -1, 1, 50, 60, 70],
+  colors: [...BROWN, OUTLOOK_NEAR_HEX, ...TEAL],
+  signed: true,
+};
+/** Probability bins of OUTLOOK_SCALE, for its legend. */
+export const OUTLOOK_BINS = ["40–50", "50–60", "60–70", "≥70"];
+
+// Ranked probability skill score vs climatology, in % (RPSS x 100). Zero or
+// below (no better than always saying 1/3 each) is gray; one purple hue for
+// positive skill.
+export const SKILL_SCALE: BinScale = {
+  edges: [0, 5, 10, 20, 30],
+  colors: ["#d9d9d9", "#efedf5", "#bcbddc", "#9e9ac8", "#756bb1", "#54278f"],
+  signed: false,
+};

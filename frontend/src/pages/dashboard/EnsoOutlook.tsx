@@ -8,6 +8,7 @@ import { CouplingMeter } from "../../components/outlook/CouplingMeter";
 import { HeatContent, RoniChart } from "../../components/outlook/SubsurfaceCharts";
 import { Hovmoller } from "../../components/outlook/Hovmoller";
 import { WalkerExplainer } from "../../components/outlook/WalkerExplainer";
+import { RainfallOutlook } from "../../components/outlook/RainfallOutlook";
 import { Callout } from "../../components/ui/Callout";
 
 function Section({ id, title, hint, children }: { id: string; title: string; hint?: string; children: React.ReactNode }) {
@@ -51,6 +52,7 @@ export function EnsoOutlook() {
 
       <nav className="outlook-toc" aria-label="On this page">
         <a href="#outlook-forecast">Model outlook</a>
+        <a href="#outlook-rainfall">Rainfall outlook</a>
         <a href="#outlook-coupling">Atmosphere</a>
         <a href="#outlook-subsurface">Below the surface</a>
         <a href="#outlook-hovmoller">Along the equator</a>
@@ -69,6 +71,11 @@ export function EnsoOutlook() {
             <NmmePlume data={o} />
           </>
         )}
+      </Section>
+
+      <Section id="outlook-rainfall" title="What it could mean for Ethiopia's rains"
+        hint="Chance of a below-, near- or above-normal season from the ENSO odds and past CHIRPS seasons">
+        <RainfallOutlook />
       </Section>
 
       <Section id="outlook-coupling" title="Is the atmosphere responding?"

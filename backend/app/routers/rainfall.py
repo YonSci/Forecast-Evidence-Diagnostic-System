@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import enso_rain
+from app.services.rainfall import enso_rain, outlook
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -78,3 +78,39 @@ def rainfall_analogs(
         return enso_rain.analogs(window, k)
     except enso_rain.RainfallUnavailable as exc:
         raise _unavailable(exc) from exc
+
+
+@lru_cache(maxsize=16)
+def _outlook(season: str, events_month: str | None) -> dict:
+    # Keyed on the ENSO list's latest month: a newly finished season changes
+    # the phase of that year, everything else is fixed.
+    return outlook.build(season)
+
+
+@router.get("/outlook")
+def rainfall_outlook(
+    season: Season = Query("belg"),
+    summary: bool = Query(False, description="Ethiopia averages and skill only, without the grids."),
+) -> dict:
+    """ENSO-based rainfall outlook: for each ENSO phase, the chance of a
+    below / near / above-normal season at each cell (how often it happened in
+    past seasons of that phase, shrunk towards 1/3), their Ethiopia averages,
+    the leave-one-out hindcast skill (RPSS) of the method, and the NMME
+    phase probabilities for the next such season, if NMME covers it. The page
+    combines the phases with the NMME (or the user's) probabilities."""
+    from app.services.ocean import enso_events
+
+    try:
+        ev = enso_events.load_events() or {}
+        out = dict(_outlook(season, ev.get("latest_month")))
+    except enso_rain.RainfallUnavailable as exc:
+        raise _unavailable(exc) from exc
+    if summary:
+        for k in ("lats", "lons", "bounds"):
+            out.pop(k, None)
+        out["conditional"] = {
+            ph: {k: v for k, v in c.items() if not k.startswith("p_")} for ph, c in out["conditional"].items()
+        }
+        out["skill"] = {k: v for k, v in out["skill"].items() if k not in ("rpss", "hit_pct")}
+    out["nmme"] = outlook.nmme_phase_probs(season)
+    return out

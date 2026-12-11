@@ -5,7 +5,10 @@ import type { EnsoDiagnostics, EnsoOutlook } from "../api/outlook";
 import { monthLabel } from "../api/outlook";
 import { EnsoTracker } from "../components/drivers/EnsoTracker";
 import { OutlookProbabilities } from "../components/outlook/OutlookProbabilities";
+import { TercileBar, TercileLegend } from "../components/outlook/RainfallOutlook";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
+import type { RainOutlookSummary, RainSeason } from "../api/rainfall";
+import { combineEthiopia, likelyText, nmmeWeights } from "../lib/rainOutlook";
 import { signed } from "../lib/oceanFormat";
 import { phaseName } from "../lib/ensoStyle";
 
@@ -14,6 +17,29 @@ function headline(data: EnsoEvents | null): string {
   if (!st) return "El Niño / La Niña status";
   if (st.phase === "Neutral") return st.stage === "neutral" ? "ENSO-neutral" : `ENSO-neutral (${st.stage_label.toLowerCase()})`;
   return `${phaseName(st.phase, st.strength)}, ${st.stage_label.toLowerCase()}`;
+}
+
+/** One season's ENSO-based rainfall odds (Ethiopia average), if NMME covers it. */
+function RainOdds({ season }: { season: RainSeason }) {
+  const r = useFetch<RainOutlookSummary>("/api/rainfall/outlook", { season, summary: "1" });
+  const o = r.data;
+  const w = o ? nmmeWeights(o) : null;
+  if (!o || !w || !o.nmme) return null;
+  const t = combineEthiopia(o.conditional, w);
+  const sk = o.skill.ethiopia;
+  return (
+    <div className="briefing-rain-row">
+      <div>
+        <b>{o.season_label.split(" ")[0]} {o.nmme.year}</b>: {likelyText(t)}
+        {sk && (
+          <span className="hint">
+            {" "}· past skill {signed(sk.rpss * 100, 0)}%{sk.rpss < 0.05 ? " (weak: close to climatology)" : ""}
+          </span>
+        )}
+      </div>
+      <TercileBar t={t} compact />
+    </div>
+  );
 }
 
 const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -96,6 +122,15 @@ export function Briefing() {
               the most likely phase (CHIRPS, Ethiopia average).
             </p>
             <OutlookProbabilities data={out.data} />
+            <div className="briefing-rain">
+              <div className="briefing-note">
+                Chance of a below-, near- or above-normal season (Ethiopia average) from these ENSO odds and past CHIRPS
+                seasons of each phase:
+              </div>
+              <RainOdds season="belg" />
+              <RainOdds season="kiremt" />
+              <TercileLegend />
+            </div>
           </>
         ) : (
           <p className="hint">{out.error ?? "Loading…"}</p>
