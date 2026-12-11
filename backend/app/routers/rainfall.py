@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import drought, enso_rain, outlook
+from app.services.rainfall import drought, enso_rain, outlook, regions
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -159,4 +159,37 @@ def spi_point(
     try:
         return drought.spi_point(_scale(scale), lat, lon)
     except drought.DroughtUnavailable as exc:
+        raise _unavailable(exc) from exc
+
+
+# --- Regional summaries ------------------------------------------------------
+
+
+@lru_cache(maxsize=16)
+def _regions_summary(season: str, data_key: tuple, events_month: str | None) -> dict:
+    # Keyed on the monthly-data files and the ENSO list, which is all that changes.
+    return regions.summary(season)
+
+
+@router.get("/regions")
+def regions_summary(season: Season = Query("kiremt")) -> dict:
+    """Each of Ethiopia's regions: drought now (SPI-3 / SPI-12), the season's
+    normal rainfall and its record in past El Niño / neutral / La Niña seasons,
+    the NMME-weighted outlook for the next such season and its past skill."""
+    from app.services.ocean import enso_events
+
+    try:
+        ev = enso_events.load_events() or {}
+        return _regions_summary(season, drought._key(), ev.get("latest_month"))
+    except (regions.RegionsUnavailable, enso_rain.RainfallUnavailable, drought.DroughtUnavailable) as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/regions/{pcode}")
+def region_detail(pcode: str, season: Season = Query("kiremt")) -> dict:
+    """One region: its seasonal rainfall in every year with the ENSO phase,
+    and its area-mean SPI-3 every month."""
+    try:
+        return regions.detail(pcode, season)
+    except (regions.RegionsUnavailable, enso_rain.RainfallUnavailable, drought.DroughtUnavailable) as exc:
         raise _unavailable(exc) from exc

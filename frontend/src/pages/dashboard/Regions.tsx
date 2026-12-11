@@ -1,0 +1,347 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useFetch } from "../../hooks/useFetch";
+import { RAIN_SEASONS } from "../../api/rainfall";
+import type { OutlookPhaseKey, RainSeason } from "../../api/rainfall";
+import type { RegionDetail, RegionRow, RegionsSummary } from "../../api/regions";
+import type { SpiPoint } from "../../api/drought";
+import { addMonths } from "../../api/drought";
+import { monthLabel } from "../../api/outlook";
+import { RegionMap } from "../../components/regions/RegionMap";
+import type { RegionValue } from "../../components/regions/RegionMap";
+import { RegionYearsChart } from "../../components/regions/RegionCharts";
+import { SpiLegend, SpiPointChart } from "../../components/drought/DroughtCharts";
+import { LikelyLegend, TercileBar } from "../../components/outlook/RainfallOutlook";
+import { BinnedLegend } from "../../components/maps/BinnedLegend";
+import { Callout } from "../../components/ui/Callout";
+import { binIndex } from "../../lib/sstRaster";
+import type { BinScale } from "../../lib/sstRaster";
+import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } from "../../lib/rainScales";
+import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
+import { signed } from "../../lib/oceanFormat";
+
+type Metric = "drought" | "outlook" | "el_nino" | "la_nina" | "skill";
+const METRICS: { key: Metric; label: string }[] = [
+  { key: "drought", label: "Drought now" },
+  { key: "outlook", label: "Outlook" },
+  { key: "el_nino", label: "In El Niño seasons" },
+  { key: "la_nina", label: "In La Niña seasons" },
+  { key: "skill", label: "Past skill" },
+];
+const CLEAR_HEX = "#f3f1ea";
+
+function colorOf(v: number | null, scale: BinScale): string | null {
+  if (v == null) return null;
+  const i = binIndex(v, scale);
+  return i === scale.clearBin ? CLEAR_HEX : scale.colors[i];
+}
+
+/** "−16% (8 of 9 below normal)" for one phase. */
+function phaseText(r: RegionRow, k: OutlookPhaseKey): string {
+  const a = r.season.anom_pct[k];
+  const p = r.season.by_phase[k];
+  if (a == null || !p.n) return "–";
+  return `${signed(a, 0)}% (${p.below} of ${p.n} below normal)`;
+}
+
+function spiClass(v: number | null): string {
+  return v == null ? "dry season" : SPI_CLASSES[binIndex(v, SPI_SCALE)].name.toLowerCase();
+}
+
+/** Signed "most likely" value for OUTLOOK_SCALE: −p below, +p above, 0 near, null if none >= 40 %. */
+function likelyValue(o: RegionRow["season"]["outlook"]): number | null {
+  if (!o) return null;
+  const top = Math.max(o.below, o.near, o.above);
+  if (Math.round(top) < LIKELY_MIN) return null;
+  return top === o.below ? -o.below : top === o.above ? o.above : 0;
+}
+
+function metricValue(r: RegionRow, m: Metric): { value: number | null; color: string | null; text: string } {
+  const se = r.season;
+  switch (m) {
+    case "drought": {
+      const v = r.drought.spi3;
+      return {
+        value: v,
+        color: colorOf(v, SPI_SCALE),
+        text: v == null ? "Dry season: SPI-3 not assessed" : `SPI-3 ${signed(v, 2)} (${spiClass(v)}); ${r.drought.pct_in_drought ?? 0}% of the area in drought`,
+      };
+    }
+    case "outlook": {
+      const v = likelyValue(se.outlook);
+      return {
+        value: se.outlook ? se.outlook.below : null,
+        color: se.outlook && se.normal_mm != null ? (v == null ? CLEAR_HEX : colorOf(v, OUTLOOK_SCALE)) : null,
+        text: se.outlook
+          ? `Below ${Math.round(se.outlook.below)}% · near ${Math.round(se.outlook.near)}% · above ${Math.round(se.outlook.above)}%: ${likelyText(se.outlook)}`
+          : "No NMME forecast for this season yet",
+      };
+    }
+    case "el_nino":
+    case "la_nina": {
+      const v = se.anom_pct[m];
+      return { value: v, color: colorOf(v, RAIN_PCT_SCALE), text: phaseText(r, m) };
+    }
+    case "skill": {
+      const v = se.skill ? se.skill.rpss * 100 : null;
+      return {
+        value: v,
+        color: colorOf(v, SKILL_SCALE),
+        text: se.skill ? `RPSS ${signed(v!, 0)}%; the favoured category came in ${se.skill.hit_pct}% of ${se.skill.n} years` : "Too few seasons",
+      };
+    }
+  }
+}
+
+/** Larger = more notable, for sorting by the map value. */
+function sortKey(r: RegionRow, m: Metric): number {
+  const v = metricValue(r, m).value;
+  if (v == null) return -Infinity;
+  return m === "drought" ? -v : m === "el_nino" || m === "la_nina" ? Math.abs(v) : v;
+}
+
+export function Regions() {
+  const [season, setSeason] = useState<RainSeason>("kiremt");
+  const [metric, setMetric] = useState<Metric>("drought");
+  const [sortBy, setSortBy] = useState<"value" | "name">("value");
+  const [picked, setPicked] = useState<string | null>(null);
+
+  const sum = useFetch<RegionsSummary>("/api/rainfall/regions", { season });
+  const s = sum.data && sum.data.season === season ? sum.data : null;
+
+  // Default selection: the region with most of its area in drought now.
+  const selected = picked ?? (s ? [...s.regions].filter((r) => !r.small).sort((a, b) => (b.drought.pct_in_drought ?? -1) - (a.drought.pct_in_drought ?? -1))[0]?.pcode ?? null : null);
+  const det = useFetch<RegionDetail>(selected ? `/api/rainfall/regions/${selected}` : null, { season });
+  const d = det.data && det.data.pcode === selected && det.data.season === season ? det.data : null;
+  const row = s?.regions.find((r) => r.pcode === selected) ?? null;
+
+  const values = useMemo(() => {
+    const out: Record<string, RegionValue> = {};
+    for (const r of s?.regions ?? []) {
+      const v = metricValue(r, metric);
+      out[r.pcode] = { color: v.color, text: v.text, faint: metric !== "drought" && r.season.minor };
+    }
+    return out;
+  }, [s, metric]);
+
+  const rows = useMemo(() => {
+    const list = [...(s?.regions ?? [])];
+    return sortBy === "name" ? list.sort((a, b) => a.name.localeCompare(b.name)) : list.sort((a, b) => sortKey(b, metric) - sortKey(a, metric));
+  }, [s, metric, sortBy]);
+
+  const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
+  const target = s?.nmme ? `${seasonShort} ${s.nmme.year}` : `next ${seasonShort}`;
+  const spiPoint: SpiPoint | null = d
+    ? { scale: 3, lat: 0, lon: 0, in_ethiopia: true, months: d.spi3.months, spi: d.spi3.values, mean_monthly_mm: [] }
+    : null;
+  const lastSpi = d ? d.spi3.months[d.spi3.months.length - 1] : "";
+
+  const legend =
+    metric === "drought" ? (
+      <SpiLegend />
+    ) : metric === "outlook" ? (
+      <LikelyLegend />
+    ) : metric === "skill" ? (
+      <BinnedLegend scale={SKILL_SCALE} title="Past skill: RPSS vs always forecasting 1/3 each (%); gray = no better" format={(v) => `${signed(v, 0)}%`} />
+    ) : (
+      <BinnedLegend scale={RAIN_PCT_SCALE} title={`Average ${seasonShort} rainfall in past ${metric === "el_nino" ? "El Niño" : "La Niña"} seasons vs normal (%); within ±10% pale`} format={(v) => `${signed(v, 0)}%`} />
+    );
+
+  return (
+    <div className="tabpanel">
+      <div className="panel-head">
+        <h2>Regions</h2>
+        <p className="sub">
+          Ethiopia region by region: how dry it is now, what El Niño and La Niña have meant for each region&apos;s Belg, Kiremt and
+          Bega rains, and the odds for the coming season. Click a region on the map or in the table for its year-by-year record.
+        </p>
+      </div>
+
+      <div className="control-bar sst-controls">
+        <div className="control-field sst-control-narrow">
+          <label>Season</label>
+          <div className="scope-toggle">
+            {RAIN_SEASONS.map((x) => (
+              <button key={x.key} className={season === x.key ? "active" : ""} aria-pressed={season === x.key} onClick={() => setSeason(x.key)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="control-field sst-control-narrow">
+          <label>Map shows</label>
+          <div className="scope-toggle">
+            {METRICS.map((m) => (
+              <button key={m.key} className={metric === m.key ? "active" : ""} aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {sum.error ? (
+        <p className="hint">The regional summaries are not available right now ({sum.error}).</p>
+      ) : !s ? (
+        <p className="hint">Loading the regions…</p>
+      ) : (
+        <>
+          <p className="rain-summary-text">
+            {metric === "drought" && <>SPI-3 for <b>{monthLabel(s.drought_month)}</b> (rainfall over the last three months against {s.base}).</>}
+            {metric === "outlook" &&
+              (s.nmme ? (
+                <>Chance of a below-, near- or above-normal <b>{target}</b> for each region&apos;s average rainfall, from the NMME ENSO odds (run of {monthLabel(s.nmme.run)}) and past seasons of each phase.</>
+              ) : (
+                <>NMME does not reach {seasonShort} yet; pick Belg or Kiremt, or see the odds by ENSO phase in the table.</>
+              ))}
+            {(metric === "el_nino" || metric === "la_nina") && <>Each region&apos;s average {seasonShort} rainfall in past {metric === "el_nino" ? "El Niño" : "La Niña"} seasons (1981 on), against its {s.base} normal.</>}
+            {metric === "skill" && <>How well the ENSO phase alone would have foretold each region&apos;s {seasonShort} in past years (leave-one-out, knowing the phase: an upper bound).</>}
+            {metric !== "drought" && " Faint: a minor season there (under a quarter of the region gets its rains then)."}
+          </p>
+
+          <div className="regions-top">
+            <div>
+              <RegionMap values={values} selected={selected} onSelect={setPicked} version={`${season}|${metric}|${s.drought_month}`} />
+              <div className="leaflet-map-card" style={{ marginTop: 10 }}>{legend}</div>
+            </div>
+
+            <div className="card region-detail">
+              {!row ? (
+                <p className="hint">Click a region.</p>
+              ) : (
+                <>
+                  <div className="region-detail-head">
+                    <h3>{row.name}</h3>
+                    <span className="hint">{row.area_km2.toLocaleString()} km²{row.small && " · small: from one or two 0.25° grid cells"}</span>
+                  </div>
+                  <ul className="region-facts">
+                    <li>
+                      <b>Now ({monthLabel(row.drought.month)}):</b>{" "}
+                      {row.drought.spi3 == null ? "dry season, SPI-3 not assessed" : <>SPI-3 {signed(row.drought.spi3, 2)}, {spiClass(row.drought.spi3)}; {row.drought.pct_in_drought}% of the area in drought</>}
+                      {row.drought.spi12 != null && <>; 12-month SPI {signed(row.drought.spi12, 2)}</>}.
+                    </li>
+                    {row.season.normal_mm == null ? (
+                      <li>{seasonShort} is not a rainy season here.</li>
+                    ) : (
+                      <>
+                        <li>
+                          <b>{seasonShort} in El Niño years:</b> {phaseText(row, "el_nino")}; <b>La Niña:</b> {phaseText(row, "la_nina")}
+                          {row.season.minor && <span className="hint"> (a minor season here)</span>}.
+                        </li>
+                        {row.season.outlook && (
+                          <li>
+                            <b>{target}:</b> {likelyText(row.season.outlook)}
+                            {row.season.skill && (
+                              <span className="hint">
+                                {" "}· past skill {signed(row.season.skill.rpss * 100, 0)}%{row.season.skill.rpss < 0.05 ? " (weak)" : ""}
+                              </span>
+                            )}
+                            <TercileBar t={row.season.outlook} compact />
+                          </li>
+                        )}
+                      </>
+                    )}
+                  </ul>
+                  {det.error ? (
+                    <p className="hint">{det.error}</p>
+                  ) : !d ? (
+                    <p className="hint">Loading…</p>
+                  ) : (
+                    <>
+                      {d.years.length > 0 && (
+                        <>
+                          <div className="region-chart-title">{seasonShort} rainfall every year vs normal</div>
+                          <RegionYearsChart detail={d} />
+                        </>
+                      )}
+                      {spiPoint && (
+                        <>
+                          <div className="region-chart-title">SPI-3, region average, last 10 years</div>
+                          <SpiPointChart point={spiPoint} from={addMonths(lastSpi, -119)} selected={lastSpi} />
+                        </>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="card-head" style={{ marginTop: 24 }}>
+            <h3>All regions</h3>
+            <div className="scope-toggle">
+              <button className={sortBy === "value" ? "active" : ""} aria-pressed={sortBy === "value"} onClick={() => setSortBy("value")}>Sort by map value</button>
+              <button className={sortBy === "name" ? "active" : ""} aria-pressed={sortBy === "name"} onClick={() => setSortBy("name")}>A–Z</button>
+            </div>
+          </div>
+          <div className="table-scroll">
+            <table className="regions-table">
+              <thead>
+                <tr>
+                  <th>Region</th>
+                  <th>Now: SPI-3</th>
+                  <th className="num">In drought</th>
+                  <th className="num">{seasonShort} normal</th>
+                  <th>{seasonShort} in El Niño years</th>
+                  <th>in La Niña years</th>
+                  <th>{target}: below / near / above</th>
+                  <th className="num">Past skill</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.pcode} className={r.pcode === selected ? "selected" : undefined} onClick={() => setPicked(r.pcode)}>
+                    <td>
+                      <button type="button" className="link-btn" onClick={() => setPicked(r.pcode)}>{r.name}</button>
+                      {r.small && <span className="hint"> · small</span>}
+                    </td>
+                    <td>
+                      {r.drought.spi3 == null ? (
+                        <span className="hint">dry season</span>
+                      ) : (
+                        <>
+                          <i className="spi-dot" style={{ background: SPI_SCALE.colors[binIndex(r.drought.spi3, SPI_SCALE)] }} /> {signed(r.drought.spi3, 2)}{" "}
+                          <span className="hint">{spiClass(r.drought.spi3)}</span>
+                        </>
+                      )}
+                    </td>
+                    <td className="num">{r.drought.pct_in_drought == null ? "–" : `${r.drought.pct_in_drought}%`}</td>
+                    <td className="num">
+                      {r.season.normal_mm == null ? <span className="hint">no rainy season</span> : `${r.season.normal_mm} mm`}
+                      {r.season.minor && r.season.normal_mm != null && <span className="hint"> · minor</span>}
+                    </td>
+                    <td>{r.season.normal_mm == null ? "–" : phaseText(r, "el_nino")}</td>
+                    <td>{r.season.normal_mm == null ? "–" : phaseText(r, "la_nina")}</td>
+                    <td style={{ minWidth: 170 }}>
+                      {r.season.outlook && r.season.normal_mm != null ? <TercileBar t={r.season.outlook} compact /> : <span className="hint">–</span>}
+                    </td>
+                    <td className="num">
+                      {r.season.skill ? (
+                        <span className={r.season.skill.rpss < 0.05 ? "hint" : undefined}>{signed(r.season.skill.rpss * 100, 0)}%</span>
+                      ) : (
+                        "–"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <Callout title="Reading the regional figures.">
+            Each figure is an average over the region&apos;s area, so a region can be in drought in one part and wet in another: open the{" "}
+            <Link to="/dashboard/drought">Drought Monitor</Link> and the <Link to="/dashboard/enso-rainfall">ENSO &amp; Rainfall</Link> maps
+            (which show the region outlines) for the detail. Harari, Addis Ababa and Dire Dawa are smaller than one 0.25° grid cell,
+            so their numbers mostly describe the surrounding area. The outlook uses the ENSO phase only, and past skill is an upper
+            bound; use it with the official outlooks.
+          </Callout>
+          <p className="hint">
+            Regions: {s.boundaries} (<a href={s.boundaries_url ?? "#"} target="_blank" rel="noreferrer">HDX</a>).
+            {s.excluded.length > 0 && ` The area OCHA marks as ${s.excluded.map((e) => e.name.toLowerCase()).join(", ")} (${s.excluded.map((e) => `${e.area_km2.toLocaleString()} km²`).join(", ")}) is shown outlined and left out of the summaries.`}{" "}
+            Rainfall: {s.source}.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

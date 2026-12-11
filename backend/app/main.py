@@ -36,6 +36,13 @@ async def lifespan(_app: FastAPI):
         )
         drivers.scheduler.start()
         logger.info("Observed ocean indices: auto-update every %.1f h", OCEAN_REFRESH_HOURS)
+    # The Drought Monitor's SPI takes seconds to compute on a small server:
+    # do it in the background now rather than on the first visitor's request.
+    import threading
+
+    from app.services.rainfall import drought
+
+    threading.Thread(target=drought.prewarm, name="spi-prewarm", daemon=True).start()
     yield
     if drivers.scheduler is not None:
         drivers.scheduler.stop()

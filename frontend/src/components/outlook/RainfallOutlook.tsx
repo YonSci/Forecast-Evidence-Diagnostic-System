@@ -90,7 +90,7 @@ export function TercileLegend() {
 }
 
 /** Legend of the "most likely" map: below bins | near | above bins. */
-function LikelyLegend() {
+export function LikelyLegend() {
   const below = OUTLOOK_SCALE.colors.slice(0, 4).reverse();
   const above = OUTLOOK_SCALE.colors.slice(5);
   const group = (title: string, colors: string[]) => (
@@ -341,6 +341,7 @@ export function RainfallOutlook() {
           )}
 
           <AnomalyLeafletMap
+            showRegions
             overlay={overlay}
             grid={grid}
             height={520}

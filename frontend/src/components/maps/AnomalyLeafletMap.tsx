@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { loadRegions } from "../../lib/regionsGeo";
 import { MapContainer, TileLayer, ImageOverlay, GeoJSON, Rectangle, Tooltip, LayersControl, Pane, useMap, useMapEvents, CircleMarker } from "react-leaflet";
 import L from "leaflet";
 import type { LatLngBoundsExpression, LeafletMouseEvent } from "leaflet";
@@ -86,6 +87,36 @@ function CountryBordersOverlay() {
           of which mounts first -- more robust than relying on JSX order. */}
       <Pane name="country-borders-pane" style={{ zIndex: 450 }}>
         <GeoJSON ref={geoJsonRef} data={EMPTY_FEATURE_COLLECTION} style={countryBorderStyle} interactive={false} />
+      </Pane>
+    </LayersControl.Overlay>
+  );
+}
+
+const REGION_STYLE: L.PathOptions = { color: "#3d4350", weight: 0.9, opacity: 0.8, dashArray: "3 3", fill: false };
+const CONTESTED_STYLE: L.PathOptions = { color: "#3d4350", weight: 0.9, opacity: 0.8, dashArray: "1 4", fill: false };
+
+function RegionBordersOverlay() {
+  const geoJsonRef = useRef<L.GeoJSON | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadRegions().then((d) => {
+      if (cancelled || !geoJsonRef.current) return;
+      geoJsonRef.current.clearLayers();
+      geoJsonRef.current.addData(d);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return (
+    <LayersControl.Overlay name="Ethiopia's regions" checked>
+      <Pane name="region-borders-pane" style={{ zIndex: 445 }}>
+        <GeoJSON
+          ref={geoJsonRef}
+          data={EMPTY_FEATURE_COLLECTION}
+          style={(f) => (f?.properties?.contested ? CONTESTED_STYLE : REGION_STYLE)}
+          interactive={false}
+        />
       </Pane>
     </LayersControl.Overlay>
   );
@@ -359,6 +390,7 @@ export function AnomalyLeafletMap({
   signedValues = true,
   onMapClick,
   marker,
+  showRegions = false,
 }: {
   overlay: OverlayInfo | null;
   grid?: GridResponse | null;
@@ -391,6 +423,8 @@ export function AnomalyLeafletMap({
   onMapClick?: (lat: number, lon: number) => void;
   /** A point to mark on the map, [lat, lon]. */
   marker?: [number, number] | null;
+  /** Draw Ethiopia's region outlines (a toggleable layer). */
+  showRegions?: boolean;
 }) {
   if (!overlay || !overlay.available || !overlay.bounds) {
     return (
@@ -423,6 +457,7 @@ export function AnomalyLeafletMap({
               </LayersControl.BaseLayer>
             ))}
             <CountryBordersOverlay />
+            {showRegions && <RegionBordersOverlay />}
             <IndexBoxesOverlay boxes={indexBoxes} />
           </LayersControl>
           {/* A data: URL (raster drawn client-side) is already absolute. */}

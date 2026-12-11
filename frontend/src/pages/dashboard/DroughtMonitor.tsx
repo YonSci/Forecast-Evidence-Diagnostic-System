@@ -190,6 +190,7 @@ export function DroughtMonitor() {
               )}
             </div>
             <AnomalyLeafletMap
+              showRegions
               overlay={overlay}
               grid={grid}
               height={520}

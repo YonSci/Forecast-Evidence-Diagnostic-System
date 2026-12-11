@@ -228,6 +228,17 @@ def spi(k: int) -> tuple[dict, np.ndarray]:
         return d, cache[k]
 
 
+def prewarm(scales: tuple[int, ...] = (3, 12)) -> None:
+    """Compute the SPI the pages open with (the Drought Monitor's SPI-3, and
+    SPI-12 for the Regions tab), so the first visitor does not wait for it:
+    several seconds on a small server. Never raises."""
+    try:
+        for k in scales:
+            _stats(k)
+    except Exception as exc:  # pragma: no cover - logged, the page computes on demand
+        log.warning("SPI prewarm failed: %s", exc)
+
+
 # --------------------------------------------------------------------------
 # Ethiopia statistics and ENSO phases
 

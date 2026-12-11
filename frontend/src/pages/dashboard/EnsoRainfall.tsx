@@ -200,6 +200,7 @@ export function EnsoRainfall() {
               </div>
             </div>
             <AnomalyLeafletMap
+              showRegions
               overlay={overlay}
               grid={grid}
               height={520}

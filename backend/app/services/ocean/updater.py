@@ -427,4 +427,5 @@ class OceanIndexScheduler:
             from app.services.rainfall import drought
 
             drought.update_chirps_recent()
+            drought.prewarm()  # recompute now if a new month came in
             delay = self.interval.total_seconds()

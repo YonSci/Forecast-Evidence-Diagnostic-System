@@ -149,3 +149,8 @@ def test_spi_endpoints():
     assert c.get("/api/rainfall/spi/series", params={"scale": 12}).json()["months"][0] == "1981-12"
     assert c.get("/api/rainfall/spi/point", params={"lat": 9, "lon": 38.75}).status_code == 200
     assert c.get("/api/rainfall/spi/point", params={"lat": 12.0, "lon": 46.0}).status_code in (200, 404)
+
+
+def test_prewarm_fills_the_cache():
+    dr.prewarm((3, 12))
+    assert {3, 12} <= set(dr._state["stats"])

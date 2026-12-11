@@ -155,6 +155,17 @@ location's SPI history. The SPI is a gamma fit per 0.25° cell and calendar mont
 `scripts/34_build_chirps_seasonal.py`; the API's scheduler adds newer months itself from the
 IRI Data Library (~40 kB, at most once every 20 hours) into `runtime_data/rainfall/`.
 
+**Regions tab** (`GET /api/rainfall/regions`, `/regions/{pcode}`;
+`app/services/rainfall/regions.py`) — each of Ethiopia's 14 regions and chartered cities
+(OCHA COD-AB admin-1, CC BY-IGO): drought now (SPI-3 / SPI-12), each season's normal and its
+record in past El Niño / neutral / La Niña seasons, the NMME-weighted outlook with its past
+skill, a choropleth map and a year-by-year chart per region. Region rainfall is the
+area-weighted mean over the 0.25° cells where it is that region's rainy season, each cell
+weighted by the share inside the region. `scripts/35_build_regions.py` builds
+`frontend/public/eth_regions.geojson` (outlines, also drawn on the ENSO & Rainfall, rainfall
+outlook and Drought Monitor maps) and `backend/app/static_data/rainfall/eth_regions.json`
+(grid weights). The area OCHA marks as contested is outlined and left out of the summaries.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this
