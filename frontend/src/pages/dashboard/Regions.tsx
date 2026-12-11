@@ -87,7 +87,9 @@ function metricValue(r: RegionRow, m: Metric): { value: number | null; color: st
       return {
         value: v,
         color: colorOf(v, SKILL_SCALE),
-        text: se.skill ? `RPSS ${signed(v!, 0)}%; the favoured category came in ${se.skill.hit_pct}% of ${se.skill.n} years` : "Too few seasons",
+        text: se.skill
+          ? `RPSS ${signed(v!, 0)}%${se.skill.hit_pct != null ? `; the favoured category came in ${se.skill.hit_pct}% of ${se.skill.hit_n} El Niño / La Niña seasons` : ""}`
+          : "Too few seasons",
       };
     }
   }

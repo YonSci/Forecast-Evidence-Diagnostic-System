@@ -322,8 +322,8 @@ export function RainfallOutlook() {
                 <div className="rain-stat-label">past skill (RPSS), Ethiopia average</div>
               </div>
               <div className="rain-stat">
-                <div className="rain-stat-value">{sk ? `${sk.hit_pct}%` : "–"}</div>
-                <div className="rain-stat-label">of {sk?.n ?? "past"} years the favoured category came (chance: 33%)</div>
+                <div className="rain-stat-value">{sk?.hit_pct != null ? `${sk.hit_pct}%` : "–"}</div>
+                <div className="rain-stat-label">of {sk?.hit_n ?? "past"} El Niño and La Niña seasons the favoured category came (chance: 33%)</div>
               </div>
               <div className="rain-stat">
                 <div className="rain-stat-value">{o.skill.area_positive_pct}%</div>
@@ -399,7 +399,7 @@ export function RainfallOutlook() {
                     Past skill here:{" "}
                     {cell.rpss == null
                       ? "too few scored seasons."
-                      : `RPSS ${signed(cell.rpss * 100, 0)}% vs climatology; the favoured category came in ${cell.hit}% of years (chance: 33%).`}
+                      : `RPSS ${signed(cell.rpss * 100, 0)}% vs climatology${cell.hit != null ? `; in past El Niño and La Niña seasons the favoured category came ${cell.hit}% of the time (chance: 33%)` : ""}.`}
                   </p>
                 </>
               )}
@@ -416,7 +416,8 @@ export function RainfallOutlook() {
               <b>Past skill.</b> Each of the {o.skill.years} past {seasonShort} seasons was &quot;forecast&quot; from all the others
               (leave-one-out), knowing its actual ENSO phase, and scored with the ranked probability skill score (RPSS): 0% is no
               better than always forecasting a third each, 100% is perfect. Because the phase was known, this is an upper bound for
-              a real forecast, which only has the odds of each phase.
+              a real forecast, which only has the odds of each phase. The hit rate counts El Niño and La Niña seasons only: in
+              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there.
             </p>
             <p>
               <b>Limits.</b> It uses the ENSO phase only, not its strength or the Indian Ocean Dipole, and there are only{" "}

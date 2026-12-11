@@ -110,8 +110,10 @@ export interface RainOutlook {
   conditional: Record<OutlookPhaseKey, OutlookConditional>;
   skill: {
     rpss: Grid;
+    /** % of El Niño / La Niña seasons in which the favoured category came (blank under 8 such seasons). */
     hit_pct: Grid;
-    ethiopia: { rpss: number; hit_pct: number; n: number } | null;
+    /** hit_pct: share of El Niño / La Niña seasons (hit_n of them) in which the favoured category came. */
+    ethiopia: { rpss: number; hit_pct: number | null; hit_n: number; n: number } | null;
     area_positive_pct: number;
     years: number;
   };

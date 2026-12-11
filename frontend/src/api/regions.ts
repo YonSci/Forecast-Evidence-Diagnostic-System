@@ -22,7 +22,8 @@ export interface RegionRow {
     minor: boolean;
     anom_pct: Record<OutlookPhaseKey, number | null>;
     by_phase: Record<OutlookPhaseKey, RegionPhaseStats>;
-    skill: { rpss: number; hit_pct: number; n: number } | null;
+    /** RPSS over all n seasons; hit_pct over the hit_n El Niño / La Niña seasons. */
+    skill: { rpss: number; hit_pct: number | null; hit_n: number; n: number } | null;
     outlook: { below: number; near: number; above: number } | null;
     latest: { year: number; anom_pct: number | null; category: -1 | 0 | 1 | null; enso: MonthPhase } | null;
   };

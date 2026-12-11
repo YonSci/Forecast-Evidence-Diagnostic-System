@@ -64,3 +64,21 @@ def test_endpoints():
     assert c.get("/api/rainfall/regions/ETH.015").status_code == 404  # the contested area
     assert c.get("/api/rainfall/regions/XYZ").status_code == 404
     assert c.get("/api/rainfall/regions", params={"season": "jjas"}).status_code == 422
+
+
+def test_hit_rate_counts_el_nino_and_la_nina_seasons_only():
+    """Tigray's 30 neutral Kiremts split 10/10/10, which leave-one-out can
+    never 'hit'; counting them gave 30 %, below chance, for a method that
+    called every El Niño Kiremt there right."""
+    tig = next(r for r in rg.summary("kiremt")["regions"] if r["name"] == "Tigray")
+    sk = tig["season"]["skill"]
+    bp = tig["season"]["by_phase"]
+    assert sk["hit_n"] == bp["el_nino"]["n"] + bp["la_nina"]["n"] < sk["n"]
+    assert sk["hit_pct"] >= 70
+
+
+def test_outlook_hit_rate_is_over_enso_seasons():
+    from app.services.rainfall import outlook
+
+    eth = outlook.build("kiremt")["skill"]["ethiopia"]
+    assert eth["hit_n"] < eth["n"] and eth["hit_pct"] > 60

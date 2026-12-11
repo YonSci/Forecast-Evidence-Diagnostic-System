@@ -20,6 +20,13 @@ other seasons, knowing its actual ENSO phase, and scored with the ranked
 probability skill score (RPSS) against always forecasting 1/3 each. RPSS > 0
 means the ENSO relation helped there; it is an upper bound for a real
 forecast, which never knows the phase for certain.
+
+The hit rate (how often the favoured category came) counts El Niño and
+La Niña seasons only. Neutral seasons' odds are close to a third each, and
+leave-one-out penalises them: when past neutral seasons split evenly, the
+held-out season's own category is always the rarest of the rest, so it would
+never be "hit" -- a hit rate under the 33 % chance level for a method that
+works well in El Niño and La Niña years.
 """
 from __future__ import annotations
 
@@ -43,6 +50,8 @@ PRIOR_YEARS = 3.0
 CATS = (-1, 0, 1)
 CAT_KEYS = ("below", "near", "above")
 PHASE_KEYS = {"El Niño": "el_nino", "Neutral": "neutral", "La Niña": "la_nina"}
+ACTIVE_PHASES = ("El Niño", "La Niña")  # seasons counted in the hit rate
+MIN_HIT_SEASONS = 8
 
 
 def _phase_years(season: str) -> tuple[np.ndarray, list[str | None]]:
@@ -107,6 +116,7 @@ def build(season: str) -> dict:
     rps_sum = np.zeros(cat.shape[1:])
     rps_clim = np.zeros(cat.shape[1:])
     hits = np.zeros(cat.shape[1:])
+    n_hit = np.zeros(cat.shape[1:])
     n_scored = np.zeros(cat.shape[1:])
     clim_p = np.array([1 / 3, 1 / 3, 1 / 3])[:, None, None]
     eth_rows = []
@@ -120,20 +130,22 @@ def build(season: str) -> dict:
         p = _cond(counts - own, n - ok)
         rps_sum += np.where(ok, _rps(p, obs), 0.0)
         rps_clim += np.where(ok, _rps(np.broadcast_to(clim_p, p.shape), obs), 0.0)
-        best = np.argmax(p, axis=0) - 1
-        hits += np.where(ok, best == obs, False)
         n_scored += ok
+        if phase in ACTIVE_PHASES:
+            best = np.argmax(p, axis=0) - 1
+            hits += np.where(ok, best == obs, False)
+            n_hit += ok
         # Ethiopia average, same method on the area-mean series.
         e_obs = _tercile(float(s["eth_tot"][idx[t]]), s["eth_t1"], s["eth_t2"])
         if e_obs is not None:
             eth_rows.append((phase, e_obs, int(data["years"][idx[t]])))
     with np.errstate(invalid="ignore", divide="ignore"):
         rpss = np.where(s["wet"] & (n_scored >= 10), 1.0 - rps_sum / rps_clim, np.nan)
-        hit = np.where(s["wet"] & (n_scored >= 10), hits / n_scored * 100, np.nan)
+        hit = np.where(s["wet"] & (n_hit >= MIN_HIT_SEASONS), hits / n_hit * 100, np.nan)
 
     eth_skill = None
     if eth_rows:
-        r_f = r_c = h = 0.0
+        r_f = r_c = h = n_h = 0.0
         for k, (phase, e_obs, year) in enumerate(eth_rows):
             others = [o for j, (q, o, _) in enumerate(eth_rows) if j != k and q == phase]
             cnt = np.array([others.count(c) for c in CATS], dtype=float)
@@ -141,8 +153,15 @@ def build(season: str) -> dict:
             obs = np.array(float(e_obs))
             r_f += float(_rps(p[:, None], obs[None])[0])
             r_c += float(_rps(np.array([1 / 3, 1 / 3, 1 / 3])[:, None], obs[None])[0])
-            h += float(int(np.argmax(p)) - 1 == e_obs)
-        eth_skill = {"rpss": round(1 - r_f / r_c, 2), "hit_pct": round(h / len(eth_rows) * 100), "n": len(eth_rows)}
+            if phase in ACTIVE_PHASES:
+                h += float(int(np.argmax(p)) - 1 == e_obs)
+                n_h += 1
+        eth_skill = {
+            "rpss": round(1 - r_f / r_c, 2),
+            "hit_pct": round(h / n_h * 100) if n_h else None,
+            "hit_n": int(n_h),
+            "n": len(eth_rows),
+        }
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)

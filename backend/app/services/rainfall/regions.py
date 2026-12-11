@@ -11,7 +11,8 @@ least enso_rain.MIN_CLIM_MM). Its categories are terciles of that series
 over 1991-2020. The outlook and its skill use the same method as the
 Ethiopia average in app.services.rainfall.outlook, on the region series:
 P(category | phase) from past seasons of each phase, shrunk towards 1/3,
-weighted by the NMME phase odds; skill from a leave-one-out hindcast.
+weighted by the NMME phase odds; skill from a leave-one-out hindcast (RPSS
+over all seasons, hit rate over El Niño and La Niña seasons).
 """
 from __future__ import annotations
 
@@ -108,7 +109,7 @@ def _phase_stats(cats: list[int | None], phases: list[str | None]) -> tuple[dict
         }
     if len(rows) < 10:
         return by_phase, None
-    r_f = r_c = hits = 0.0
+    r_f = r_c = hits = n_hit = 0.0
     clim = np.array([1 / 3, 1 / 3, 1 / 3])[:, None]
     for k, (ph, obs) in enumerate(rows):
         others = [c for j, (q, c) in enumerate(rows) if j != k and q == ph]
@@ -117,8 +118,15 @@ def _phase_stats(cats: list[int | None], phases: list[str | None]) -> tuple[dict
         o = np.array([float(obs)])
         r_f += float(outlook._rps(p[:, None], o)[0])
         r_c += float(outlook._rps(clim, o)[0])
-        hits += float(int(np.argmax(p)) - 1 == obs)
-    return by_phase, {"rpss": round(1 - r_f / r_c, 2), "hit_pct": round(hits / len(rows) * 100), "n": len(rows)}
+        if ph in outlook.ACTIVE_PHASES:  # see outlook.py on why neutral seasons are left out
+            hits += float(int(np.argmax(p)) - 1 == obs)
+            n_hit += 1
+    return by_phase, {
+        "rpss": round(1 - r_f / r_c, 2),
+        "hit_pct": round(hits / n_hit * 100) if n_hit else None,
+        "hit_n": int(n_hit),
+        "n": len(rows),
+    }
 
 
 def _tercile(v: float, t1: float, t2: float) -> int | None:
