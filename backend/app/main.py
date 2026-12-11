@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import (
@@ -66,6 +67,9 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+# The SST-map JSON is a few hundred kB of grid values; gzip cuts it ~4x.
+app.add_middleware(GZipMiddleware, minimum_size=2048)
 
 class RevalidateStaticFiles(StaticFiles):
     """Static overlays/gallery images get regenerated in place (same filename,

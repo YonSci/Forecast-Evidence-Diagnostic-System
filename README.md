@@ -90,7 +90,12 @@ itself. It serves NOAA's observed ENSO/IOD indices: CPC monthly Niño indices, I
 and DMI computed from ERSSTv5, and an OISST month-to-date provisional value. A background
 thread started with the API re-checks NOAA every 6 hours (`OCEAN_REFRESH_HOURS`, `0` turns it
 off). The dashboard's **Check for updates** button calls `POST /api/drivers/refresh`, which
-is refused within 60 s of the previous check (`OCEAN_MANUAL_COOLDOWN_S`). The live cache is
+is refused within 60 s of the previous check (`OCEAN_MANUAL_COOLDOWN_S`). The same tab's **SST maps** show absolute SST or SST anomaly from NOAA OISST v2.1 for
+any week (Sunday–Saturday, CPC's convention) or month since September 1981, and stack up
+to three years on one colour scale (defaults: this year, 1997, 2015). A period nobody has
+viewed yet is fetched from NOAA on demand, taking roughly 10–40 s. After that it is served
+from a disk cache. The background job pre-loads the default view after each index check.
+The live cache is
 written to `backend/app/runtime_data/oceanic/` (gitignored). Until the first check finishes
 on a fresh deploy, the API serves the committed snapshot in
 `backend/app/static_data/oceanic/`. To refresh that snapshot by hand:

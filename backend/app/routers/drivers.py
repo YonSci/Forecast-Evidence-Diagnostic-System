@@ -8,12 +8,13 @@ app lifespan in app/main.py) re-checks every OCEAN_REFRESH_HOURS hours.
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.config import OCEAN_INCLUDE_PROVISIONAL, OCEAN_MANUAL_COOLDOWN_S, OCEAN_REFRESH_HOURS
-from app.services.ocean import updater
+from app.services.ocean import sst_maps, updater
 
 router = APIRouter(prefix="/api/drivers", tags=["oceanic drivers (observed)"])
 
@@ -92,3 +93,33 @@ def refresh() -> dict:
             daemon=True,
         ).start()
     return {"accepted": True, "status": status}
+
+
+@router.get("/sst-map/periods")
+def get_sst_map_periods() -> dict:
+    """What the SST map controls can offer: first and latest OISST day, the
+    latest month with a published monthly mean, the default week (latest 7
+    days), default comparison years, and the map domains."""
+    try:
+        return sst_maps.periods_payload()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=f"NOAA OISST is unreachable right now: {exc}") from exc
+
+
+@router.get("/sst-map")
+def get_sst_map(
+    res: Literal["week", "month"] = Query("week", description="week = the Sunday-Saturday week containing `start` (CPC convention); month = the month containing `start`"),
+    start: date = Query(..., description="Any day in the week or month (YYYY-MM-DD)"),
+    domain: Literal["pacific", "indian", "tropics"] = Query("pacific"),
+) -> dict:
+    """Absolute SST and SST anomaly (vs OISST 1991-2020) for one week or
+    month, on a 0.5-degree grid over the domain, plus Niño / IOD box means.
+    A period not yet cached is fetched from NOAA first (roughly 5-20 s);
+    after that it is served from the disk cache."""
+    try:
+        field = sst_maps.get_field(res, start)
+    except sst_maps.SstMapUnavailable as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=f"Could not fetch OISST from NOAA: {exc}") from exc
+    return sst_maps.map_payload(field, domain)

@@ -92,12 +92,24 @@ function CountryBordersOverlay() {
 }
 
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const CARTO_ATTR = `${OSM_ATTR} &copy; <a href="https://carto.com/attributions">CARTO</a>`;
+const ESRI_CANVAS_ATTR = "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community";
 const ESRI_ATTR = "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS user community";
 
 const BASEMAPS: { name: string; url: string; attribution: string; checked?: boolean }[] = [
-  { name: "Light", url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", attribution: CARTO_ATTR, checked: true },
-  { name: "Dark", url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", attribution: CARTO_ATTR },
+  // CARTO's basemaps now require an API key (every keyless tile comes back as
+  // an "API KEY REQUIRED" watermark), so Light/Dark use Esri's keyless
+  // gray canvases instead.
+  {
+    name: "Light",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: ESRI_CANVAS_ATTR,
+    checked: true,
+  },
+  {
+    name: "Dark",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: ESRI_CANVAS_ATTR,
+  },
   { name: "Streets", url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: OSM_ATTR },
   {
     name: "Satellite",
@@ -264,7 +276,7 @@ function nearestIndex(sortedOrUnsorted: number[], target: number): number {
 /** Exact-value hover tooltip driven by the raw grid backing the overlay
  * image (not the image's pixel colors), so the number shown is the real
  * anomaly at the nearest grid cell rather than a decoded/approximated one. */
-function GridHoverTooltip({ grid }: { grid: GridResponse | null }) {
+function GridHoverTooltip({ grid, signed = true }: { grid: GridResponse | null; signed?: boolean }) {
   const map = useMap();
   const tooltipRef = useRef<L.Tooltip | null>(null);
 
@@ -305,7 +317,7 @@ function GridHoverTooltip({ grid }: { grid: GridResponse | null }) {
       }
 
       tooltip.setContent(
-        `<strong>${value > 0 ? "+" : ""}${value.toFixed(1)} ${grid!.unit}</strong>` +
+        `<strong>${signed && value > 0 ? "+" : ""}${value.toFixed(1)} ${grid!.unit}</strong>` +
           `<br/><span style="opacity:.7">${grid!.lats[i].toFixed(1)}°, ${grid!.lons[j].toFixed(1)}°</span>`,
       );
       tooltip.setLatLng(e.latlng);
@@ -323,7 +335,7 @@ function GridHoverTooltip({ grid }: { grid: GridResponse | null }) {
       map.off("mouseout", onLeave);
       map.closeTooltip(tooltip);
     };
-  }, [map, grid]);
+  }, [map, grid, signed]);
 
   return null;
 }
@@ -337,6 +349,9 @@ export function AnomalyLeafletMap({
   legendGradient = "linear-gradient(90deg, var(--dry), #f5f1ea, var(--wet))",
   legendTitle = "Anomaly",
   legendNote,
+  height,
+  hideLegend = false,
+  signedValues = true,
 }: {
   overlay: OverlayInfo | null;
   grid?: GridResponse | null;
@@ -359,6 +374,12 @@ export function AnomalyLeafletMap({
    * ends, e.g. "Easterly (←) / Westerly (→)" -- sign alone doesn't say
    * which direction it means for every variable. */
   legendNote?: string;
+  /** Map height in px (default: the stylesheet's 440). */
+  height?: number;
+  /** Omit the built-in legend, e.g. when several maps share one. */
+  hideLegend?: boolean;
+  /** Prefix positive hover values with "+" (anomalies); off for absolute fields. */
+  signedValues?: boolean;
 }) {
   if (!overlay || !overlay.available || !overlay.bounds) {
     return (
@@ -376,7 +397,7 @@ export function AnomalyLeafletMap({
 
   return (
     <div className="leaflet-map-card">
-      <div className="leaflet-map-wrap">
+      <div className="leaflet-map-wrap" style={height ? { height } : undefined}>
         <MapContainer
           bounds={bounds}
           style={{ height: "100%", width: "100%" }}
@@ -393,13 +414,14 @@ export function AnomalyLeafletMap({
             <CountryBordersOverlay />
             <IndexBoxesOverlay boxes={indexBoxes} />
           </LayersControl>
-          <ImageOverlay url={assetUrl(overlay.url!)} bounds={bounds} opacity={0.82} />
+          {/* A data: URL (raster drawn client-side) is already absolute. */}
+          <ImageOverlay url={overlay.url!.startsWith("data:") ? overlay.url! : assetUrl(overlay.url!)} bounds={bounds} opacity={0.82} />
           <FitBounds bounds={bounds} cover={region === "global"} />
           <Graticule bounds={bounds} />
-          <GridHoverTooltip grid={grid ?? null} />
+          <GridHoverTooltip grid={grid ?? null} signed={signedValues} />
         </MapContainer>
       </div>
-      {overlay.vmin != null && overlay.vmax != null && (
+      {!hideLegend && overlay.vmin != null && overlay.vmax != null && (
         <div className="leaflet-legend">
           <div>
             {legendTitle} ({overlay.unit})

@@ -42,6 +42,8 @@ const ENDPOINTS: { group: string; items: EndpointDoc[] }[] = [
       { method: "GET", path: "/api/oceanic/sst-proxy", desc: "Nino3.4 / IOD-West / IOD-East / DMI proxies from NMME tmpsfc, with classification." },
       { method: "GET", path: "/api/drivers/indices", desc: "Observed monthly ENSO/IOD indices from NOAA (CPC Niño, ERSSTv5 IOD/DMI) since 1982, an OISST month-to-date provisional value, the derived ENSO/IOD state, and update status." },
       { method: "GET", path: "/api/drivers/status", desc: "When NOAA was last checked, the result, whether a check is running, and when the next automatic check (every 6 h) is due." },
+      { method: "GET", path: "/api/drivers/sst-map/periods", desc: "First/latest OISST day, latest published month, the default week (latest complete Sunday–Saturday week), default comparison years and map domains." },
+      { method: "GET", path: "/api/drivers/sst-map?res=week|month&start=&domain=pacific|indian|tropics", desc: "Absolute SST and SST anomaly (vs OISST 1991–2020) for the week (CPC Sunday–Saturday) or month containing start, on a 0.5° grid, with Niño/IOD box means. First request for a period fetches from NOAA (~10–40 s); then it is cached." },
       { method: "POST", path: "/api/drivers/refresh", desc: "Start a NOAA check now in the background (refused while one runs or within 60 s of the last). Poll /api/drivers/status for the result." },
     ],
   },

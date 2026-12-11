@@ -6,6 +6,7 @@ import { Callout } from "../../components/ui/Callout";
 import { Pill } from "../../components/ui/Pill";
 import type { PillTone } from "../../components/ui/Pill";
 import { IndexHistoryChart } from "../../components/charts/IndexHistoryChart";
+import { SstMapCompare } from "../../components/maps/SstMapCompare";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
 
@@ -456,6 +457,12 @@ export function OceanicDrivers() {
           kiremt={iodKiremt}
         />
       </div>
+
+      <div className="card-head" style={{ marginTop: 30 }}>
+        <h3>SST maps: this year against past events</h3>
+        <span className="hint">NOAA OISST v2.1, any week or month since Sept 1981</span>
+      </div>
+      <SstMapCompare />
 
       <div className="card-head" style={{ marginTop: 30 }}>
         <h3>Latest index values, {monthLabel(data.latest_month)}</h3>

@@ -400,4 +400,9 @@ class OceanIndexScheduler:
                 break
             self.next_check = None
             update_ocean_indices(include_provisional=self.include_provisional)
+            # Warm the SST-map cache for the page's default view (after the
+            # index update, so a slow map fetch never delays the indices).
+            from app.services.ocean import sst_maps
+
+            sst_maps.prewarm()
             delay = self.interval.total_seconds()

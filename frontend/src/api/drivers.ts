@@ -92,3 +92,39 @@ export interface RefreshResponse {
 export const getOceanIndices = () => getJson<OceanIndices>("/api/drivers/indices");
 export const getOceanStatus = () => getJson<OceanStatus>("/api/drivers/status");
 export const requestOceanRefresh = () => postJson<RefreshResponse>("/api/drivers/refresh");
+
+// --- SST maps: GET /api/drivers/sst-map(/periods) (backend/app/services/ocean/sst_maps.py)
+
+export type SstMapRes = "week" | "month";
+export type SstMapDomain = "pacific" | "indian" | "tropics";
+
+export interface SstMapPeriods {
+  first_day: string;
+  latest_day: string;
+  /** Latest month with a published OISST monthly mean, "YYYY-MM". */
+  latest_month: string;
+  /** Centre Wednesday of the latest complete Sunday-Saturday week. */
+  default_week: string;
+  compare_years: number[];
+  domains: { key: SstMapDomain; label: string }[];
+}
+
+export interface SstMap {
+  res: SstMapRes;
+  start: string;
+  end: string;
+  /** Week: its centre Wednesday (CPC "week of"); month: the 1st. */
+  label_date: string;
+  days: number;
+  expected_days: number;
+  partial: boolean;
+  domain: SstMapDomain;
+  bounds: [[number, number], [number, number]];
+  lats: number[];
+  lons: number[];
+  sst: (number | null)[][];
+  anom: (number | null)[][];
+  box_means: Partial<Record<OceanIndexKey, { sst: number | null; anom: number | null }>>;
+  unit: string;
+  source: string;
+}
