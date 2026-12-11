@@ -4,13 +4,14 @@ from functools import lru_cache
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 
-from app.config import INITIALIZATIONS, SST_OVERLAYS_DIR
+from app.config import INITIALIZATIONS, SST_OVERLAYS_DIR, STATIC_DATA
 from app.models import OverlayInfo, GridResponse
 from app.services.data import sst_proxy, sst_driver_classification, sst_indices_extended, csv_key_for_init
 
 router = APIRouter(prefix="/api/oceanic", tags=["oceanic"])
 
 SST_GRID_DIR = SST_OVERLAYS_DIR / "grid_data"
+OBSERVED_INDICES_PATH = STATIC_DATA / "oceanic" / "ocean_indices.json"
 
 
 @lru_cache(maxsize=1)
@@ -34,6 +35,33 @@ def _validate_init(init: str) -> dict:
     if meta is None:
         raise HTTPException(status_code=404, detail=f"Unknown initialization: {init}")
     return meta
+
+
+@lru_cache(maxsize=4)
+def _observed_indices(mtime_ns: int) -> dict:
+    # Keyed on the file's mtime so a rewritten file is picked up without a restart.
+    data = json.loads(OBSERVED_INDICES_PATH.read_text(encoding="utf-8"))
+    # Total-SST series aren't shown on the dashboard; dropping them roughly
+    # halves the response. (Each index's latest_sst is still included.)
+    data["monthly"] = {k: v for k, v in data["monthly"].items() if k != "sst"}
+    return data
+
+
+@router.get("/observed")
+def get_observed_indices() -> dict:
+    """
+    Observed monthly ENSO / IOD indices (Niño 1+2, 3, 3.4, 4, IOD West/East,
+    DMI) from 1982 to the latest released month, with an OISST month-to-date
+    provisional value and the current ENSO / IOD state. Anomalies vs 1991-2020.
+
+    Niño indices are NOAA CPC's official ERSSTv5 values; IOD boxes are computed
+    from NOAA ERSSTv5. Refreshed daily by .github/workflows/update-ocean-indices.yml
+    (backend/scripts/update_ocean_indices.py), which commits the file when NOAA
+    publishes new data.
+    """
+    if not OBSERVED_INDICES_PATH.exists():
+        raise HTTPException(status_code=503, detail="Observed ocean indices have not been generated yet.")
+    return _observed_indices(OBSERVED_INDICES_PATH.stat().st_mtime_ns)
 
 
 @router.get("/sst-proxy")

@@ -279,8 +279,28 @@ table.data-table td.diag { color: var(--ink); font-weight: 600; }
 }
 .chart-tooltip b { display: block; margin-bottom: 2px; }
 
+/* ---- observed ocean indices (Oceanic Evidence) ---- */
+.observed-ocean { margin-bottom: 44px; }
+.observed-range { display: flex; align-items: center; gap: 10px; margin: 10px 0 14px; }
+.observed-charts { grid-template-columns: 1fr 1fr; }
+.legend-line { width: 16px; height: 2px; border-radius: 2px; flex: none; }
+.legend-line.dashed { background: repeating-linear-gradient(90deg, var(--ink-2) 0 3px, transparent 3px 6px); }
+.tooltip-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.tooltip-note { margin-top: 4px; opacity: 0.8; font-size: 0.72rem; }
+table.heat-grid { border-collapse: separate; border-spacing: 2px; font-family: var(--mono); font-size: 0.74rem; width: 100%; min-width: 760px; }
+table.heat-grid th { font-weight: 500; color: var(--muted); padding: 4px 6px; text-align: center; white-space: nowrap; }
+table.heat-grid th[scope="row"] { text-align: left; color: var(--ink); font-family: var(--sans); font-weight: 600; font-size: 0.78rem; }
+table.heat-grid td { text-align: center; padding: 7px 4px; border-radius: 4px; color: var(--ink); white-space: nowrap; }
+table.heat-grid .prov { outline: 1px dashed var(--muted); outline-offset: -1px; }
+table.heat-grid th.prov { outline: none; font-style: italic; }
+.heat-scale {
+  width: 120px; height: 10px; border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sst-cool) 72%, var(--surface)), var(--surface) 50%, color-mix(in srgb, var(--sst-warm) 72%, var(--surface)));
+  border: 1px solid var(--hairline);
+}
+
 @media (max-width: 980px) {
-  .grid-2 { grid-template-columns: 1fr; }
+  .grid-2, .observed-charts { grid-template-columns: 1fr; }
   .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
   .pillars, .howitworks { grid-template-columns: 1fr; }
   .map-grid { grid-template-columns: 1fr; }

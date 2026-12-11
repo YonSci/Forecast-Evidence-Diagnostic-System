@@ -1,0 +1,64 @@
+# Refreshes the observed ENSO / IOD indices shown on the Oceanic Evidence page.
+#
+# Runs daily: NOAA CPC / ERSSTv5 publish each new month in the first days of
+# the following month, and OISST adds a day of data every day (used for the
+# provisional month-to-date value). The script only rewrites the JSON when
+# a value actually changed, so this commits -- and Render/Vercel redeploy --
+# only when there is new data. Can also be run by hand from the Actions tab.
+name: Update observed ocean indices
+
+on:
+  schedule:
+    - cron: "30 7 * * *"   # 07:30 UTC daily
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Recompute everything even if no source changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-ocean-indices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements-ocean.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-ocean.txt
+
+      - name: Test the index computation
+        run: python -m pytest tests -q
+
+      - name: Fetch NOAA data and update indices
+        run: python scripts/update_ocean_indices.py ${{ inputs.force && '--force' || '' }}
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/static_data/oceanic/ocean_indices.json
+          if git diff --cached --quiet; then
+            echo "No new ocean index data."
+            exit 0
+          fi
+          latest=$(python -c "import json;d=json.load(open('app/static_data/oceanic/ocean_indices.json'));p=d.get('provisional') or {};print(d['latest_month']+(' + provisional through '+p['through'] if p else ''))")
+          git commit -m "Update observed ocean indices (${latest})"
+          git pull --rebase --quiet
+          git push

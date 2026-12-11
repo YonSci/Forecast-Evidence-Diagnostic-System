@@ -180,3 +180,64 @@ export interface DomainBox {
   name: string;
   box: [number, number, number, number];
 }
+
+// ---- Observed ocean indices (GET /api/oceanic/observed) ----
+
+export type OceanIndexKey = "nino12" | "nino3" | "nino34" | "nino4" | "iod_west" | "iod_east" | "dmi";
+
+export interface ObservedIndexInfo {
+  key: OceanIndexKey;
+  name: string;
+  region: string;
+  basin: "pacific" | "indian";
+  source: string;
+  latest: number | null;
+  previous: number | null;
+  latest_sst: number | null;
+}
+
+export interface EnsoState {
+  phase: string;
+  strength?: string | null;
+  value?: number;
+  metric?: string;
+  period?: string;
+  latest_monthly?: number;
+  consecutive_seasons?: number;
+  episode_criterion_met?: boolean;
+  threshold?: number;
+}
+
+export interface IodState {
+  phase: string;
+  value?: number;
+  metric?: string;
+  period?: string;
+  consecutive_months?: number;
+  in_iod_season?: boolean;
+  threshold?: number;
+}
+
+export interface ObservedProvisional {
+  month: string;
+  first_day: string;
+  through: string;
+  days: number;
+  days_in_month: number;
+  source: string;
+  anom: Record<OceanIndexKey, number | null>;
+}
+
+export interface ObservedOceanIndices {
+  schema_version: number;
+  baseline: string;
+  units: string;
+  latest_month: string;
+  generated_at: string;
+  indices: ObservedIndexInfo[];
+  monthly: { months: string[]; anom: Record<OceanIndexKey, (number | null)[]> };
+  provisional: ObservedProvisional | null;
+  state: { enso: EnsoState; iod: IodState };
+  provenance: Record<string, string | number>;
+  warnings?: string[];
+}

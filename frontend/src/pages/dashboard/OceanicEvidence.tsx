@@ -14,6 +14,7 @@ import { MultiLineChart } from "../../components/charts/MultiLineChart";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import type { IndexBox } from "../../components/maps/AnomalyLeafletMap";
 import { fmt, sign, titleCase } from "../../lib/format";
+import { ObservedOceanIndices } from "../../components/oceanic/ObservedOceanIndices";
 
 // Standard NOAA CPC Nino boxes + the IOD boxes already used elsewhere in
 // this project -- matches scripts/25_compute_expanded_sst_indices.py.
@@ -138,10 +139,18 @@ export function OceanicEvidence() {
       <div className="panel-head">
         <h2>Oceanic evidence</h2>
         <p className="sub" style={{ maxWidth: "none" }}>
-          Model-based ocean-driver proxies built from the NMME tmpsfc anomaly field over standard index boxes. These are
-          not official observed ENSO or IOD indices &mdash; treat them as an approximate read on the forecast ocean
-          pattern, not a replacement for NOAA/BOM/JMA official product monitoring.
+          Two views of the ENSO and Indian Ocean Dipole drivers. First, the <b>observed</b> ocean state: NOAA index
+          values up to the latest released month, refreshed automatically when new data comes out. Second, the
+          model-based <b>forecast proxy</b>: the NMME tmpsfc anomaly field averaged over the same index boxes, an
+          approximate read on the forecast ocean pattern.
         </p>
+      </div>
+
+      <ObservedOceanIndices />
+
+      <div className="card-head" style={{ margin: "8px 0 12px", paddingTop: 26, borderTop: "1px solid var(--hairline)" }}>
+        <h3 style={{ fontSize: "1.15rem" }}>NMME forecast proxy</h3>
+        <span className="hint">May 2026 initialization &middot; Kiremt 2026 target periods</span>
       </div>
 
       <Callout tone="warn" title="Proxy, not an official index.">

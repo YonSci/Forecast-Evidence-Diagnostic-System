@@ -38,7 +38,10 @@ const ENDPOINTS: { group: string; items: EndpointDoc[] }[] = [
   },
   {
     group: "Oceanic",
-    items: [{ method: "GET", path: "/api/oceanic/sst-proxy", desc: "Nino3.4 / IOD-West / IOD-East / DMI proxies from NMME tmpsfc, with classification." }],
+    items: [
+      { method: "GET", path: "/api/oceanic/observed", desc: "Observed monthly Niño 1+2 / 3 / 3.4 / 4, IOD-West / IOD-East and DMI anomalies (NOAA CPC + ERSSTv5, 1991–2020 base) from 1982 to the latest released month, an OISST month-to-date provisional value, and the current ENSO / IOD state. Refreshed daily." },
+      { method: "GET", path: "/api/oceanic/sst-proxy", desc: "Nino3.4 / IOD-West / IOD-East / DMI proxies from NMME tmpsfc, with classification." },
+    ],
   },
   {
     group: "Methodology & assets",
