@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import enso_rain, outlook
+from app.services.rainfall import drought, enso_rain, outlook
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -114,3 +114,49 @@ def rainfall_outlook(
         out["skill"] = {k: v for k, v in out["skill"].items() if k not in ("rpss", "hit_pct")}
     out["nmme"] = outlook.nmme_phase_probs(season)
     return out
+
+
+# --- Drought monitor (SPI) -------------------------------------------------
+
+def _scale(scale: int) -> int:
+    if scale not in drought.SCALES:
+        raise HTTPException(status_code=422, detail=f"scale must be one of {list(drought.SCALES)}")
+    return scale
+
+
+@router.get("/spi")
+def spi_map(
+    scale: int = Query(3, description="SPI timescale in months: 1, 3, 4, 6 or 12"),
+    month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$", description="YYYY-MM; default the latest"),
+) -> dict:
+    """Standardized Precipitation Index over Ethiopia for one month: the
+    grid (blank in the dry season), the share of Ethiopia in each WMO class,
+    and how this month's drought area ranks against the same month since 1981."""
+    try:
+        return drought.spi_map(_scale(scale), month)
+    except drought.DroughtUnavailable as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/spi/series")
+def spi_series(scale: int = Query(3)) -> dict:
+    """Every month since 1981: the % of Ethiopia (where it is the rainy
+    season) in each SPI class, the area-mean SPI, the ENSO phase, and the
+    worst droughts on record."""
+    try:
+        return drought.spi_series(_scale(scale))
+    except drought.DroughtUnavailable as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/spi/point")
+def spi_point(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    scale: int = Query(3),
+) -> dict:
+    """SPI at the grid cell nearest a point, every month since 1981."""
+    try:
+        return drought.spi_point(_scale(scale), lat, lon)
+    except drought.DroughtUnavailable as exc:
+        raise _unavailable(exc) from exc

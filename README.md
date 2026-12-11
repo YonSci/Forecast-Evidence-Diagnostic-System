@@ -144,6 +144,17 @@ python scripts/update_ocean_indices.py --write-seed   # 1–2 min (more for a ne
 python -m pytest                                      # needs requirements-dev.txt
 ```
 
+**Drought Monitor tab** (`GET /api/rainfall/spi`, `/spi/series`, `/spi/point`;
+`app/services/rainfall/drought.py`) — the Standardized Precipitation Index over Ethiopia from
+CHIRPS monthly rainfall at 1-, 3-, 4-, 6- and 12-month timescales for any month since 1981: a
+map in WMO classes (cells in their dry season left blank), the share of Ethiopia in drought
+each month with NOAA El Niño / La Niña episodes marked, the worst droughts on record, and any
+location's SPI history. The SPI is a gamma fit per 0.25° cell and calendar month against
+1991–2020 (zero totals as in Stagge et al. 2015), using `scipy.special`. The monthly file
+`backend/app/static_data/rainfall/chirps_monthly_eth.nc` (~2 MB) is written by the same
+`scripts/34_build_chirps_seasonal.py`; the API's scheduler adds newer months itself from the
+IRI Data Library (~40 kB, at most once every 20 hours) into `runtime_data/rainfall/`.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

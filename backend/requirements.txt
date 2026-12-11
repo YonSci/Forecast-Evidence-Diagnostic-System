@@ -8,3 +8,6 @@ python-multipart==0.0.20
 numpy==2.2.6
 xarray==2025.6.1
 netCDF4==1.7.2
+# Drought monitor SPI (app/services/rainfall/drought.py): the gamma CDF and
+# the inverse normal (scipy.special only).
+scipy==1.15.3

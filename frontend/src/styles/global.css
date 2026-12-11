@@ -684,3 +684,29 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .briefing-rain { display: grid; gap: 8px; margin-top: 12px; }
 .briefing-rain-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: center; font-size: 0.86rem; }
 .briefing .briefing-rain .hint { font-size: 0.78rem; }
+
+/* Drought monitor (pages/dashboard/DroughtMonitor.tsx, components/drought/) */
+.drought-scale-help { display: block; margin-top: 4px; font-size: 0.76rem; color: var(--muted); }
+.drought-month-picker { display: flex; gap: 6px; align-items: center; }
+.drought-month-picker .control-select { width: auto; }
+.drought-tile-dry .rain-stat-value { color: var(--dry); }
+.drought-tile-wet .rain-stat-value { color: var(--wet); }
+.spi-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 12px 16px; font-size: 0.78rem; color: var(--ink-2); }
+.spi-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.spi-legend-item i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; }
+.spi-legend-item i.spi-near { outline: 1px solid var(--hairline); outline-offset: -1px; }
+.spi-legend-range { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+.spi-legend-blank { flex-basis: 100%; justify-content: center; color: var(--muted); }
+.spi-legend-blank i { background: transparent; outline: 1px dashed var(--muted); outline-offset: -1px; }
+.drought-card { padding: 14px 16px 10px; }
+.drought-card .hint, .drought-history .hint { font-size: 0.8rem; color: var(--muted); }
+.drought-history-legend { margin-top: 4px; }
+.drought-events { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.drought-events th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.74rem; padding: 10px 12px 8px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+.drought-events td { padding: 8px 12px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+.drought-events tr:last-child td { border-bottom: none; }
+.drought-events .num { text-align: right; font-variant-numeric: tabular-nums; }
+.drought-events .hint { font-size: 0.8rem; color: var(--muted); }
+.drought-bar { display: inline-block; height: 8px; border-radius: 2px; background: var(--dry); opacity: 0.55; vertical-align: 0; margin-right: 6px; }
+.link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.chart-tooltip .hint { display: block; font-size: 0.74rem; color: var(--muted); }

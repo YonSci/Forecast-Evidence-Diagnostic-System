@@ -13,6 +13,11 @@ frontend/public/country_borders.geojson) to
 backend/app/static_data/rainfall/chirps_seasonal_eth.nc (~2 MB, committed).
 A season is written only once all its months are out.
 
+It also writes every month's rainfall (0.1 mm, int16) to
+backend/app/static_data/rainfall/chirps_monthly_eth.nc (~2 MB, committed)
+for the Drought monitor (SPI, app/services/rainfall/drought.py). The API
+adds newer months itself from IRIDL as CHIRPS releases them.
+
     python scripts/34_build_chirps_seasonal.py            # reuse the download if present
     python scripts/34_build_chirps_seasonal.py --refresh  # download again (new months)
 
@@ -37,6 +42,7 @@ from shapely.prepared import prep
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_PATH = PROJECT_ROOT / "data" / "chirps" / "chirps_monthly_eth_p25.nc"
 OUT_PATH = PROJECT_ROOT / "backend" / "app" / "static_data" / "rainfall" / "chirps_seasonal_eth.nc"
+MONTHLY_OUT_PATH = OUT_PATH.with_name("chirps_monthly_eth.nc")
 BORDERS = PROJECT_ROOT / "frontend" / "public" / "country_borders.geojson"
 
 BOX = {"lon": (33.0, 48.5), "lat": (3.0, 15.5)}
@@ -90,6 +96,34 @@ def seasonal_totals(p: xr.DataArray) -> xr.Dataset:
     return ds
 
 
+def write_monthly(p: xr.DataArray, mask: np.ndarray, last: pd.Timestamp) -> None:
+    """Every month's rainfall, compact: int16 tenths of a mm, zlib."""
+    t = pd.DatetimeIndex(p["time"].values)
+    months = np.array([(d.year - 1960) * 12 + d.month - 1 for d in t], dtype="int32")
+    ds = xr.Dataset(
+        {
+            "precip": (("time", "lat", "lon"), p.values.astype("float32"), {"units": "mm/month"}),
+            "ethiopia": (("lat", "lon"), mask),
+        },
+        coords={
+            "time": ("time", months, {"units": "months since 1960-01-01", "long_name": "month (first of the month)"}),
+            "lat": p["lat"].values,
+            "lon": p["lon"].values,
+        },
+    )
+    ds.attrs.update(
+        source="CHIRPS v2.0 monthly (UCSB Climate Hazards Center), via the IRI Data Library; 0.05 deg averaged to 0.25 deg",
+        source_url=IRIDL_URL,
+        first_month=f"{t[0]:%Y-%m}",
+        last_month=f"{last:%Y-%m}",
+        created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        built_by="scripts/34_build_chirps_seasonal.py",
+    )
+    enc = {"precip": {"dtype": "int16", "scale_factor": 0.1, "_FillValue": -32768, "zlib": True, "complevel": 6}}
+    ds.to_netcdf(MONTHLY_OUT_PATH, encoding=enc)
+    print(f"Wrote {MONTHLY_OUT_PATH} ({MONTHLY_OUT_PATH.stat().st_size / 1e6:.2f} MB, {len(months)} months)")
+
+
 def ethiopia_mask(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     gj = json.loads(BORDERS.read_text(encoding="utf-8"))
     feat = next(f for f in gj["features"] if f["properties"].get("name") == "Ethiopia")
@@ -124,6 +158,7 @@ def main() -> int:
         print(f"  {k}: {len(done)} complete seasons, {done[0]}-{done[-1]}")
     print(f"  Ethiopia cells: {int(ds['ethiopia'].sum())}")
     print(f"Wrote {OUT_PATH} ({OUT_PATH.stat().st_size / 1e6:.2f} MB)")
+    write_monthly(p, ds["ethiopia"].values, last)
     return 0
 
 

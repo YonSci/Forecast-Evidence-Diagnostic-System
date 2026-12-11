@@ -422,4 +422,9 @@ class OceanIndexScheduler:
             from app.services.ocean import nmme_outlook
 
             nmme_outlook.update_nmme_outlook()
+            # CHIRPS months after the committed file, for the Drought
+            # monitor (~40 kB from IRIDL, at most once every 20 hours).
+            from app.services.rainfall import drought
+
+            drought.update_chirps_recent()
             delay = self.interval.total_seconds()
