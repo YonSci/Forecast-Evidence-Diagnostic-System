@@ -1,0 +1,370 @@
+"""Regional bulletin: one page on how the rains are going and what lies
+ahead, for Ethiopia or one region, put together from the other services.
+
+It brings together the season so far (season_progress), when the rains
+started (onset), drought now (SPI-3 and SPI-12, drought), ENSO now (NOAA,
+enso_events) and the ENSO-based odds for the coming seasons that NMME
+covers (outlook / regions), with the key messages written out in plain
+language. Every number here is the same as on the dashboard's tabs.
+"""
+from __future__ import annotations
+
+import logging
+
+from app.services.rainfall import drought, onset, outlook, regions
+from app.services.rainfall import season_progress as sp
+
+log = logging.getLogger(__name__)
+
+LIKELY_MIN = 40  # % a category needs to be called favoured (as on the ENSO & Rainfall tab)
+WEAK_SKILL = 0.05  # RPSS below this: close to climatology
+SPI_CLASS = ((-2.0, "extremely dry"), (-1.5, "severely dry"), (-1.0, "moderately dry"), (1.0, "near normal"),
+             (1.5, "moderately wet"), (2.0, "very wet"))
+TERCILE = {-1: "below normal", 0: "near normal", 1: "above normal"}
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+           "November", "December")
+
+
+class BulletinUnavailable(Exception):
+    """No bulletin for this place."""
+
+
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _month(m: str) -> str:
+    y, mm = m.split("-")
+    return f"{_MONTHS[int(mm) - 1]} {y}"
+
+
+def spi_class(v: float | None) -> str | None:
+    if v is None:
+        return None
+    for edge, name in SPI_CLASS:
+        if v <= edge if edge < 0 else v < edge:
+            return name
+    return "extremely wet"
+
+
+def _rank_text(st: dict) -> str | None:
+    """'the 3rd-driest start since 1981' near either end of the record."""
+    what = "season" if st["complete"] else "start"
+    wet = st["of"] - st["rank_driest"] + 1
+    if st["rank_driest"] <= 5:
+        return f"the {'' if st['rank_driest'] == 1 else _ordinal(st['rank_driest']) + '-'}driest {what} in {st['of']} years"
+    if wet <= 5:
+        return f"the {'' if wet == 1 else _ordinal(wet) + '-'}wettest {what} in {st['of']} years"
+    return None
+
+
+def _favoured(t: dict) -> tuple[str | None, float]:
+    k, v = max(t.items(), key=lambda kv: kv[1])
+    return (None if round(v) < LIKELY_MIN else k), v
+
+
+def _signed(v: float) -> str:
+    """'+1.2' / '−0.3' (a real minus sign)."""
+    return f"{v:+.1f}".replace("-", "−")
+
+
+def data_key() -> tuple:
+    """Everything the bulletin depends on that changes: the dekad and monthly
+    rainfall files, the ENSO list and the NMME run."""
+    from app.services.ocean import enso_events, nmme_outlook
+
+    return (
+        sp._key(), drought._key(),
+        (enso_events.load_events() or {}).get("latest_month"),
+        (nmme_outlook.load_outlook() or {}).get("run"),
+    )
+
+
+_summary_cache: dict = {}
+
+
+def _regions_summary(season: str) -> dict:
+    key = (season, data_key())
+    if key not in _summary_cache:
+        if len(_summary_cache) > 6:
+            _summary_cache.clear()
+        _summary_cache[key] = regions.summary(season)
+    return _summary_cache[key]
+
+
+def _find(areas: list[dict], pcode: str) -> dict | None:
+    return next((a for a in areas if a["pcode"] == pcode), None)
+
+
+# --------------------------------------------------------------------------
+# Sections
+
+
+def _season_section(pcode: str) -> dict:
+    ov = sp.overview()
+    area = ov["ethiopia"] if pcode == "ET" else _find(ov["regions"], pcode)
+    if area is None:
+        raise BulletinUnavailable(f"Unknown region '{pcode}'.")
+    st = area.get("stats")
+    out = None
+    if st and not st["complete"] and pcode == "ET":
+        out = ov.get("outcomes")
+    elif st and not st["complete"]:
+        out = sp.series(ov["season"], ov["year"], region=pcode).get("outcomes")
+    return {
+        "season": ov["season"], "season_label": ov["season_label"], "year": ov["year"],
+        "first_dekad": ov["dekads"][0], "through": ov["through"], "reached": ov["reached"], "n_dekads": ov["n_dekads"],
+        "prelim_from": ov["prelim_from"], "last_final_dekad": ov["last_final_dekad"], "last_dekad": ov["last_dekad"],
+        "enso": ov["enso"], "name": area["name"],
+        "rainy_share_pct": area.get("rainy_share_pct"), "minor": area.get("minor", False),
+        "stats": st, "outcomes": out,
+    }
+
+
+def _onset_section(pcode: str, season: str, year: int) -> dict | None:
+    try:
+        ov = onset.overview(season, year)
+    except Exception as exc:  # the rest of the bulletin still stands
+        log.warning("Bulletin onset failed: %s", exc)
+        return None
+    area = ov["ethiopia"] if pcode == "ET" else _find(ov["regions"], pcode)
+    return None if area is None or area["stats"] is None else {**area["stats"], "rule": ov["rule"]}
+
+
+def _drought_section(pcode: str, season: str) -> dict:
+    if pcode == "ET":
+        s3, s12 = drought.spi_series(3), drought.spi_series(12)
+        return {
+            "month": s3["last_month"],
+            "spi3": s3["mean"][-1], "spi12": s12["mean"][-1],
+            "pct_in_drought": sp._r(s3["d1"][-1], 0), "pct_in_drought_12": sp._r(s12["d1"][-1], 0),
+        }
+    row = _find(_regions_summary(season)["regions"], pcode)
+    d = row["drought"]
+    return {"month": d["month"], "spi3": d["spi3"], "spi12": d["spi12"], "pct_in_drought": d["pct_in_drought"], "pct_in_drought_12": None}
+
+
+def _enso_section() -> dict | None:
+    from app.services.ocean import enso_events
+
+    ev = enso_events.load_events()
+    if not ev:
+        return None
+    st = ev.get("stage") or {}
+    return {
+        "phase": st.get("phase"),
+        "strength": st.get("strength"),
+        "oni": st.get("oni"),
+        "monthly": st.get("monthly"),
+        "weekly": st.get("weekly"),
+        "alert": ev.get("alert"),
+    }
+
+
+_outlook_cache: dict = {}
+
+
+def _eth_outlook(season: str) -> tuple[dict, dict | None]:
+    """Ethiopia-average chances of each tercile given each ENSO phase, and the skill."""
+    from app.services.ocean import enso_events
+
+    key = (season, (enso_events.load_events() or {}).get("latest_month"))
+    if key not in _outlook_cache:
+        b = outlook.build(season)
+        _outlook_cache.clear()
+        _outlook_cache[key] = ({k: v["ethiopia"] for k, v in b["conditional"].items()}, b["skill"]["ethiopia"])
+    return _outlook_cache[key]
+
+
+def _outlook_section(pcode: str) -> list[dict]:
+    rows = []
+    for season in sp.SEASONS:
+        nmme = outlook.nmme_phase_probs(season)
+        if not nmme:
+            continue
+        w = {"el_nino": nmme["el_nino"], "neutral": nmme["neutral"], "la_nina": nmme["la_nina"]}
+        if pcode == "ET":
+            cond, skill = _eth_outlook(season)
+            probs = {c: round(sum(w[p] / 100 * cond[p][c] for p in w), 1) for c in ("below", "near", "above")}
+            minor = False
+        else:
+            row = _find(_regions_summary(season)["regions"], pcode)
+            probs, skill, minor = row["season"]["outlook"], row["season"]["skill"], row["season"]["minor"]
+        if not probs:
+            continue
+        fav, p = _favoured(probs)
+        rows.append({
+            "season": season, "season_label": sp.SEASON_LABELS[season], "year": nmme["year"],
+            "run": nmme["run"], "partial": nmme["partial"], "covered": nmme["covered"],
+            "enso_probs": w, "probs": probs, "favoured": fav, "favoured_pct": round(p),
+            "skill": skill, "minor": minor,
+        })
+    rows.sort(key=lambda r: (r["year"], list(sp.SEASONS).index(r["season"])))
+    return rows
+
+
+# --------------------------------------------------------------------------
+# Messages
+
+
+def _short(label: str) -> str:
+    return label.split(" ")[0]
+
+
+def _season_message(s: dict) -> str:
+    name, season = s["name"], f"{_short(s['season_label'])} {s['year']}"
+    st = s["stats"]
+    if st is None:
+        return f"{_short(s['season_label'])} is not a rainy season in {name}, so there is no season-so-far figure."
+    period = f"{s['first_dekad'].split('–')[0]} {s['first_dekad'].split(' ')[1]} to {s['through'].split('–')[1]}"
+    rank = _rank_text(st)
+    text = (
+        f"{season} {'ended' if st['complete'] else 'so far'} ({period}): {st['mm']:.0f} mm, "
+        f"{st['pct_of_normal']:.0f}% of the normal {st['normal_mm']:.0f} mm, {TERCILE.get(st['category'], 'unclassified')}"
+        f"{f', {rank}' if rank else ''}."
+    )
+    if not st["complete"] and st.get("projected_pct_of_normal") is not None:
+        text += f" If the rest of the season brings its normal rain, it ends at about {st['projected_pct_of_normal']:.0f}% of normal"
+        need = st.get("needed_for_normal_mm")
+        text += f"; a normal season needs {need:.0f} mm more." if need else "."
+    if s["minor"]:
+        text += f" {_short(s['season_label'])} is a minor season here ({s['rainy_share_pct']:.0f}% of the area gets its rains)."
+    return text
+
+
+def _outcome_message(s: dict) -> str | None:
+    o = s.get("outcomes")
+    if not o or not o["n"]:
+        return None
+    e = o["ended"]
+    top = max(e, key=e.get)
+    return (
+        f"Of the {o['n']} past {_short(s['season_label'])} seasons that were {TERCILE[o['category_now']]} at this point, "
+        f"{e[top]} ended {top} normal ({e['below']} below, {e['near']} near, {e['above']} above)."
+    )
+
+
+def _onset_message(o: dict | None, s: dict) -> str | None:
+    if not o:
+        return None
+    sh = o["shares_pct"]
+    late = (sh["late"] or 0) + (sh["late_waiting"] or 0) + (sh["failed"] or 0)
+    started = "started" if o["complete"] else "have started"
+    text = f"The rains {started} over {o['started_pct']:.0f}% of the area with a regular onset"
+    if o["half_label"]:
+        text += f", reaching half of it by {o['half_label']}"
+        if o["usual_half_label"]:
+            a = o["half_anom"] or 0
+            when = "about on time" if abs(a) < 1 else f"{abs(a):g} dekad{'s' if abs(a) != 1 else ''} {'early' if a < 0 else 'late'}"
+            text += f" ({when}; usually {o['usual_half_label']})"
+    elif o["usual_half_label"]:
+        text += f"; usually half of it has started by {o['usual_half_label']}"
+    text += "."
+    if late >= 20:
+        text += f" Late{' or no onset' if sh['failed'] else ''} over {late:.0f}% of it."
+    elif (sh["early"] or 0) >= 20:
+        text += f" Early over {sh['early']:.0f}% of it."
+    return text
+
+
+def _drought_message(d: dict) -> str:
+    m = _month(d["month"])
+    c3, c12 = spi_class(d["spi3"]), spi_class(d["spi12"])
+    text = f"Drought index for the 3 months to {m}: area-average SPI-3 {_signed(d['spi3'])} ({c3})"
+    if d["pct_in_drought"] is not None:
+        text += f", with {d['pct_in_drought']:.0f}% of the area moderately dry or worse (SPI-3 at or below −1)"
+    text += f". Over 12 months: SPI-12 {_signed(d['spi12'])} ({c12})."
+    return text
+
+
+def _enso_message(e: dict | None) -> str | None:
+    if not e or not e["phase"]:
+        return None
+    if e["phase"] == "Neutral":
+        text = "ENSO is neutral"
+    else:
+        text = f"A {e['strength']} {e['phase']} is under way" if e.get("strength") else f"{e['phase']} conditions"
+    if e.get("oni"):
+        text += f" (ONI {_signed(e['oni']['value'])} °C in {e['oni']['season']})"
+    text += "."
+    alert = e.get("alert") or {}
+    if alert.get("status"):
+        text += f" NOAA: {alert['status']}."
+        if alert.get("synopsis"):
+            text += f" “{alert['synopsis']}”"
+    return text
+
+
+def _outlook_message(r: dict, name: str) -> str:
+    w = r["enso_probs"]
+    phase = max(w, key=w.get)
+    pname = {"el_nino": "El Niño", "neutral": "neutral", "la_nina": "La Niña"}[phase]
+    season = f"{_short(r['season_label'])} {r['year']}"
+    text = f"{season}: NMME gives {pname} a {w[phase]:.0f}% chance"
+    if r["partial"]:
+        text += f" (forecast covers {r['covered']} only)"
+    if r["favoured"]:
+        text += f"; past seasons with those odds favour {r['favoured']} normal rain in {name} ({r['favoured_pct']}%)"
+    else:
+        text += f"; past seasons with those odds favour no category in {name}"
+    sk = r.get("skill") or {}
+    if sk.get("rpss") is not None and sk["rpss"] < WEAK_SKILL:
+        text += " — a weak signal: this method has done little better than climatology here"
+    text += "."
+    if r["minor"]:
+        text += f" ({_short(r['season_label'])} is a minor season here.)"
+    return text
+
+
+def _headline(s: dict, o: dict | None) -> str:
+    season = f"{_short(s['season_label'])} {s['year']}"
+    st = s["stats"]
+    if st is None:
+        return f"{s['name']}: no {_short(s['season_label'])} rains to report"
+    cat = TERCILE.get(st["category"], "unclassified")
+    head = f"{season} {'ended' if st['complete'] else 'so far'}: {cat} ({st['pct_of_normal']:.0f}% of normal)"
+    if o and o.get("half_anom") is not None and abs(o["half_anom"]) >= 1:
+        head += f", rains started {'early' if o['half_anom'] < 0 else 'late'}"
+    return head
+
+
+def bulletin(pcode: str = "ET") -> dict:
+    """Everything on the bulletin page for Ethiopia ('ET') or a region (pcode)."""
+    if pcode != "ET" and _find(regions._regions()["regions"], pcode) is None:
+        raise BulletinUnavailable(f"Unknown region '{pcode}'.")
+    s = _season_section(pcode)
+    o = _onset_section(pcode, s["season"], s["year"])
+    d = _drought_section(pcode, s["season"])
+    e = _enso_section()
+    outl = _outlook_section(pcode)
+    messages = [m for m in (
+        _season_message(s), _outcome_message(s), _onset_message(o, s), _drought_message(d), _enso_message(e),
+        *(_outlook_message(r, s["name"]) for r in outl),
+    ) if m]
+    return {
+        "pcode": pcode,
+        "name": s["name"],
+        "headline": _headline(s, o),
+        "messages": messages,
+        "season": s,
+        "onset": o,
+        "drought": d,
+        "enso": e,
+        "outlook": outl,
+        "regions": [{"pcode": "ET", "name": "Ethiopia"}] + [
+            {"pcode": r["pcode"], "name": r["name"]} for r in regions._regions()["regions"]
+        ],
+        "sources": [
+            "CHIRPS v2.0 dekadal and monthly rainfall (UCSB Climate Hazards Center), 0.25°, against 1991–2020",
+            "NOAA CPC Oceanic Niño Index and ENSO discussion",
+            "NMME ENSO forecasts",
+        ],
+    }
+
+
+def prewarm() -> None:
+    """Build Ethiopia's bulletin once (the NMME-weighted outlooks are the slow part). Never raises."""
+    try:
+        bulletin("ET")
+    except Exception as exc:  # pragma: no cover - logged, the page computes on demand
+        log.warning("Bulletin prewarm failed: %s", exc)

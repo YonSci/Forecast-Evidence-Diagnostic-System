@@ -103,13 +103,18 @@ export function SeasonProgress() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Season so far</h2>
-        <p className="sub">
-          How the current rainy season is going: rainfall since the season began against what normally falls by this point, at every
-          location, for each region and for Ethiopia, updated every 10 days from CHIRPS satellite rainfall, with the past seasons that
-          started the same way and how they ended.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Season so far</h2>
+          <p className="sub">
+            How the current rainy season is going: rainfall since the season began against what normally falls by this point, at every
+            location, for each region and for Ethiopia, updated every 10 days from CHIRPS satellite rainfall, with the past seasons that
+            started the same way and how they ended.
+          </p>
+        </div>
+        <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
+          Rainfall bulletin (print / PDF)
+        </Link>
       </div>
 
       <div className="control-bar sst-controls">

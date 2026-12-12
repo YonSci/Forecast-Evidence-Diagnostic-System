@@ -191,6 +191,13 @@ is no onset to date there. Per region: the share started by each dekad, the deka
 started, and how early or late the start was in past El Niño, neutral and La Niña seasons; per
 point: the dekads against normal, false starts and dry dekads (under 10 mm) after the start.
 
+**Rainfall bulletin** (`/bulletin?region=…`, `GET /api/rainfall/bulletin`;
+`app/services/rainfall/bulletin.py`) — a printable page for Ethiopia or any region that puts the
+rainfall tabs together: key messages in plain language, the season so far (map and running total),
+when the rains started, drought now (SPI-3 / SPI-12), ENSO now (NOAA) and the ENSO-based odds for
+the coming seasons NMME covers. Linked from the Season so far, Season onset and Regions tabs; the
+maps are drawn as SVG (no map tiles), so they print cleanly.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

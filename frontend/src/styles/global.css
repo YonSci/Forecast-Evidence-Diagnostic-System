@@ -682,6 +682,20 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
   .rain-outlook-summary { grid-template-columns: 1fr; }
 }
 .briefing-rain { display: grid; gap: 8px; margin-top: 12px; }
+.bulletin-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
+.bulletin-grid h2 { font-size: 1.05rem; font-family: var(--sans); margin-bottom: 10px; }
+.bulletin-map { display: block; width: 100%; background: transparent; margin-bottom: 8px; }
+.bulletin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 6px; }
+.bulletin-messages li { line-height: 1.45; }
+.bulletin .briefing-rain .hint { font-size: 0.78rem; }
+.bulletin-link { display: inline-flex; align-items: center; gap: 6px; }
+.briefing-bar .btn { white-space: nowrap; }
+@media (max-width: 860px) { .bulletin-grid { grid-template-columns: 1fr; } }
+@media print {
+  .bulletin .briefing-section { break-inside: avoid; }
+  .bulletin .bulletin-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+  .bulletin .briefing-rain { grid-template-columns: 1fr; }
+}
 .briefing-rain-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: center; font-size: 0.86rem; }
 .briefing .briefing-rain .hint { font-size: 0.78rem; }
 

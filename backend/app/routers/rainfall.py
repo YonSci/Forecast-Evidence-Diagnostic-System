@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import drought, enso_rain, onset, outlook, regions, season_progress
+from app.services.rainfall import bulletin, drought, enso_rain, onset, outlook, regions, season_progress
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -278,4 +278,24 @@ def onset_series(
     try:
         return onset.series(season, year, region, lat, lon)
     except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+# --- Regional bulletin -------------------------------------------------------
+
+
+@lru_cache(maxsize=32)
+def _bulletin(region: str, data_key: tuple) -> dict:
+    return bulletin.bulletin(region)
+
+
+@router.get("/bulletin")
+def regional_bulletin(region: str = Query("ET", description="Region pcode, or ET for Ethiopia")) -> dict:
+    """One-page bulletin for Ethiopia or a region: the season so far and how
+    past seasons that started the same way ended, when the rains started,
+    drought now (SPI-3 / SPI-12), ENSO now and the ENSO-based odds for the
+    coming seasons, with the key messages in plain language."""
+    try:
+        return _bulletin(region, bulletin.data_key())
+    except (bulletin.BulletinUnavailable, *_PROGRESS_ERRORS, drought.DroughtUnavailable) as exc:
         raise _unavailable(exc) from exc

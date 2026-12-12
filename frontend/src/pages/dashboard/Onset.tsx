@@ -149,13 +149,18 @@ export function Onset() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Season onset</h2>
-        <p className="sub">
-          When the rains started this season at every location, against the usual date, with the share of each region where they have
-          started, false starts and dry dekads after the start, and how early or late the rains came in past El Niño, La Niña and neutral
-          seasons. From CHIRPS 10-day rainfall, updated every dekad.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Season onset</h2>
+          <p className="sub">
+            When the rains started this season at every location, against the usual date, with the share of each region where they have
+            started, false starts and dry dekads after the start, and how early or late the rains came in past El Niño, La Niña and neutral
+            seasons. From CHIRPS 10-day rainfall, updated every dekad.
+          </p>
+        </div>
+        <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
+          Rainfall bulletin (print / PDF)
+        </Link>
       </div>
 
       <div className="control-bar sst-controls">

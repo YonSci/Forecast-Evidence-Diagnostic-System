@@ -215,6 +215,9 @@ export function Regions() {
                   <div className="region-detail-head">
                     <h3>{row.name}</h3>
                     <span className="hint">{row.area_km2.toLocaleString()} km²{row.small && " · small: from one or two 0.25° grid cells"}</span>
+                    <Link to={`/bulletin?region=${row.pcode}`} className="btn bulletin-link" target="_blank" rel="noopener">
+                      Bulletin for {row.name} (print / PDF)
+                    </Link>
                   </div>
                   <ul className="region-facts">
                     <li>
