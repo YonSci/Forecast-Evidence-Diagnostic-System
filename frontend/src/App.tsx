@@ -15,6 +15,7 @@ import { SeasonProgress } from "./pages/dashboard/SeasonProgress";
 import { Onset } from "./pages/dashboard/Onset";
 import { Alerts } from "./pages/dashboard/Alerts";
 import { DrySpells } from "./pages/dashboard/DrySpells";
+import { TrackRecord } from "./pages/dashboard/TrackRecord";
 import { feedUrl } from "./api/alerts";
 import { Briefing } from "./pages/Briefing";
 import { Bulletin } from "./pages/Bulletin";
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="drivers" element={<OceanicDrivers />} />
             <Route path="enso-outlook" element={<EnsoOutlook />} />
             <Route path="enso-rainfall" element={<EnsoRainfall />} />
+            <Route path="track-record" element={<TrackRecord />} />
             <Route path="season" element={<SeasonProgress />} />
             <Route path="onset" element={<Onset />} />
             <Route path="dry-spells" element={<DrySpells />} />

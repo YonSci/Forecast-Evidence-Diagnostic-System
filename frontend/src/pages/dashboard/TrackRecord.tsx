@@ -1,0 +1,260 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useFetch } from "../../hooks/useFetch";
+import { useSeasonParams } from "../../hooks/useSeasonParams";
+import { RAIN_SEASONS } from "../../api/rainfall";
+import type { RainSeason } from "../../api/rainfall";
+import type { TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
+import { VERSION_LABEL } from "../../api/trackRecord";
+import type { GridResponse, OverlayInfo } from "../../api/types";
+import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
+import { BinnedLegend } from "../../components/maps/BinnedLegend";
+import { TrackStrip } from "../../components/outlook/TrackStrip";
+import { Callout } from "../../components/ui/Callout";
+import { renderRaster } from "../../lib/sstRaster";
+import { SKILL_SCALE } from "../../lib/rainScales";
+import { signed } from "../../lib/oceanFormat";
+
+const VERSIONS: TrackVersion[] = ["beforehand", "knowing"];
+const PHRASE: Record<TrackVersion, string> = { beforehand: "with the ENSO odds a month before", knowing: "knowing the ENSO phase" };
+
+function rpssText(v: number | null | undefined): string {
+  return v == null ? "–" : `${signed(v * 100, 0)}%`;
+}
+
+function ofText(k: number, n: number): string {
+  return n ? `${k} of ${n} (${Math.round((k / n) * 100)}%)` : "–";
+}
+
+/** "11 of 33 times (33%)". */
+function timesText(k: number, n: number): string {
+  return n ? `${k} of ${n} times (${Math.round((k / n) * 100)}%)` : "never (no such calls)";
+}
+
+function Tile({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rain-stat">
+      <div className="rain-stat-value">{value}</div>
+      <div className="rain-stat-label">{label}</div>
+    </div>
+  );
+}
+
+/**
+ * Outlook track record: how the ENSO rainfall outlook would have done in
+ * every past Belg, Kiremt and Bega, with the ENSO odds known a month before
+ * the season and knowing the phase it had, for Ethiopia, each region and
+ * each cell.
+ */
+export function TrackRecord() {
+  const linked = useSeasonParams();
+  const [season, setSeason] = useState<RainSeason>(linked.season ?? "kiremt");
+  const [region, setRegion] = useState<string>(linked.region ?? "ET");
+  const [version, setVersion] = useState<TrackVersion>("beforehand");
+
+  const ov = useFetch<TrackOverview>("/api/rainfall/track-record", { season });
+  const o = ov.data && ov.data.season === season ? ov.data : null;
+  const det = useFetch<TrackAreaDetail>("/api/rainfall/track-record/area", { season, region });
+  const d = det.data && det.data.season === season && det.data.pcode === region ? det.data : null;
+
+  const overlay: OverlayInfo | null = useMemo(
+    () => (o ? { available: true, url: renderRaster(o.rpss[version], o.lats, o.lons, o.bounds, SKILL_SCALE, 10), bounds: o.bounds, unit: "%" } : null),
+    [o, version],
+  );
+  const grid: GridResponse | null = useMemo(() => (o ? { lats: o.lats, lons: o.lons, values: o.rpss[version], unit: "%" } : null), [o, version]);
+  const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
+  const sum: TrackSummary | null = d?.summary[version] ?? null;
+  const other: TrackSummary | null = d?.summary[version === "beforehand" ? "knowing" : "beforehand"] ?? null;
+  const rows = useMemo(
+    () => [...(o?.areas.slice(1) ?? [])].sort((a, b) => Number(a.small) - Number(b.small) || (b.beforehand?.rpss ?? -9) - (a.beforehand?.rpss ?? -9)),
+    [o],
+  );
+
+  return (
+    <div className="tabpanel">
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Outlook track record</h2>
+          <p className="sub">
+            How the ENSO rainfall outlook would have done in every past season since 1981: the chances it gave of a below-, near- or
+            above-normal season next to what fell, for Ethiopia, each region and each location. Scored twice: with only the ENSO odds
+            known a month before the season, and knowing the ENSO phase the season had.
+          </p>
+        </div>
+        <Link to={`/dashboard/enso-rainfall?season=${season}`} className="btn">This season&apos;s outlook</Link>
+      </div>
+
+      <div className="control-bar sst-controls">
+        <div className="control-field sst-control-narrow">
+          <label>Season</label>
+          <div className="scope-toggle">
+            {RAIN_SEASONS.map((x) => (
+              <button key={x.key} className={season === x.key ? "active" : ""} aria-pressed={season === x.key} onClick={() => setSeason(x.key)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="control-field sst-control-narrow">
+          <label htmlFor="track-area">Area</label>
+          <select id="track-area" className="control-select" value={region} onChange={(ev) => setRegion(ev.target.value)}>
+            <option value="ET">Ethiopia</option>
+            {[...(o?.areas.slice(1) ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((a) => (
+              <option key={a.pcode} value={a.pcode}>{a.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="control-field sst-control-narrow">
+          <label>ENSO known</label>
+          <div className="scope-toggle">
+            {VERSIONS.map((v) => (
+              <button key={v} className={version === v ? "active" : ""} aria-pressed={version === v} onClick={() => setVersion(v)}>
+                {v === "beforehand" ? "Odds a month before" : "The actual phase"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {ov.error ? (
+        <div className="card map-empty-card"><p>Could not load the track record ({ov.error}).</p></div>
+      ) : !o ? (
+        <p className="hint">Loading the track record…</p>
+      ) : (
+        <>
+          <div className="rain-summary">
+            <div className="rain-summary-text">
+              {d && sum ? (
+                <>
+                  <b>{d.name}, {seasonShort} {o.first_year}–{o.last_year}</b>, {PHRASE[version]}: the outlook favoured a category ({o.likely_min_pct}% or more) in {sum.calls} of {sum.n} seasons, and that category came <b>{timesText(sum.hits, sum.calls)}</b>,
+                  against about a third by chance. When it favoured below normal, below normal came{" "}
+                  {timesText(sum.below_hits, sum.below_calls)}. Skill score {rpssText(sum.rpss)}
+                  {other && <> ({rpssText(other.rpss)} {version === "beforehand" ? "knowing the phase" : "with the odds a month before"})</>}.
+                  {d.minor && <span className="hint"> {seasonShort} is a minor season here.</span>}
+                  {d.small && <span className="hint"> A small region: its numbers come from one or two grid cells.</span>}
+                </>
+              ) : (
+                <>Loading {region === "ET" ? "Ethiopia" : "the region"}…</>
+              )}
+              {version === "beforehand" && (
+                <span className="hint">
+                  {" "}The ENSO odds on {o.issue.issued}, from the ONI to {o.issue.oni_season}, named the season&apos;s ENSO phase right in{" "}
+                  {o.enso_record.right} of {o.enso_record.n} {seasonShort}s ({o.enso_record.active_right} of the {o.enso_record.active_n} El Niño
+                  and La Niña ones).
+                </span>
+              )}
+            </div>
+            {sum && (
+              <div className="rain-stats">
+                <Tile value={rpssText(d?.summary.beforehand?.rpss)} label="skill, ENSO odds a month before (RPSS; 0 = no better than a third each)" />
+                <Tile value={rpssText(d?.summary.knowing?.rpss)} label="skill, knowing the ENSO phase (the best case)" />
+                <Tile value={sum.hit_pct != null ? `${sum.hit_pct}%` : "–"} label={`favoured category came (${sum.hits} of ${sum.calls}; chance about 33%)`} />
+                <Tile value={sum.below_calls ? `${sum.below_hits} of ${sum.below_calls}` : "–"} label="below-normal warnings that came true" />
+              </div>
+            )}
+          </div>
+
+          <div className="card" style={{ marginBottom: 18 }}>
+            <div className="card-head">
+              <h3>{d?.name ?? "…"}: every {seasonShort} since {o.first_year}</h3>
+              <span className="hint">{VERSION_LABEL[version]} · hover a year for the odds</span>
+            </div>
+            {det.error ? <p className="hint">{det.error}</p> : d ? <TrackStrip d={d} version={version} /> : <p className="hint">Loading…</p>}
+          </div>
+
+          <div className="season-top">
+            <div>
+              <AnomalyLeafletMap
+                showRegions
+                overlay={overlay}
+                grid={grid}
+                height={480}
+                hideLegend
+                hoverFormat={(v) => `Skill (RPSS) ${signed(v, 0)}% · ${v > 0 ? "better than" : "no better than"} always a third each`}
+                emptyReason="No map for this season."
+              />
+              <div className="leaflet-map-card" style={{ marginTop: 10 }}>
+                <BinnedLegend scale={SKILL_SCALE} title={`Skill at each location, ${PHRASE[version]} (RPSS, %)`} format={(v) => `${signed(v, 0)}%`} />
+              </div>
+              <p className="hint" style={{ marginTop: 6 }}>
+                Gray: no better than always forecasting a third each. Blank: sea or outside the {seasonShort} rains.
+              </p>
+            </div>
+            <div className="card">
+              <h3 style={{ marginBottom: 6 }}>Are the chances honest?</h3>
+              <p className="hint" style={{ marginBottom: 10 }}>
+                All the chances the outlook gave for {seasonShort} (each category, every area and season), grouped: when it said about X%,
+                did that category come about X% of the time? ({VERSION_LABEL[version]}.)
+              </p>
+              <table className="regions-table">
+                <thead>
+                  <tr>
+                    <th>Chance given</th>
+                    <th className="num">Times</th>
+                    <th className="num">Average given</th>
+                    <th className="num">How often it came</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {o.reliability[version].filter((b) => b.n > 0).map((b) => (
+                    <tr key={b.lo}>
+                      <td>{b.lo}–{b.hi}%</td>
+                      <td className="num">{b.n}</td>
+                      <td className="num">{b.mean_pct}%</td>
+                      <td className="num"><b>{b.observed_pct}%</b>{b.n < 30 && <span className="hint"> (few)</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="card-head" style={{ marginTop: 24 }}>
+            <h3>All regions, {seasonShort}</h3>
+            <span className="hint">Most skilful first, with the ENSO odds a month before (small regions last) · click a region for its seasons</span>
+          </div>
+          <div className="table-scroll">
+            <table className="regions-table">
+              <thead>
+                <tr>
+                  <th>Region</th>
+                  <th className="num">Skill, odds a month before</th>
+                  <th className="num">Skill, knowing the phase</th>
+                  <th className="num">Favoured came (odds before)</th>
+                  <th className="num">Below-normal warnings came (odds before)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[o.areas[0], ...rows].map((a: TrackArea) => (
+                  <tr key={a.pcode} className={a.pcode === region ? "selected" : undefined} onClick={() => setRegion(a.pcode)}>
+                    <td>
+                      <button type="button" className="link-btn" onClick={() => setRegion(a.pcode)}>{a.name}</button>
+                      {a.small && <span className="hint"> · small</span>}
+                      {a.minor && <span className="hint"> · minor season</span>}
+                    </td>
+                    <td className="num"><b>{rpssText(a.beforehand?.rpss)}</b></td>
+                    <td className="num">{rpssText(a.knowing?.rpss)}</td>
+                    <td className="num">{a.beforehand ? ofText(a.beforehand.hits, a.beforehand.calls) : "–"}</td>
+                    <td className="num">{a.beforehand ? ofText(a.beforehand.below_hits, a.beforehand.below_calls) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <Callout title="Reading the track record.">
+            Each season is &quot;forecast&quot; from all the others: the season itself is left out of the odds, so it cannot score
+            itself. That test is strict where ENSO&apos;s pull is weak: leaving a season out tips the odds away from what it brought, so
+            the few calls made there tend to miss. Read a skill near zero or below as &quot;no useful ENSO signal here&quot;, not as a
+            forecast that points the wrong way. With the ENSO odds a month before, the outlook can only be as good as that ENSO forecast;
+            here it comes from the latest ONI and its trend (fitted on every other year since 1951), because past NMME forecasts are
+            not archived. NMME usually does better, above all for Kiremt, whose ENSO forecast has to cross the northern spring, so the
+            real skill lies between the two scores. Categories: {o.base} terciles of each area&apos;s seasonal total; odds pulled
+            towards a third each with the weight of {o.prior_years} seasons, as in the live outlook.
+          </Callout>
+          <p className="hint">Source: {o.source}; ENSO phases and ONI: NOAA CPC.</p>
+        </>
+      )}
+    </div>
+  );
+}

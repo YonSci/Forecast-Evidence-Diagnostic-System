@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, onset, outlook, regions, season_progress
+from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, onset, outlook, regions, season_progress, track_record
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -322,6 +322,33 @@ def dry_spells_series(
     try:
         return dry_spells.series(season, year, region, lat, lon)
     except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/track-record")
+def outlook_track_record(season: Season = Query("kiremt")) -> dict:
+    """How the ENSO rainfall outlook would have done in every past season
+    (leave-one-out), with the ENSO odds as they could be known a month
+    before the season and knowing the phase it had: RPSS and hits for
+    Ethiopia and each region, RPSS maps, the ENSO forecast's own record and
+    a reliability table."""
+    try:
+        return track_record.overview(season)
+    except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable) as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/track-record/area")
+def outlook_track_record_area(
+    season: Season = Query("kiremt"),
+    region: str = Query("ET", description="Region pcode, or ET for Ethiopia"),
+) -> dict:
+    """One area's season-by-season record: the ENSO odds a month before,
+    the outlook's chances of each category (both versions), the favoured
+    category and what fell."""
+    try:
+        return track_record.area(season, region)
+    except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable) as exc:
         raise _unavailable(exc) from exc
 
 # --- Regional bulletin -------------------------------------------------------

@@ -417,7 +417,9 @@ export function RainfallOutlook() {
               (leave-one-out), knowing its actual ENSO phase, and scored with the ranked probability skill score (RPSS): 0% is no
               better than always forecasting a third each, 100% is perfect. Because the phase was known, this is an upper bound for
               a real forecast, which only has the odds of each phase. The hit rate counts El Niño and La Niña seasons only: in
-              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there.
+              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there. The{" "}
+              <Link to={`/dashboard/track-record?season=${season}`}>Track record tab</Link> shows every past season, including with only
+              the ENSO odds known a month before.
             </p>
             <p>
               <b>Limits.</b> It uses the ENSO phase only, not its strength or the Indian Ocean Dipole, and there are only{" "}

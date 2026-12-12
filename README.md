@@ -201,6 +201,19 @@ is no onset to date there. Per region: the share started by each dekad, the deka
 started, and how early or late the start was in past El Niño, neutral and La Niña seasons; per
 point: the dekads against normal, false starts and dry dekads (under 10 mm) after the start.
 
+**Outlook track record** (Track record tab; `GET /api/rainfall/track-record`, `/track-record/area`;
+`app/services/rainfall/track_record.py`) — how the ENSO rainfall outlook would have done in every
+past Belg, Kiremt and Bega since 1981, for Ethiopia, each region and each cell, leave-one-out (the
+season itself is left out of the odds). Scored twice: knowing the season's ENSO phase (the best case;
+the skill the ENSO & Rainfall tab reports) and with only the ENSO odds known a month before the
+season. Past NMME forecasts are not archived, so those odds come from a stand-in: a regression of the
+season's Niño-3.4 on the latest ONI and its 3-month change (every other year since 1951), with
+normal errors. NMME usually does better, so the real skill lies between the two scores. Shows the
+RPSS, how often the favoured category (40 % or more) came, how often below-normal warnings came true,
+a season-by-season strip, RPSS maps and a reliability table. For Kiremt over Ethiopia: RPSS +7 % with
+the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
+times.
+
 **Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
 `app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
 rule; from the season's first dekad where the rains are usually already under way). A dekad is dry

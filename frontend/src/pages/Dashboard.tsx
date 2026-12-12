@@ -9,6 +9,7 @@ const TABS: { to: string; label: string; icon: string }[] = [
   { to: "drivers", label: "Oceanic Drivers", icon: '<path d="M3 17l5-6 4 3 5-7 4 4"/><circle cx="21" cy="11" r="0.6"/><path d="M3 21h18"/>' },
   { to: "enso-outlook", label: "ENSO Outlook", icon: '<path d="M3 12h4l3-7 4 14 3-7h4"/>' },
   { to: "enso-rainfall", label: "ENSO & Rainfall", icon: '<path d="M7 16a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5 3.5 3.5 0 0 1 0 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>' },
+  { to: "track-record", label: "Track record", icon: '<path d="M4 12l4 4 8-9"/><path d="M14 17h6M17 14v6"/>' },
   { to: "season", label: "Season so far", icon: '<path d="M4 20V10M9 20v-6M14 20V8M19 20V4"/><path d="M3 20h18"/>' },
   { to: "onset", label: "Season onset", icon: '<path d="M12 4v4M12 16v4M4 12h4M16 12h4"/><circle cx="12" cy="12" r="2.5"/>' },
   { to: "dry-spells", label: "Dry spells", icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>' },
