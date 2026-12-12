@@ -208,6 +208,20 @@ when the rains started, drought now (SPI-3 / SPI-12), ENSO now (NOAA) and the EN
 the coming seasons NMME covers. Linked from the Season so far, Season onset and Regions tabs; the
 maps are drawn as SVG (no map tiles), so they print cleanly.
 
+**Alerts** (Alerts tab; `GET /api/alerts`, Atom feed at `GET /api/alerts/feed.atom`, both with
+optional `region=` and `kinds=`; `app/services/alerts.py`) — an entry each time ENSO is confirmed
+(NOAA's rule: five overlapping seasons at or beyond ±0.5 °C), reaches a new strength or ends; NOAA
+issues its ENSO status; a new NMME run comes out (with the rainfall outlook for the area); a season's
+rain so far falls into the driest third of 1991–2020 (from its third dekad), or the season ends
+there; or the rains are late (a dekad after the usual date, under half the onset area has started,
+counting starts the data out then could not yet confirm). Nothing is stored: every entry is worked
+out again from the data and dated when it could first be known (an ONI season once its last month
+has ended, a dekad once it has ended), so its id and date are stable across rebuilds. Only NOAA's
+latest status is listed, as its history is not kept. The all-Ethiopia list merges same-day entries
+for several regions into one. Season so far and Season onset open on `?season=&year=&region=`, so
+each entry links to what it is about. Set `PUBLIC_SITE_URL` on the backend if the frontend moves
+(the feed's links point there).
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

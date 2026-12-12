@@ -778,3 +778,24 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .onset-subhead { margin: 10px 0 0; font-size: 0.86rem; font-weight: 600; color: var(--ink-2); border-top: 1px solid var(--hairline); padding-top: 10px; }
 .plume-legend .onset-legend-rule { height: 0 !important; border-top: 2px dotted var(--muted); background: none; vertical-align: 3px !important; }
 .onset-dot { display: inline-block; width: 9px !important; height: 9px !important; border-radius: 50%; vertical-align: 0 !important; }
+
+/* Alerts tab */
+.alerts-subscribe { display: flex; align-items: center; gap: 16px; margin: 18px 0 8px; padding: 16px 20px; }
+.alerts-subscribe > svg { width: 26px; height: 26px; color: var(--accent); flex: none; }
+.alerts-subscribe-text { flex: 1; min-width: 0; font-size: 0.92rem; }
+.alerts-url { display: block; margin-top: 6px; font-size: 0.8rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.alerts-subscribe-actions { display: flex; gap: 8px; flex: none; }
+.alerts-list { margin-top: 12px; }
+.alerts-list ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.alerts-month { font-size: 0.95rem; font-family: var(--sans); color: var(--ink-2); margin: 22px 0 10px; }
+.alerts-entry { padding: 16px 20px; }
+.alerts-entry h4 { margin: 8px 0 6px; font-size: 1rem; }
+.alerts-entry p { margin: 0 0 8px; font-size: 0.9rem; color: var(--ink-2); line-height: 1.5; }
+.alerts-entry a { font-size: 0.85rem; }
+.alerts-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-2); }
+.alerts-meta time { font-variant-numeric: tabular-nums; min-width: 84px; }
+@media (max-width: 720px) {
+  .alerts-subscribe { flex-wrap: wrap; }
+  .alerts-subscribe-actions { width: 100%; }
+}
+.alerts-subscribe-actions a.btn { text-decoration: none; }

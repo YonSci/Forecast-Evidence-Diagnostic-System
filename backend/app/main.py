@@ -18,7 +18,7 @@ from app.config import (
     OCEAN_INCLUDE_PROVISIONAL,
     OCEAN_REFRESH_HOURS,
 )
-from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall
+from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall, alerts
 from app.services.ocean import updater as ocean_updater
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ async def lifespan(_app: FastAPI):
     # do it in the background now rather than on the first visitor's request.
     import threading
 
+    from app.services import alerts as alerts_service
     from app.services.rainfall import bulletin, drought, onset, season_end, season_progress
 
     def _prewarm() -> None:
@@ -48,6 +49,7 @@ async def lifespan(_app: FastAPI):
         onset.prewarm()
         season_end.prewarm()
         bulletin.prewarm()
+        alerts_service.prewarm()
 
     threading.Thread(target=_prewarm, name="rain-prewarm", daemon=True).start()
     yield
@@ -119,6 +121,7 @@ app.include_router(methodology.router)
 app.include_router(gallery.router)
 app.include_router(drivers.router)
 app.include_router(rainfall.router)
+app.include_router(alerts.router)
 
 
 @app.get("/api/health", tags=["health"])

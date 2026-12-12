@@ -13,11 +13,23 @@ import { DroughtMonitor } from "./pages/dashboard/DroughtMonitor";
 import { Regions } from "./pages/dashboard/Regions";
 import { SeasonProgress } from "./pages/dashboard/SeasonProgress";
 import { Onset } from "./pages/dashboard/Onset";
+import { Alerts } from "./pages/dashboard/Alerts";
+import { feedUrl } from "./api/alerts";
 import { Briefing } from "./pages/Briefing";
 import { Bulletin } from "./pages/Bulletin";
 import { EvidenceMatrix } from "./pages/dashboard/EvidenceMatrix";
 import { MapsDiagnostics } from "./pages/dashboard/MapsDiagnostics";
 import { Methodology } from "./pages/dashboard/Methodology";
+
+// Feed discovery: browsers and feed readers find the alerts feed from any page.
+if (typeof document !== "undefined" && !document.querySelector('link[rel="alternate"][type="application/atom+xml"]')) {
+  const link = document.createElement("link");
+  link.rel = "alternate";
+  link.type = "application/atom+xml";
+  link.title = "Ethiopia ENSO and rainfall alerts";
+  link.href = feedUrl();
+  document.head.appendChild(link);
+}
 
 export default function App() {
   return (
@@ -38,6 +50,7 @@ export default function App() {
             <Route path="enso-rainfall" element={<EnsoRainfall />} />
             <Route path="season" element={<SeasonProgress />} />
             <Route path="onset" element={<Onset />} />
+            <Route path="alerts" element={<Alerts />} />
             <Route path="drought" element={<DroughtMonitor />} />
             <Route path="regions" element={<Regions />} />
             <Route path="matrix" element={<EvidenceMatrix />} />

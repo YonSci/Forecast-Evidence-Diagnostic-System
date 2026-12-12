@@ -1,0 +1,124 @@
+from datetime import date
+from xml.etree import ElementTree as ET
+
+import pytest
+
+from app.services import alerts
+
+
+def _events(values: list[float], start: str = "2020-01", episodes: list[dict] | None = None, alert: dict | None = None) -> dict:
+    return {
+        "oni_series": {"start": start, "values": values},
+        "episode_min_seasons": 5,
+        "threshold": 0.5,
+        "episodes": episodes or [],
+        "alert": alert or {},
+    }
+
+
+def test_season_dates_and_codes():
+    assert alerts._season_code("2026-08") == "JAS 2026"
+    assert alerts._season_code("2026-01") == "DJF 2026"
+    assert alerts._season_code("2026-12") == "NDJ 2026"
+    # JAS 2026 is out once September has ended.
+    assert alerts._season_known("2026-08") == date(2026, 10, 1)
+    assert alerts._season_known("2026-12") == date(2027, 2, 1)
+
+
+def test_enso_entries_start_strength_end():
+    # Jan..Dec 2020 then Jan..Mar 2021: an El Niño from 2020-03 to 2020-12.
+    vals = [0.2, 0.4, 0.6, 0.8, 1.1, 1.2, 1.4, 1.6, 2.1, 1.8, 1.0, 0.6, 0.3, 0.1, 0.0]
+    ep = {"phase": "El Niño", "name": "2020", "start": "2020-03", "end": "2020-12", "start_season": "FMA 2020",
+          "end_season": "NDJ 2020", "seasons": 10, "peak": 2.1, "peak_season": "ASO 2020", "strength": "very strong",
+          "ongoing": False}
+    out = alerts.enso_entries(_events(vals, episodes=[ep]), since=date(2019, 1, 1))
+    kinds = [(e["kind"], e["id"], e["date"][:10]) for e in out]
+    # Confirmed by the 5th season (JJA 2020, centred on July), out on 1 September.
+    assert ("enso_start", "enso_start/2020-03", "2020-09-01") in kinds
+    start = next(e for e in out if e["kind"] == "enso_start")
+    assert "already moderate" in start["summary"]
+    # Strong (1.6, centre Aug) and very strong (2.1, centre Sep) come after confirmation.
+    assert ("enso_strength", "enso_strength/2020-03/strong", "2020-10-01") in kinds
+    assert ("enso_strength", "enso_strength/2020-03/very-strong", "2020-11-01") in kinds
+    assert not any(k[1].endswith("/moderate") for k in kinds)
+    # Ended: the first season inside ±0.5 is centred 2021-01, out 1 Mar 2021.
+    assert ("enso_end", "enso_end/2020-03", "2021-03-01") in kinds
+    # The window drops older entries.
+    late = alerts.enso_entries(_events(vals, episodes=[ep]), since=date(2020, 10, 15))
+    assert {e["kind"] for e in late} == {"enso_strength", "enso_end"}
+
+
+def test_noaa_entry():
+    ev = _events([], alert={"status": "El Niño Watch", "issued": "2026-05-14", "synopsis": "El Niño is favored.",
+                            "next_update": "2026-06-11", "url": "https://example.org/d"})
+    e = alerts.noaa_entry(ev)
+    assert e["id"] == "noaa_alert/2026-05-14" and e["date"] == "2026-05-14T00:00:00Z"
+    assert e["title"] == "NOAA: El Niño Watch" and "“El Niño is favored.”" in e["summary"]
+    assert alerts.noaa_entry(_events([])) is None
+
+
+def _dry(pcode: str, name: str, pct: int, when: str = "2026-07-01") -> dict:
+    return alerts._entry("season_dry", f"kiremt-2026/{pcode}", date.fromisoformat(when), f"t {name}", f"s {name}.",
+                         "/dashboard/season?season=kiremt&year=2026", pcode=pcode, name=name, season="kiremt", year=2026,
+                         preliminary=False, pct_of_normal=pct)
+
+
+def test_group_merges_same_day_areas():
+    es = [_dry("ET", "Ethiopia", 74), _dry("ETH.001", "Tigray", 60), _dry("ETH.002", "Afar", 55),
+          _dry("ETH.003", "Amhara", 70), _dry("ETH.004", "Oromia", 80, when="2026-07-11")]
+    out = alerts._group(es)
+    assert len(out) == 2
+    g = next(e for e in out if e["date"].startswith("2026-07-01"))
+    assert g["title"] == "Kiremt 2026 in the driest third — Ethiopia and 3 regions"
+    assert g["summary"].startswith("s Ethiopia. Also Afar (55% of normal), Amhara (70% of normal), Tigray (60% of normal).")
+    assert g["id"] == "season_dry/kiremt-2026/2026-07-01" and set(g["areas"]) == {"ET", "ETH.001", "ETH.002", "ETH.003"}
+    single = next(e for e in out if e["date"].startswith("2026-07-11"))
+    assert single["pcode"] == "ETH.004"
+    two = alerts._group([_dry("ETH.001", "Tigray", 60), _dry("ETH.002", "Afar", 55)])
+    assert two[0]["title"] == "Kiremt 2026 in the driest third — Afar and Tigray"
+
+
+def test_atom_is_valid_and_escaped():
+    feed = {
+        "title": "Alerts", "region": None, "updated": "2026-07-01T00:00:00Z",
+        "entries": [_dry("ETH.002", "Afar <&>", 55)],
+    }
+    xml = alerts.atom(feed, "https://api.example/api/alerts/feed.atom")
+    root = ET.fromstring(xml)
+    ns = {"a": alerts.ATOM_NS}
+    assert root.tag == f"{{{alerts.ATOM_NS}}}feed"
+    assert root.find("a:id", ns).text.startswith("tag:")
+    entry = root.find("a:entry", ns)
+    assert entry.find("a:title", ns).text == "t Afar <&>"
+    assert entry.find("a:link", ns).get("href") == alerts.SITE_URL + "/dashboard/season?season=kiremt&year=2026"
+    assert entry.find("a:category", ns).get("term") == "season_dry"
+    assert entry.find("a:updated", ns).text == "2026-07-01T00:00:00Z"
+
+
+@pytest.fixture(scope="module")
+def feed():
+    try:
+        return alerts.alerts()
+    except Exception as exc:  # pragma: no cover - needs the committed data
+        pytest.skip(f"no data: {exc}")
+
+
+def test_real_feed_is_sorted_unique_and_stable(feed):
+    es = feed["entries"]
+    assert es and not feed["problems"]
+    assert [e["date"] for e in es] == sorted((e["date"] for e in es), reverse=True)
+    assert len({e["id"] for e in es}) == len(es)
+    assert {e["id"] for e in alerts.alerts()["entries"]} == {e["id"] for e in es}
+    assert {e["kind"] for e in es} <= set(alerts.KINDS)
+
+
+def test_region_feed_only_that_region(feed):
+    code = feed["areas"][2]["pcode"]
+    r = alerts.alerts(code)
+    assert all(e["pcode"] in (None, code) for e in r["entries"])
+    with pytest.raises(alerts.AlertsUnavailable):
+        alerts.alerts("ETH.999")
+    with pytest.raises(alerts.AlertsUnavailable):
+        alerts.alerts(kinds=["nope"])
+    only = alerts.alerts(kinds=["enso_start", "enso_end"])
+    assert {e["kind"] for e in only["entries"]} <= {"enso_start", "enso_end"}

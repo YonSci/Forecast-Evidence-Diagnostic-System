@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
+import { useSeasonParams } from "../../hooks/useSeasonParams";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { RainSeason } from "../../api/rainfall";
 import type { EndOutlook, ProgressArea, ProgressSeries, ProgressStats, SeasonProgress as Progress } from "../../api/seasonProgress";
@@ -106,10 +107,11 @@ function CatCell({ c }: { c: number | null | undefined }) {
  * and how seasons that started the same way ended.
  */
 export function SeasonProgress() {
-  const [season, setSeason] = useState<RainSeason | null>(null); // null = the current one
-  const [year, setYear] = useState<number | null>(null); // null = the latest
+  const linked = useSeasonParams(); // e.g. from an alerts-feed entry
+  const [season, setSeason] = useState<RainSeason | null>(linked.season); // null = the current one
+  const [year, setYear] = useState<number | null>(linked.year); // null = the latest
   const [layerPick, setLayer] = useState<Layer>("pct");
-  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>({});
+  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>(linked.region ? { region: linked.region } : {});
 
   const ov = useFetch<Progress>("/api/rainfall/season-progress", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;

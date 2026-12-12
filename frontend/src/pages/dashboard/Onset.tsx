@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
+import { useSeasonParams } from "../../hooks/useSeasonParams";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { RainSeason } from "../../api/rainfall";
 import type { OnsetArea, OnsetAreaStats, OnsetOverview, OnsetPointSeries, OnsetSeries, OnsetStatus } from "../../api/onset";
@@ -77,10 +78,11 @@ function Tile({ value, label }: { value: string; label: string }) {
  * one place's dekads, and the onset in every year by ENSO phase.
  */
 export function Onset() {
-  const [season, setSeason] = useState<RainSeason | null>(null);
-  const [year, setYear] = useState<number | null>(null);
+  const linked = useSeasonParams(); // e.g. from an alerts-feed entry
+  const [season, setSeason] = useState<RainSeason | null>(linked.season);
+  const [year, setYear] = useState<number | null>(linked.year);
   const [layer, setLayer] = useState<Layer>("status");
-  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>({});
+  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>(linked.region ? { region: linked.region } : {});
 
   const ov = useFetch<OnsetOverview>("/api/rainfall/onset", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
