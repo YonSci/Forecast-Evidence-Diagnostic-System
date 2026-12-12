@@ -166,6 +166,20 @@ weighted by the share inside the region. `scripts/35_build_regions.py` builds
 outlook and Drought Monitor maps) and `backend/app/static_data/rainfall/eth_regions.json`
 (grid weights). The area OCHA marks as contested is outlined and left out of the summaries.
 
+**Season so far tab** (`GET /api/rainfall/season-progress`, `/season-progress/series`;
+`app/services/rainfall/season_progress.py`) — how the current Belg, Kiremt or Bega is going,
+from CHIRPS dekadal (10-day) rainfall: the total since the season began against the 1991–2020
+normal for the same dekads at every 0.25° cell, for Ethiopia and for each region (% of normal,
+tercile, rank since 1981, what is still needed for a normal season); the running total dekad by
+dekad against the normal, the near-normal band, the record range and the closest past seasons;
+and how past seasons that stood in the same tercile at the same point ended. Any past season
+can be picked too. `scripts/36_build_chirps_dekads.py` writes
+`backend/app/static_data/rainfall/chirps_dekad_eth.nc` (every dekad since 1981, 0.1 mm int16).
+The scheduler adds newer final dekads from the IRI Data Library and, after those, CHIRPS
+*preliminary* dekads from the Climate Hazards Center (out about two days after a dekad ends),
+read by HTTP range requests from CHC's 0.05° netCDF files (~20 s each) and averaged in 5 × 5
+blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

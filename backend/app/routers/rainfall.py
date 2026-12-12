@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import drought, enso_rain, outlook, regions
+from app.services.rainfall import drought, enso_rain, outlook, regions, season_progress
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -192,4 +192,49 @@ def region_detail(pcode: str, season: Season = Query("kiremt")) -> dict:
     try:
         return regions.detail(pcode, season)
     except (regions.RegionsUnavailable, enso_rain.RainfallUnavailable, drought.DroughtUnavailable) as exc:
+        raise _unavailable(exc) from exc
+
+
+# --- Season so far (dekadal) -----------------------------------------------
+
+_PROGRESS_ERRORS = (season_progress.ProgressUnavailable, regions.RegionsUnavailable, enso_rain.RainfallUnavailable)
+
+
+@lru_cache(maxsize=32)
+def _progress(season: str | None, year: int | None, data_key: tuple, events_month: str | None) -> dict:
+    # Keyed on the dekad files and the ENSO list, which is all that changes.
+    return season_progress.overview(season, year)
+
+
+@router.get("/season-progress")
+def season_progress_overview(
+    season: Season | None = Query(None, description="Default: the season holding the latest dekad"),
+    year: int | None = Query(None, ge=1981, le=2100),
+) -> dict:
+    """The rainy season to date, from CHIRPS dekads: % of the 1991-2020
+    normal to date and its tercile at every cell, the same for Ethiopia and
+    each region, and how past seasons that stood where Ethiopia stands ended."""
+    from app.services.ocean import enso_events
+
+    try:
+        ev = enso_events.load_events() or {}
+        return _progress(season, year, season_progress._key(), ev.get("latest_month"))
+    except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/season-progress/series")
+def season_progress_series(
+    season: Season | None = Query(None),
+    year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lon: float | None = Query(None, ge=-180, le=180),
+) -> dict:
+    """Running season totals dekad by dekad for Ethiopia, a region or a
+    point: this year, the normal, the near-normal band, the record low and
+    high, and the closest past seasons."""
+    try:
+        return season_progress.series(season, year, region, lat, lon)
+    except _PROGRESS_ERRORS as exc:
         raise _unavailable(exc) from exc

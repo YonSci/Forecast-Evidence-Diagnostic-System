@@ -11,6 +11,7 @@ import { EnsoRainfall } from "./pages/dashboard/EnsoRainfall";
 import { EnsoOutlook } from "./pages/dashboard/EnsoOutlook";
 import { DroughtMonitor } from "./pages/dashboard/DroughtMonitor";
 import { Regions } from "./pages/dashboard/Regions";
+import { SeasonProgress } from "./pages/dashboard/SeasonProgress";
 import { Briefing } from "./pages/Briefing";
 import { EvidenceMatrix } from "./pages/dashboard/EvidenceMatrix";
 import { MapsDiagnostics } from "./pages/dashboard/MapsDiagnostics";
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="drivers" element={<OceanicDrivers />} />
             <Route path="enso-outlook" element={<EnsoOutlook />} />
             <Route path="enso-rainfall" element={<EnsoRainfall />} />
+            <Route path="season" element={<SeasonProgress />} />
             <Route path="drought" element={<DroughtMonitor />} />
             <Route path="regions" element={<Regions />} />
             <Route path="matrix" element={<EvidenceMatrix />} />

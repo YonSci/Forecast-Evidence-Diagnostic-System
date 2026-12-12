@@ -42,7 +42,13 @@ async def lifespan(_app: FastAPI):
 
     from app.services.rainfall import drought
 
-    threading.Thread(target=drought.prewarm, name="spi-prewarm", daemon=True).start()
+    from app.services.rainfall import season_progress
+
+    def _prewarm() -> None:
+        drought.prewarm()
+        season_progress.prewarm()
+
+    threading.Thread(target=_prewarm, name="rain-prewarm", daemon=True).start()
     yield
     if drivers.scheduler is not None:
         drivers.scheduler.stop()

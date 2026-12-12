@@ -428,4 +428,11 @@ class OceanIndexScheduler:
 
             drought.update_chirps_recent()
             drought.prewarm()  # recompute now if a new month came in
+            # CHIRPS dekads after the committed file, for the Season so far
+            # tab: final ones from IRIDL, preliminary ones from CHC (~20 s
+            # each, only when a new dekad is out; at most every 12 hours).
+            from app.services.rainfall import season_progress
+
+            season_progress.update_dekads()
+            season_progress.prewarm()
             delay = self.interval.total_seconds()
