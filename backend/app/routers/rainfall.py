@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import drought, enso_rain, outlook, regions, season_progress
+from app.services.rainfall import drought, enso_rain, onset, outlook, regions, season_progress
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -236,5 +236,46 @@ def season_progress_series(
     high, and the closest past seasons."""
     try:
         return season_progress.series(season, year, region, lat, lon)
+    except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+@lru_cache(maxsize=32)
+def _onset(season: str | None, year: int | None, data_key: tuple, events_month: str | None) -> dict:
+    return onset.overview(season, year)
+
+
+@router.get("/onset")
+def onset_overview(
+    season: Season | None = Query(None, description="Default: the season holding the latest dekad"),
+    year: int | None = Query(None, ge=1981, le=2100),
+) -> dict:
+    """When the rains started, from CHIRPS dekads (the FEWS NET
+    start-of-season rule): at every cell this season's onset, its usual
+    date (1991-2020 median) and whether it was early, on time, late or has
+    not come yet; the same as shares of Ethiopia and of each region."""
+    from app.services.ocean import enso_events
+
+    try:
+        ev = enso_events.load_events() or {}
+        return _onset(season, year, season_progress._key(), ev.get("latest_month"))
+    except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/onset/series")
+def onset_series(
+    season: Season | None = Query(None),
+    year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lon: float | None = Query(None, ge=-180, le=180),
+) -> dict:
+    """Onset detail for a point (dekad rain against normal, the onset,
+    false starts, dry dekads, and its onset every year) or for Ethiopia or a
+    region (the share of it where the rains had started by each dekad, and
+    the dekad they reached half of it every year), with counts by ENSO phase."""
+    try:
+        return onset.series(season, year, region, lat, lon)
     except _PROGRESS_ERRORS as exc:
         raise _unavailable(exc) from exc

@@ -59,3 +59,20 @@ export const SPI_CLASSES: { name: string; range: string; color: string }[] = [
   { name: "Very wet", range: "+1.5 to +2", color: TEAL[2] },
   { name: "Extremely wet", range: "≥ +2", color: TEAL[3] },
 ];
+
+// Season onset status (the ONSET_STATUSES order). Brown-teal like the
+// rainfall scales: teal = early, browns = late (darker = worse), grays for
+// on time; the not-yet states are pale, and cells whose rains are usually
+// already under way at the season's start a separate purple. Validated for
+// adjacent-pair separation under color-vision deficiency, light and dark.
+export const ONSET_HEX = {
+  early: TEAL[3],
+  normal: "#9aa1ab",
+  late: BROWN[2],
+  late_waiting: BROWN[1],
+  failed: BROWN[0],
+  pending: TEAL[1],
+  waiting: "#ece9e1",
+  continuing: "#8e86c2",
+} as const;
+

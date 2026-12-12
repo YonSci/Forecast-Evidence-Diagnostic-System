@@ -307,7 +307,7 @@ function nearestIndex(sortedOrUnsorted: number[], target: number): number {
 /** Exact-value hover tooltip driven by the raw grid backing the overlay
  * image (not the image's pixel colors), so the number shown is the real
  * anomaly at the nearest grid cell rather than a decoded/approximated one. */
-function GridHoverTooltip({ grid, signed = true }: { grid: GridResponse | null; signed?: boolean }) {
+function GridHoverTooltip({ grid, signed = true, format }: { grid: GridResponse | null; signed?: boolean; format?: (value: number, i: number, j: number) => string | null }) {
   const map = useMap();
   const tooltipRef = useRef<L.Tooltip | null>(null);
 
@@ -347,8 +347,13 @@ function GridHoverTooltip({ grid, signed = true }: { grid: GridResponse | null; 
         return;
       }
 
+      const text = format ? format(value, i, j) : `${signed && value > 0 ? "+" : ""}${value.toFixed(1)} ${grid!.unit}`;
+      if (text == null) {
+        map.closeTooltip(tooltip);
+        return;
+      }
       tooltip.setContent(
-        `<strong>${signed && value > 0 ? "+" : ""}${value.toFixed(1)} ${grid!.unit}</strong>` +
+        `<strong>${text}</strong>` +
           `<br/><span style="opacity:.7">${grid!.lats[i].toFixed(1)}°, ${grid!.lons[j].toFixed(1)}°</span>`,
       );
       tooltip.setLatLng(e.latlng);
@@ -366,7 +371,7 @@ function GridHoverTooltip({ grid, signed = true }: { grid: GridResponse | null; 
       map.off("mouseout", onLeave);
       map.closeTooltip(tooltip);
     };
-  }, [map, grid, signed]);
+  }, [map, grid, signed, format]);
 
   return null;
 }
@@ -391,6 +396,7 @@ export function AnomalyLeafletMap({
   onMapClick,
   marker,
   showRegions = false,
+  hoverFormat,
 }: {
   overlay: OverlayInfo | null;
   grid?: GridResponse | null;
@@ -425,6 +431,9 @@ export function AnomalyLeafletMap({
   marker?: [number, number] | null;
   /** Draw Ethiopia's region outlines (a toggleable layer). */
   showRegions?: boolean;
+  /** Hover text for a grid value (cell i, j) in place of "value unit";
+   * null hides the tooltip. Plain text: it is inserted as HTML. */
+  hoverFormat?: (value: number, i: number, j: number) => string | null;
 }) {
   if (!overlay || !overlay.available || !overlay.bounds) {
     return (
@@ -464,7 +473,7 @@ export function AnomalyLeafletMap({
           <ImageOverlay url={overlay.url!.startsWith("data:") ? overlay.url! : assetUrl(overlay.url!)} bounds={bounds} opacity={0.82} />
           <FitBounds bounds={bounds} cover={region === "global"} />
           <Graticule bounds={bounds} />
-          <GridHoverTooltip grid={grid ?? null} signed={signedValues} />
+          <GridHoverTooltip grid={grid ?? null} signed={signedValues} format={hoverFormat} />
           {onMapClick && <ClickHandler onClick={onMapClick} />}
           {marker && (
             <CircleMarker center={marker} radius={8} pathOptions={{ color: "#0e1420", weight: 2.5, fillColor: "#ffffff", fillOpacity: 0.9 }} />

@@ -23,7 +23,7 @@ function rgbToHex([r, g, b]: number[]): string {
 }
 
 /** `n` colors evenly spaced along a piecewise-linear ramp through `stops`. */
-function ramp(stops: string[], n: number): string[] {
+export function ramp(stops: string[], n: number): string[] {
   const rgb = stops.map(hexToRgb);
   return Array.from({ length: n }, (_, i) => {
     const t = (i / (n - 1)) * (rgb.length - 1);

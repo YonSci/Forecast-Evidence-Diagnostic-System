@@ -104,3 +104,11 @@ export interface ProgressSeries extends DekadInfo {
 }
 
 export const TERCILE_NAME: Record<string, string> = { "-1": "below normal", "0": "near normal", "1": "above normal" };
+
+/** "2026-11-3" -> "21–30 Nov 2026". */
+export function dekadText(d: string): string {
+  const [y, m, k] = d.split("-").map(Number);
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
+  const end = k === 1 ? 10 : k === 2 ? 20 : new Date(y, m, 0).getDate();
+  return `${(k - 1) * 10 + 1}–${end} ${mon} ${y}`;
+}

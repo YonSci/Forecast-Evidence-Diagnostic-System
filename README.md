@@ -180,6 +180,17 @@ The scheduler adds newer final dekads from the IRI Data Library and, after those
 read by HTTP range requests from CHC's 0.05° netCDF files (~20 s each) and averaged in 5 × 5
 blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
 
+**Season onset tab** (`GET /api/rainfall/onset`, `/onset/series`; `app/services/rainfall/onset.py`)
+— when the rains started, from the same dekads, with the FEWS NET start-of-season rule: the first
+dekad with at least 25 mm, followed by at least 20 mm in the next two. Each cell's onset is
+compared with its 1991–2020 median: more than a dekad off is early or late, and while the season
+is under way a cell with no start yet is late once its usual date is more than a dekad behind
+the data. Cells whose rains are usually already under way when the season starts (most of
+western Ethiopia for Kiremt, and Kiremt's rains running into Bega) are shown apart, since there
+is no onset to date there. Per region: the share started by each dekad, the dekad half of it had
+started, and how early or late the start was in past El Niño, neutral and La Niña seasons; per
+point: the dekads against normal, false starts and dry dekads (under 10 mm) after the start.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

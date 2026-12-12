@@ -4,7 +4,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { RainSeason } from "../../api/rainfall";
 import type { ProgressArea, ProgressSeries, ProgressStats, SeasonProgress as Progress } from "../../api/seasonProgress";
-import { TERCILE_NAME } from "../../api/seasonProgress";
+import { dekadText, TERCILE_NAME } from "../../api/seasonProgress";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
@@ -335,12 +335,4 @@ export function SeasonProgress() {
 /** ("1–10 Oct", "21–30 Nov 2026") -> "1 Oct to 30 Nov 2026". */
 function periodText(first: string, through: string): string {
   return `${first.split("–")[0]} ${first.split(" ")[1]} to ${through.split("–")[1]}`;
-}
-
-/** "2026-11-3" -> "21–30 Nov 2026". */
-function dekadText(d: string): string {
-  const [y, m, k] = d.split("-").map(Number);
-  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
-  const end = k === 1 ? 10 : k === 2 ? 20 : new Date(y, m, 0).getDate();
-  return `${(k - 1) * 10 + 1}–${end} ${mon} ${y}`;
 }

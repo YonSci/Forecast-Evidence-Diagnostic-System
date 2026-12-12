@@ -40,13 +40,12 @@ async def lifespan(_app: FastAPI):
     # do it in the background now rather than on the first visitor's request.
     import threading
 
-    from app.services.rainfall import drought
-
-    from app.services.rainfall import season_progress
+    from app.services.rainfall import drought, onset, season_progress
 
     def _prewarm() -> None:
         drought.prewarm()
         season_progress.prewarm()
+        onset.prewarm()
 
     threading.Thread(target=_prewarm, name="rain-prewarm", daemon=True).start()
     yield

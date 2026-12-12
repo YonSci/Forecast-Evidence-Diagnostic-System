@@ -10,6 +10,7 @@ const TABS: { to: string; label: string; icon: string }[] = [
   { to: "enso-outlook", label: "ENSO Outlook", icon: '<path d="M3 12h4l3-7 4 14 3-7h4"/>' },
   { to: "enso-rainfall", label: "ENSO & Rainfall", icon: '<path d="M7 16a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5 3.5 3.5 0 0 1 0 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>' },
   { to: "season", label: "Season so far", icon: '<path d="M4 20V10M9 20v-6M14 20V8M19 20V4"/><path d="M3 20h18"/>' },
+  { to: "onset", label: "Season onset", icon: '<path d="M12 4v4M12 16v4M4 12h4M16 12h4"/><circle cx="12" cy="12" r="2.5"/>' },
   { to: "drought", label: "Drought Monitor", icon: '<path d="M12 3c-3 4.5-6 8-6 11a6 6 0 0 0 12 0c0-3-3-6.5-6-11z"/><path d="M9 15l2 2 4-5"/>' },
   { to: "regions", label: "Regions", icon: '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path d="M9 4v14M15 6v14"/>' },
   { to: "matrix", label: "Integrated Evidence Matrix", icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' },
