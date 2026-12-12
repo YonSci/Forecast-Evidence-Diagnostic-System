@@ -14,6 +14,7 @@ import { Regions } from "./pages/dashboard/Regions";
 import { SeasonProgress } from "./pages/dashboard/SeasonProgress";
 import { Onset } from "./pages/dashboard/Onset";
 import { Alerts } from "./pages/dashboard/Alerts";
+import { DrySpells } from "./pages/dashboard/DrySpells";
 import { feedUrl } from "./api/alerts";
 import { Briefing } from "./pages/Briefing";
 import { Bulletin } from "./pages/Bulletin";
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="enso-rainfall" element={<EnsoRainfall />} />
             <Route path="season" element={<SeasonProgress />} />
             <Route path="onset" element={<Onset />} />
+            <Route path="dry-spells" element={<DrySpells />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="drought" element={<DroughtMonitor />} />
             <Route path="regions" element={<Regions />} />

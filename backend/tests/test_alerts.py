@@ -122,3 +122,14 @@ def test_region_feed_only_that_region(feed):
         alerts.alerts(kinds=["nope"])
     only = alerts.alerts(kinds=["enso_start", "enso_end"])
     assert {e["kind"] for e in only["entries"]} <= {"enso_start", "enso_end"}
+
+
+def test_group_dry_spells():
+    def spell(pcode, name, pct):
+        return alerts._entry("dry_spell", f"kiremt-2026/{pcode}/2026-08-1", date(2026, 8, 11), f"t {name}", f"s {name}.",
+                             "/dashboard/dry-spells", pcode=pcode, name=name, season="kiremt", year=2026, spell_pct=pct)
+    g = alerts._group([spell("ETH.008", "South Ethiopia", 56), spell("ETH.002", "Afar", 40)])
+    assert len(g) == 1
+    assert g[0]["title"] == "Kiremt 2026 dry spell — Afar and South Ethiopia"
+    assert g[0]["summary"] == "In Afar (40% in a dry spell), South Ethiopia (56% in a dry spell)."
+    assert g[0]["link"] == "/dashboard/dry-spells?season=kiremt&year=2026"

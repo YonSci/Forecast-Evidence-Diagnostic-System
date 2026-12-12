@@ -76,3 +76,28 @@ export const ONSET_HEX = {
   continuing: "#8e86c2",
 } as const;
 
+
+// Dry spells. Map codes: −1 rains not started, 0 no dry dekad, 1, 2, 3 (3 or
+// more) dry dekads in a row. Teal for none, then browns darkening with the
+// run's length; not started a pale neutral. Adjacent pairs validated for
+// color-vision deficiency, light and dark.
+export const SPELL_HEX = {
+  not_started: "#ece9e1",
+  none: TEAL[2],
+  one: BROWN[2],
+  two: BROWN[1],
+  three: BROWN[0],
+} as const;
+export const SPELL_SCALE: BinScale = {
+  edges: [-0.5, 0.5, 1.5, 2.5],
+  colors: [SPELL_HEX.not_started, SPELL_HEX.none, SPELL_HEX.one, SPELL_HEX.two, SPELL_HEX.three],
+  signed: true,
+};
+// How unusual the longest run is: % of 1991–2020 seasons with one as long by
+// the same point. Codes −2 not started, −1 no dry dekad; then the %: under
+// 10 rare (darkest), 10–33 unusual, 33 or more common.
+export const RARITY_SCALE: BinScale = {
+  edges: [-1.5, -0.5, 10, 33],
+  colors: [SPELL_HEX.not_started, SPELL_HEX.none, BROWN[0], BROWN[1], BROWN[2]],
+  signed: true,
+};

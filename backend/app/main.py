@@ -41,12 +41,13 @@ async def lifespan(_app: FastAPI):
     import threading
 
     from app.services import alerts as alerts_service
-    from app.services.rainfall import bulletin, drought, onset, season_end, season_progress
+    from app.services.rainfall import bulletin, drought, dry_spells, onset, season_end, season_progress
 
     def _prewarm() -> None:
         drought.prewarm()
         season_progress.prewarm()
         onset.prewarm()
+        dry_spells.prewarm()
         season_end.prewarm()
         bulletin.prewarm()
         alerts_service.prewarm()

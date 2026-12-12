@@ -27,3 +27,8 @@ export function capitalize(s: string): string {
 export function phaseName(phase: EnsoPhase, strength: EnsoStrength | null): string {
   return phase === "Neutral" ? "Neutral" : `${strength ? capitalize(strength) + " " : ""}${phase}`;
 }
+
+/** A season's ENSO phase as a color (neutral and unknown in the neutral ink). */
+export function ensoColor(e: string | null): string {
+  return e === "El Niño" ? WARM : e === "La Niña" ? COOL : "var(--neutral-ev)";
+}

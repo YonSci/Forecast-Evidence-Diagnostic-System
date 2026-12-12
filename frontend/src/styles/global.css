@@ -693,6 +693,8 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 @media (max-width: 860px) { .bulletin-grid { grid-template-columns: 1fr; } }
 @media print {
   .bulletin .briefing-section { break-inside: avoid; }
+  /* A little smaller than the briefing: with every message, Ethiopia's page ran just over one sheet. */
+  .briefing.bulletin { zoom: 0.54; }
   .bulletin .bulletin-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
   .bulletin .briefing-rain { grid-template-columns: 1fr; }
 }

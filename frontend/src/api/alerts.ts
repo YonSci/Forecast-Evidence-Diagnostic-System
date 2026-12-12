@@ -10,7 +10,8 @@ export type AlertKind =
   | "outlook"
   | "season_dry"
   | "season_ended_dry"
-  | "onset_late";
+  | "onset_late"
+  | "dry_spell";
 
 export interface AlertEntry {
   id: string;
@@ -50,6 +51,7 @@ export const ALERT_GROUPS: { key: string; label: string; kinds: AlertKind[] }[] 
   { key: "outlook", label: "New outlook", kinds: ["outlook"] },
   { key: "dry", label: "Driest third", kinds: ["season_dry", "season_ended_dry"] },
   { key: "onset", label: "Late onset", kinds: ["onset_late"] },
+  { key: "spell", label: "Dry spells", kinds: ["dry_spell"] },
 ];
 
 /** The Atom feed's URL for a region (none: Ethiopia and every region) and kinds (none: all). */

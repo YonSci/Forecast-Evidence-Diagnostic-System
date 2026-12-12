@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 
-from app.services.rainfall import drought, onset, outlook, regions
+from app.services.rainfall import drought, dry_spells, onset, outlook, regions
 from app.services.rainfall import season_progress as sp
 
 log = logging.getLogger(__name__)
@@ -130,6 +130,17 @@ def _onset_section(pcode: str, season: str, year: int) -> dict | None:
         ov = onset.overview(season, year)
     except Exception as exc:  # the rest of the bulletin still stands
         log.warning("Bulletin onset failed: %s", exc)
+        return None
+    area = ov["ethiopia"] if pcode == "ET" else _find(ov["regions"], pcode)
+    return None if area is None or area["stats"] is None else {**area["stats"], "rule": ov["rule"]}
+
+
+
+def _spell_section(pcode: str, season: str, year: int) -> dict | None:
+    try:
+        ov = dry_spells.overview(season, year)
+    except Exception as exc:  # the rest of the bulletin still stands
+        log.warning("Bulletin dry spells failed: %s", exc)
         return None
     area = ov["ethiopia"] if pcode == "ET" else _find(ov["regions"], pcode)
     return None if area is None or area["stats"] is None else {**area["stats"], "rule": ov["rule"]}
@@ -286,6 +297,24 @@ def _onset_message(o: dict | None, s: dict) -> str | None:
     return text
 
 
+
+def _spell_message(sp_: dict | None, s: dict) -> str | None:
+    """'Dry spells (2+ dekads under half of normal): 18% of the started area, against 6% usually (16% in El Niño seasons).'"""
+    if not sp_ or sp_["spell_pct"] is None or not sp_["started_pct"]:
+        return None
+    done = sp_["complete"]
+    text = f"Dry spells (two or more dekads under half their normal rain) {'hit' if done else 'have hit'} {sp_['spell_pct']:.0f}% of the area where the rains started"
+    if sp_["normal_spell_pct"] is not None:
+        text += f", against {sp_['normal_spell_pct']:.0f}% {'usually' if done else 'usually by now'}"
+        en = (sp_.get("spell_pct_by_enso") or {}).get("El Niño")
+        if en is not None and s.get("enso") == "El Niño":
+            text += f" ({en:.0f}% in El Niño seasons)"
+    text += "."
+    if not done and (sp_["spell_now_pct"] or 0) >= 1:
+        text += f" {sp_['spell_now_pct']:.0f}% is in one now."
+    return text
+
+
 def _drought_message(d: dict) -> str:
     m = _month(d["month"])
     c3, c12 = spi_class(d["spi3"]), spi_class(d["spi12"])
@@ -353,11 +382,12 @@ def bulletin(pcode: str = "ET") -> dict:
         raise BulletinUnavailable(f"Unknown region '{pcode}'.")
     s = _season_section(pcode)
     o = _onset_section(pcode, s["season"], s["year"])
+    spl = _spell_section(pcode, s["season"], s["year"])
     d = _drought_section(pcode, s["season"])
     e = _enso_section()
     outl = _outlook_section(pcode)
     messages = [m for m in (
-        _season_message(s), _end_message(s), _outcome_message(s), _onset_message(o, s), _drought_message(d), _enso_message(e),
+        _season_message(s), _end_message(s), _outcome_message(s), _onset_message(o, s), _spell_message(spl, s), _drought_message(d), _enso_message(e),
         *(_outlook_message(r, s["name"]) for r in outl),
     ) if m]
     return {
@@ -367,6 +397,7 @@ def bulletin(pcode: str = "ET") -> dict:
         "messages": messages,
         "season": s,
         "onset": o,
+        "dry_spells": spl,
         "drought": d,
         "enso": e,
         "outlook": outl,

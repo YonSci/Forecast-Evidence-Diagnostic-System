@@ -68,3 +68,15 @@ def test_bulletin_region_and_unknown(eth):
     assert b["drought"]["pct_in_drought"] is not None
     with pytest.raises(bulletin.BulletinUnavailable):
         bulletin.bulletin("nowhere")
+
+
+def test_spell_message():
+    sp_ = {"spell_pct": 18, "started_pct": 99, "normal_spell_pct": 6, "spell_pct_by_enso": {"El Niño": 16},
+           "complete": True, "spell_now_pct": 0}
+    assert bulletin._spell_message(sp_, {"enso": "El Niño"}) == (
+        "Dry spells (two or more dekads under half their normal rain) hit 18% of the area where the rains started, "
+        "against 6% usually (16% in El Niño seasons)."
+    )
+    sp_.update(complete=False, spell_now_pct=5)
+    assert bulletin._spell_message(sp_, {"enso": "Neutral"}).endswith("against 6% usually by now. 5% is in one now.")
+    assert bulletin._spell_message({**sp_, "spell_pct": None}, {}) is None

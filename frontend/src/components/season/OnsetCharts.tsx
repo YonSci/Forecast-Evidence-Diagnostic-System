@@ -5,7 +5,7 @@ import {
 } from "recharts";
 import type { OnsetAreaSeries, OnsetByEnso, OnsetMeta, OnsetPointSeries, OnsetSeries } from "../../api/onset";
 import { isPointSeries, posLabel } from "../../api/onset";
-import { COOL, WARM } from "../../lib/ensoStyle";
+import { COOL, ensoColor, WARM } from "../../lib/ensoStyle";
 
 const AXIS = { fontSize: 11, fill: "var(--muted)" };
 const THIS_YEAR = "var(--accent)";
@@ -171,10 +171,6 @@ export function OnsetSpreadChart({ s }: { s: OnsetAreaSeries }) {
       </div>
     </div>
   );
-}
-
-function ensoColor(e: string | null): string {
-  return e === "El Niño" ? WARM : e === "La Niña" ? COOL : "var(--neutral-ev)";
 }
 
 /**

@@ -201,6 +201,21 @@ is no onset to date there. Per region: the share started by each dekad, the deka
 started, and how early or late the start was in past El Niño, neutral and La Niña seasons; per
 point: the dekads against normal, false starts and dry dekads (under 10 mm) after the start.
 
+**Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
+`app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
+rule; from the season's first dekad where the rains are usually already under way). A dekad is dry
+when it brings under half its 1991–2020 normal, counted only where that normal is at least 20 mm (so
+the usual easing at the start and end of a season is not a spell); a dry spell is two or more dry
+dekads in a row. Half of normal rather than a fixed 10 mm: under 10 mm in a dekad that normally
+brings 20 mm or more is so rare that even the 2015 El Niño Kiremt had it over 3% of the area, while
+half of normal picks out the drought seasons (Kiremt 1984, 1987, 1997, 2015; Belg 1999, 2022; Bega
+1984, 2010) and each season's ENSO signal (more Kiremt spells in El Niño years, more Belg and Bega
+spells in La Niña years). Per cell: the longest run so far, the run going on now, and the share of
+1991–2020 seasons with one as long by the same point. Per region: the share of the started area that
+has had a dry spell, against an average season and past El Niño and La Niña seasons, dekad by dekad
+and every year. Also an alert kind (`dry_spell`: a third of an area's started part in a dry spell at
+once) and a line in the bulletin.
+
 **Rainfall bulletin** (`/bulletin?region=…`, `GET /api/rainfall/bulletin`;
 `app/services/rainfall/bulletin.py`) — a printable page for Ethiopia or any region that puts the
 rainfall tabs together: key messages in plain language, the season so far (map and running total),
@@ -214,7 +229,8 @@ optional `region=` and `kinds=`; `app/services/alerts.py`) — an entry each tim
 issues its ENSO status; a new NMME run comes out (with the rainfall outlook for the area); a season's
 rain so far falls into the driest third of 1991–2020 (from its third dekad), or the season ends
 there; or the rains are late (a dekad after the usual date, under half the onset area has started,
-counting starts the data out then could not yet confirm). Nothing is stored: every entry is worked
+counting starts the data out then could not yet confirm); or a third of the area where the rains
+have started is in a dry spell at once. Nothing is stored: every entry is worked
 out again from the data and dated when it could first be known (an ONI season once its last month
 has ended, a dekad once it has ended), so its id and date are stable across rebuilds. Only NOAA's
 latest status is listed, as its history is not kept. The all-Ethiopia list merges same-day entries

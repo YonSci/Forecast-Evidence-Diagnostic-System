@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import bulletin, drought, enso_rain, onset, outlook, regions, season_progress
+from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, onset, outlook, regions, season_progress
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -280,6 +280,49 @@ def onset_series(
     except _PROGRESS_ERRORS as exc:
         raise _unavailable(exc) from exc
 
+
+
+@lru_cache(maxsize=32)
+def _dry_spells(season: str | None, year: int | None, data_key: tuple, events_month: str | None) -> dict:
+    return dry_spells.overview(season, year)
+
+
+@router.get("/dry-spells")
+def dry_spells_overview(
+    season: Season | None = Query(None, description="Default: the season holding the latest dekad"),
+    year: int | None = Query(None, ge=1981, le=2100),
+) -> dict:
+    """Dry spells since the rains started, from CHIRPS dekads: a dry dekad
+    brings under half its 1991-2020 normal (where that is at least 20 mm),
+    a dry spell is two or more in a row. At every cell the longest run so
+    far, the run going on now and how many 1991-2020 seasons had one as long
+    by this point; for Ethiopia and each region the share of the started
+    area that has had a dry spell, against 1991-2020 and by ENSO phase."""
+    from app.services.ocean import enso_events
+
+    try:
+        ev = enso_events.load_events() or {}
+        return _dry_spells(season, year, season_progress._key(), ev.get("latest_month"))
+    except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/dry-spells/series")
+def dry_spells_series(
+    season: Season | None = Query(None),
+    year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lon: float | None = Query(None, ge=-180, le=180),
+) -> dict:
+    """Dry-spell detail for a point (this year's dekads, the dry ones and
+    the runs, and the longest spell every year) or for Ethiopia or a region
+    (the share of the started area in a dry spell dekad by dekad, against
+    1991-2020 and past El Niño and La Niña seasons, and in every year)."""
+    try:
+        return dry_spells.series(season, year, region, lat, lon)
+    except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
 
 # --- Regional bulletin -------------------------------------------------------
 

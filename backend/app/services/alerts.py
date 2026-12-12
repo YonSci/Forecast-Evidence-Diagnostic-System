@@ -9,7 +9,9 @@ an entry each time something worth acting on happens.
     for the coming seasons (nmme_outlook, outlook via bulletin);
   * a season's rain so far falling into the driest third of 1991-2020 for
     Ethiopia or a region, and a season ending there (season_progress);
-  * the rains starting late over Ethiopia or a region (onset).
+  * the rains starting late over Ethiopia or a region (onset);
+  * a third or more of the area where the rains have started being in a
+    dry spell at once (dry_spells).
 
 Nothing is stored. Every entry is worked out again from the data, dated
 when it could first have been known, so its id and date stay the same
@@ -34,7 +36,7 @@ from xml.etree import ElementTree as ET
 
 import numpy as np
 
-from app.services.rainfall import enso_rain, onset, regions
+from app.services.rainfall import dry_spells, enso_rain, onset, regions
 from app.services.rainfall import season_progress as sp
 
 log = logging.getLogger(__name__)
@@ -57,6 +59,7 @@ KINDS = {
     "season_dry": "Driest third",
     "season_ended_dry": "Driest third",
     "onset_late": "Late onset",
+    "dry_spell": "Dry spell",
 }
 _ORDER = list(KINDS)
 _PHASE_NAMES = {"el_nino": "El Niño", "neutral": "neutral", "la_nina": "La Niña"}
@@ -398,6 +401,55 @@ def late_entries(season: str, last_year: int) -> list[dict]:
     return out
 
 
+
+_NUM = {2: "two", 3: "three"}
+SPELL_SHARE = 1 / 3  # share of the started area in a dry spell at once
+SPELL_MIN_STARTED = 0.5  # and the rains under way over at least half the onset area
+
+
+def spell_entries(season: str, last_year: int) -> list[dict]:
+    """Each time a third or more of the area where the rains had started
+    (with them under way over at least half of the area where they start)
+    went into a dry spell at the same time: two or more dekads in a row
+    under half their normal rain (dry_spells.py)."""
+    c = dry_spells._cube(season)
+    label = sp.SEASON_LABELS[season]
+    b = c["base"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        normal = np.nanmean(c["now_share"][b], axis=0)  # (L, area)
+    out = []
+    for y in _rain_years(c, last_year):
+        yi = int(np.flatnonzero(c["years"] == y)[0])
+        K = int(c["reached"][yi])
+        s0 = sp.season_start(season, y)
+        for a, meta in enumerate(c["areas"]):
+            share, mon = c["wet_share"][a], c["monitored_share"][a]
+            if not (np.isfinite(share) and share >= regions.MINOR_SEASON_SHARE and np.isfinite(mon)
+                    and mon >= regions.MINOR_SEASON_SHARE):
+                continue
+            pcode, name = meta["pcode"], meta["name"]
+            was = False
+            for k in range(K):
+                v = c["now_share"][yi, k, a]
+                hit = bool(np.isfinite(v) and c["started_share"][yi, k, a] >= SPELL_MIN_STARTED and v >= SPELL_SHARE)
+                if hit and not was:
+                    pct = round(float(v) * 100)
+                    text = (
+                        f"{label} {y}: as of {sp.dekad_label(s0 + k)}, {pct}% of the part of {name} where the rains "
+                        f"had started was in a dry spell, {_NUM.get(dry_spells.SPELL, dry_spells.SPELL)} or more dekads "
+                        f"in a row with under half their normal rain. In 1991–2020, {normal[k, a] * 100:.0f}% on "
+                        f"average at this point."
+                    )
+                    out.append(_entry(
+                        "dry_spell", f"{season}-{y}/{pcode}/{sp.dekad_str(s0 + k)}", _dekad_known(s0 + k),
+                        f"{_short(label)} {y} dry spell — {name}", text, _region_link("dry-spells", season, y, pcode),
+                        pcode=pcode, name=name, season=season, year=y, spell_pct=pct,
+                    ))
+                was = hit
+    return out
+
+
 # --------------------------------------------------------------------------
 # All together
 
@@ -451,6 +503,11 @@ def _build() -> dict:
             except Exception as exc:
                 log.warning("Alerts: %s onset entries failed: %s", season, exc)
                 problems.append(f"{sp.SEASON_LABELS[season]} onset")
+            try:
+                entries += spell_entries(season, last_year)
+            except Exception as exc:
+                log.warning("Alerts: %s dry-spell entries failed: %s", season, exc)
+                problems.append(f"{sp.SEASON_LABELS[season]} dry spells")
     value = {"entries": entries, "problems": problems, "last_dekad": sp.dekad_str(last) if d is not None else None}
     with _lock:
         _cache.clear()
@@ -463,10 +520,12 @@ def _areas() -> list[dict]:
     return [{"pcode": a["pcode"], "name": a["name"]} for a in c["areas"]]
 
 
+_PAGE = {"onset_late": "onset", "dry_spell": "dry-spells"}
 _GROUP_TITLE = {
     "season_dry": "{s} {y} in the driest third — {who}",
     "season_ended_dry": "{s} {y} ended dry — {who}",
     "onset_late": "{s} {y} rains late — {who}",
+    "dry_spell": "{s} {y} dry spell — {who}",
 }
 
 
@@ -494,6 +553,8 @@ def _group(entries: list[dict]) -> list[dict]:
             who = f"Ethiopia and {n} regions" if nat else f"{n} regions"
         if kind == "onset_late":
             parts = [f"{e['area']} ({e['started_pct']}% started)" for e in reg]
+        elif kind == "dry_spell":
+            parts = [f"{e['area']} ({e['spell_pct']}% in a dry spell)" for e in reg]
         else:
             parts = [f"{e['area']} ({e['pct_of_normal']}% of normal)" for e in reg]
         lead = nat["summary"] + " " if nat else ""
@@ -504,7 +565,7 @@ def _group(entries: list[dict]) -> list[dict]:
             "id": f"{kind}/{season}-{year}/{when[:10]}",
             "title": _GROUP_TITLE[kind].format(s=label, y=year, who=who),
             "summary": summary,
-            "link": _region_link("onset" if kind == "onset_late" else "season", season, year),
+            "link": _region_link(_PAGE.get(kind, "season"), season, year),
             "pcode": None if not nat else "ET",
             "area": who,
             "areas": [e["pcode"] for e in es],
@@ -586,7 +647,7 @@ def atom(feed: dict, self_url: str) -> bytes:
     el(root, "id", _tag(f"feed/{feed['region'] or 'ET'}"))
     el(root, "title", feed["title"])
     el(root, "subtitle", "ENSO phase changes, NOAA alerts, new NMME outlooks, seasons in the driest third "
-                         "and late rains for Ethiopia, from NOAA CPC, NMME and CHIRPS.")
+                         "late rains and dry spells for Ethiopia, from NOAA CPC, NMME and CHIRPS.")
     el(root, "updated", feed["updated"] or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     el(root, "link", rel="self", type="application/atom+xml", href=self_url)
     alt = f"{SITE_URL}/dashboard/alerts" + (f"?region={feed['region']}" if feed["region"] else "")

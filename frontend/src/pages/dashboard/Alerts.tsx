@@ -17,6 +17,7 @@ const TONE: Record<AlertKind, PillTone> = {
   season_dry: "dry",
   season_ended_dry: "dry",
   onset_late: "dry",
+  dry_spell: "dry",
 };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -39,7 +40,13 @@ function EntryLink({ e }: { e: AlertEntry }) {
       </a>
     );
   }
-  const tab = e.link.startsWith("/dashboard/onset") ? "Season onset" : e.link.startsWith("/dashboard/season") ? "Season so far" : e.link.startsWith("/dashboard/enso-rainfall") ? "ENSO & Rainfall" : "ENSO Outlook";
+  const tab = e.link.startsWith("/dashboard/onset")
+    ? "Season onset"
+    : e.link.startsWith("/dashboard/dry-spells")
+      ? "Dry spells"
+      : e.link.startsWith("/dashboard/season")
+        ? "Season so far"
+        : e.link.startsWith("/dashboard/enso-rainfall") ? "ENSO & Rainfall" : "ENSO Outlook";
   return <Link to={e.link}>Open in {tab} →</Link>;
 }
 
@@ -91,7 +98,7 @@ export function Alerts() {
           <h2>Alerts</h2>
           <p className="sub">
             What has changed, newest first: ENSO starting, strengthening or ending, NOAA’s latest ENSO status, each new NMME outlook, a
-            season’s rain so far falling into the driest third, and rains starting late, for Ethiopia or one region. Follow it in any feed
+            season’s rain so far falling into the driest third, rains starting late and dry spells, for Ethiopia or one region. Follow it in any feed
             reader with the Atom feed.
           </p>
         </div>
@@ -183,7 +190,7 @@ export function Alerts() {
             run when this dashboard picked it up. ENSO episodes follow NOAA’s rule (five overlapping 3-month seasons at or beyond
             ±0.5 °C); “driest third” means below the lower tercile of 1991–2020 for the same stretch of the season, from the third dekad
             on; “late” means that a dekad after the usual date (1991–2020) the rains had begun over less than half of the area where
-            they usually start. Rainfall alerts cover this season year and the last; ENSO alerts, the last four years. NOAA’s earlier
+            they usually start; a dry spell alert, that a third or more of the area where the rains had started was in a dry spell at once (see the Dry spells tab). Rainfall alerts cover this season year and the last; ENSO alerts, the last four years. NOAA’s earlier
             statuses are not kept, so only its latest is listed. Rainfall data through {f.last_dekad ? dekadText(f.last_dekad) : "—"}.
           </Callout>
         </>
