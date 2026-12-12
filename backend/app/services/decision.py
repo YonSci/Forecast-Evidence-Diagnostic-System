@@ -1,0 +1,812 @@
+"""Decision record: what the climate evidence on the other tabs means for
+preparedness in Ethiopia or one region, laid out for someone who has to act.
+
+It answers five questions for one area and the current assessment:
+where to pay attention (priority regions), what has been seen and what
+may come (three timelines: already observed, the rest of this season, the
+next season), what to consider doing and by when (an action register with
+suggested leads, triggers and last useful dates), how far to trust it
+(forecast usefulness, data status, evidence gaps) and what has changed
+(the alerts feed).
+
+Everything is built from numbers the dashboard already shows (bulletin,
+season progress, track record, alerts); nothing here is a new forecast.
+Two limits are kept visible rather than papered over:
+
+* The concern level counts dry-stress signals, each with a stated rule.
+  It is a way of sorting areas for attention, not a probability of harm.
+* No population, cropland, livestock or facility data are loaded, so the
+  record says so instead of ranking by people exposed. Missing data does
+  not mean zero exposure.
+
+The actions are a starting list of common preparedness measures with a
+suggested lead institution. Their triggers and lead times are
+assumptions to be agreed with the institutions that would carry them out;
+a met trigger is not an action authorised or delivered.
+"""
+from __future__ import annotations
+
+import calendar
+import logging
+from datetime import date, timedelta
+
+from app.services.rainfall import bulletin, regions, track_record
+from app.services.rainfall import season_progress as sp
+
+log = logging.getLogger(__name__)
+
+SPI_DRY = -1.0  # area-average SPI at or below: moderately dry or worse
+SPI_WET = 1.0
+DROUGHT_AREA_PCT = 50  # % of the area at SPI-3 <= -1
+SPELL_NOW_PCT = 33  # % of the started area in a dry spell right now
+LATE_PCT = 20  # % of the onset area late or without onset
+END_PROB = 50  # % chance of ending in one tercile
+MIN_DEKADS = 3  # season-so-far signals only from the third dekad on
+WEAK = bulletin.WEAK_SKILL
+LIKELY_MIN = bulletin.LIKELY_MIN
+CHIRPS_LATENCY_DAYS = 5  # a dekad's preliminary CHIRPS is out a few days after it ends
+NMME_DAY = 12  # NMME's new run is usually out by about this day of the month
+
+LEVELS = (  # (minimum dry-stress signals, key, label)
+    (4, "high", "High concern"),
+    (2, "elevated", "Elevated concern"),
+    (1, "watch", "Watch"),
+    (0, "none", "No dry-stress signal"),
+)
+SOURCE_TYPES = {
+    "observed": "Observed (CHIRPS)",
+    "model": "Platform model estimate",
+    "relationship": "Historical ENSO relationship",
+    "official": "Official agency",
+}
+RESOLUTION_NOTE = (
+    "Rainfall is on a 0.25° grid (about 28 km). A small region covers only a few grid cells, and drawing a detailed "
+    "boundary does not make the figures more precise."
+)
+
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_PHASE = {"el_nino": "El Niño", "neutral": "neutral conditions", "la_nina": "La Niña"}
+
+
+class DecisionUnavailable(Exception):
+    """No decision record for this place."""
+
+
+# --------------------------------------------------------------------------
+# Calendar
+
+
+def _day(d: date) -> str:
+    return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
+
+
+def season_dates(season: str, year: int) -> tuple[date, date]:
+    months = sp.SEASONS[season]
+    last = months[-1]
+    return date(year, months[0], 1), date(year, last, calendar.monthrange(year, last)[1])
+
+
+def prev_season(season: str, year: int) -> tuple[str, int]:
+    return {"belg": ("ond", year - 1), "kiremt": ("belg", year), "ond": ("kiremt", year)}[season]
+
+
+def next_season(season: str, year: int) -> tuple[str, int]:
+    return {"belg": ("kiremt", year), "kiremt": ("ond", year), "ond": ("belg", year + 1)}[season]
+
+
+def _short(season: str) -> str:
+    return sp.SEASON_LABELS[season].split(" ")[0]
+
+
+# --------------------------------------------------------------------------
+# Forecast usefulness
+
+
+def usefulness(knowing: float | None, beforehand: float | None) -> dict:
+    """How much the ENSO-based odds for a season have earned trust here, from
+    the track record: 'knowing' scores the odds given the season's actual
+    ENSO phase, 'beforehand' the whole process with ENSO forecast as it
+    could have been at issue time."""
+    if knowing is None:
+        return {"key": "unknown", "label": "Skill not known", "counts": False}
+    if knowing < WEAK:
+        return {"key": "none", "label": "No demonstrated skill", "counts": False}
+    if beforehand is not None and beforehand < WEAK:
+        return {"key": "conditional", "label": "Skill only if ENSO is forecast right", "counts": True}
+    return {"key": "some", "label": "Some demonstrated skill", "counts": True}
+
+
+def usefulness_message(row: dict, use: dict, name: str) -> str:
+    """The plain-language advice that goes with an outlook's usefulness."""
+    w = row["enso_probs"]
+    phase = max(w, key=w.get)
+    p = w[phase]
+    season = f"{_short(row['season'])} {row['year']}"
+    if phase == "neutral":
+        lead = f"Neutral ENSO conditions are favoured for {season} ({p:.0f}%)"
+    else:
+        how = "strongly indicated" if p >= 80 else "favoured" if p >= 50 else "possible"
+        lead = f"{_PHASE[phase]} is {how} for {season} ({p:.0f}% in NMME)"
+    where = "across Ethiopia as a whole" if name == "Ethiopia" else f"in {name}"
+    if use["key"] == "none":
+        return (
+            f"{lead}, but the ENSO-only method has not demonstrated reliable rainfall prediction for {_short(row['season'])} "
+            f"{where}. Prepare using local conditions, sector vulnerability and the latest EMI and ICPAC outlooks, and revise "
+            "priorities as new evidence becomes available."
+        )
+    if use["key"] == "conditional":
+        return (
+            f"{lead}. The ENSO-only method has shown skill {where} when the ENSO phase was known, but not when ENSO itself had to "
+            "be forecast at issue time. Treat the odds as a planning scenario, check them against the latest EMI and ICPAC "
+            "outlooks, and firm up plans as the ENSO forecast settles."
+        )
+    if use["key"] == "some":
+        return (
+            f"{lead}. The ENSO-only method has shown some skill {where}, issued a month before the season. Use the odds for "
+            "preparedness and broad planning alongside the latest EMI and ICPAC outlooks, not for choosing a single date."
+        )
+    return f"{lead}. How well the method has done here is not known; rely on the latest EMI and ICPAC outlooks."
+
+
+# --------------------------------------------------------------------------
+# Signals
+
+
+SHORT = {"prev_dry": "last season dry", "season_dry": "dry so far", "onset_late": "late onset", "dry_spells": "dry spells",
+         "spi3": "SPI-3 drought", "spi12": "SPI-12 deficit", "end_dry": "likely to end dry", "end_wet": "likely to end wet",
+         "wet_now": "wet now"}
+
+
+def _pp(v: float) -> str:
+    """An RPSS as a signed percentage with a real minus sign: '+22%', '−4%'."""
+    return f"{v * 100:+.0f}%".replace("-", "−")
+
+
+def _sig(key, group, kind, label, met, value, rule, source, link=None) -> dict:
+    return {"key": key, "short": SHORT.get(key, label), "group": group, "kind": kind, "label": label, "met": met, "value": value, "rule": rule,
+            "source_type": source, "source_label": SOURCE_TYPES[source], "link": link}
+
+
+def _link(page: str, pcode: str, season: str | None = None, year: int | None = None) -> str:
+    q = [f"season={season}"] if season else []
+    if year:
+        q.append(f"year={year}")
+    if pcode != "ET":
+        q.append(f"region={pcode}")
+    return f"/dashboard/{page}" + (f"?{'&'.join(q)}" if q else "")
+
+
+def _pct(v) -> str:
+    return "—" if v is None else f"{v:.0f}%"
+
+
+def _signals(b: dict, prev: dict | None, tr: dict, today: date) -> list[dict]:
+    """Every signal for one area, met (True), not met (False) or not
+    applicable / no data (None), with the rule it was judged by."""
+    s, o, spl, d = b["season"], b["onset"], b["dry_spells"], b["drought"]
+    pcode, season, year = b["pcode"], s["season"], s["year"]
+    sl = f"{_short(season)} {year}"
+    st = s["stats"]
+    main = st is not None and not s["minor"]
+    early = main and s["reached"] < MIN_DEKADS
+    out: list[dict] = []
+
+    # Already observed --------------------------------------------------------
+    if prev is not None:
+        pst, pseason, pyear = prev["stats"], prev["season"], prev["year"]
+        pl = f"{_short(pseason)} {pyear}"
+        applies = pst is not None and not prev["minor"] and pst["complete"]
+        out.append(_sig(
+            "prev_dry", "observed", "dry", f"{pl} ended in the driest third",
+            (pst["category"] == -1) if applies else None,
+            f"{pst['pct_of_normal']:.0f}% of normal, {bulletin.TERCILE.get(pst['category'], 'unclassified')}" if pst else "no rainy season here",
+            f"Season total below the lower tercile of 1991–2020. A dry {pl} leaves recovery needs (stocks, pasture, water) into {sl}.",
+            "observed", _link("season", pcode, pseason, pyear),
+        ))
+    out.append(_sig(
+        "season_dry", "observed", "dry", f"{sl} rain so far in the driest third",
+        None if not main or early else st["category"] == -1,
+        (f"{st['pct_of_normal']:.0f}% of normal to {s['through']}" if st else "no rainy season here")
+        + (" (minor season here)" if st and s["minor"] else "") + (" (too early to judge)" if early else ""),
+        f"Rain since the start of {sl} below the lower tercile of 1991–2020 for the same dekads, from the third dekad on, "
+        "in an area where this is a main season.",
+        "observed", _link("season", pcode, season, year),
+    ))
+    if o is not None and main:
+        sh = o["shares_pct"]
+        late = (sh["late"] or 0) + (sh["late_waiting"] or 0) + (sh["failed"] or 0)
+        met = late >= LATE_PCT or (o["half_anom"] is not None and o["half_anom"] >= 1)
+        out.append(_sig(
+            "onset_late", "observed", "dry", "Rains started late", met,
+            f"late or no onset over {late:.0f}% of the onset area"
+            + (f"; half of it started {abs(o['half_anom']):g} dekad{'s' if abs(o['half_anom']) != 1 else ''} "
+               f"{'early' if o['half_anom'] < 0 else 'late'}" if o["half_anom"] else ""),
+            f"Late or no onset over {LATE_PCT}% or more of the area where the rains usually start, or half of it starting a dekad "
+            "or more after the usual date (FEWS NET start-of-season rule).",
+            "observed", _link("onset", pcode, season, year),
+        ))
+    else:
+        out.append(_sig("onset_late", "observed", "dry", "Rains started late", None, "not a main season here",
+                        "Applies only where this is a main rainy season.", "observed", _link("onset", pcode, season, year)))
+    if spl is not None and main and spl["spell_pct"] is not None and spl["started_pct"]:
+        norm = spl["normal_spell_pct"] or 0
+        met = spl["spell_pct"] >= max(2 * norm, norm + 10) or (spl["spell_now_pct"] or 0) >= SPELL_NOW_PCT
+        out.append(_sig(
+            "dry_spells", "observed", "dry", "More dry spells than usual", met,
+            f"{spl['spell_pct']:.0f}% of the started area hit, against {norm:.0f}% usually by now; {spl['spell_now_pct'] or 0:.0f}% in one now",
+            "Area hit by dry spells (two or more dekads under half their normal rain) at least twice the usual share and 10 points "
+            f"above it, or {SPELL_NOW_PCT}% or more in a dry spell right now.",
+            "observed", _link("dry-spells", pcode, season, year),
+        ))
+    else:
+        out.append(_sig("dry_spells", "observed", "dry", "More dry spells than usual", None,
+                        "not a main season here" if not main else "no data yet",
+                        "Applies only where this is a main rainy season and the rains have started.", "observed",
+                        _link("dry-spells", pcode, season, year)))
+    spi3, spi12 = d["spi3"], d["spi12"]
+    dm = bulletin._month(d["month"])
+    out.append(_sig(
+        "spi3", "observed", "dry", "Short-term drought (SPI-3)",
+        None if spi3 is None else (spi3 <= SPI_DRY or (d["pct_in_drought"] or 0) >= DROUGHT_AREA_PCT),
+        "—" if spi3 is None else f"SPI-3 {bulletin._signed(spi3)} to {dm} ({bulletin.spi_class(spi3)}); "
+        f"{_pct(d['pct_in_drought'])} of the area at −1 or below",
+        f"Area-average SPI-3 at or below −1 (moderately dry), or {DROUGHT_AREA_PCT}% or more of the area there.",
+        "observed", "/dashboard/drought",
+    ))
+    out.append(_sig(
+        "spi12", "observed", "dry", "Long-term deficit (SPI-12)",
+        None if spi12 is None else spi12 <= SPI_DRY,
+        "—" if spi12 is None else f"SPI-12 {bulletin._signed(spi12)} to {dm} ({bulletin.spi_class(spi12)})",
+        "Area-average 12-month SPI at or below −1: a year of deficit that soil water, pasture, storage and household stocks "
+        "carry forward.",
+        "observed", "/dashboard/drought",
+    ))
+
+    # The rest of this season -------------------------------------------------
+    e = s.get("end")
+    done = st is not None and st["complete"]
+    end_skill = None if not e else e.get("rpss")
+    weak_end = end_skill is not None and end_skill < WEAK
+    if e and main and not done:
+        what = "" if not weak_end else " (the method has not beaten climatology at this point of the season here)"
+        out.append(_sig(
+            "end_dry", "current", "dry", f"{sl} likely to end below normal",
+            e["probs"]["below"] >= END_PROB and not weak_end,
+            f"{e['probs']['below']:.0f}% chance of ending below normal; most likely {e['median_pct']:.0f}% of normal{what}",
+            f"A {END_PROB}% or higher chance of the season ending in the driest third, in scenarios built from the rest of past "
+            "seasons weighted towards similar ENSO years, where that method has done better than climatology.",
+            "model", _link("season", pcode, season, year),
+        ))
+        out.append(_sig(
+            "end_wet", "current", "wet", f"{sl} likely to end above normal",
+            e["probs"]["above"] >= END_PROB and not weak_end and st["category"] == 1,
+            f"{e['probs']['above']:.0f}% chance of ending above normal; {st['pct_of_normal']:.0f}% of normal so far",
+            f"Above normal so far and a {END_PROB}% or higher chance of ending in the wettest third. A wet season is not a flood "
+            "forecast: use EMI's short-range forecasts and warnings for floods.",
+            "model", _link("season", pcode, season, year),
+        ))
+    else:
+        why = "season over" if done else "not a main season here" if st is None or s["minor"] else "no scenarios"
+        out.append(_sig("end_dry", "current", "dry", f"{sl} likely to end below normal", None, why,
+                        "Applies while a main season is under way.", "model", _link("season", pcode, season, year)))
+        out.append(_sig("end_wet", "current", "wet", f"{sl} likely to end above normal", None, why,
+                        "Applies while a main season is under way.", "model", _link("season", pcode, season, year)))
+    out.append(_sig(
+        "wet_now", "observed", "wet", "Wet conditions now",
+        None if not main or early else (st["category"] == 1 and (spi3 is not None and spi3 >= SPI_WET or st["pct_of_normal"] >= 130)),
+        f"{st['pct_of_normal']:.0f}% of normal so far; SPI-3 {bulletin._signed(spi3)}" if st and spi3 is not None else "—",
+        "Rain so far in the wettest third and either SPI-3 at or above +1 or 130% of normal or more: soils are wet, so heavy "
+        "rain runs off more readily. Not a flood forecast.",
+        "observed", _link("season", pcode, season, year),
+    ))
+
+    # The next seasons --------------------------------------------------------
+    for r in b["outlook"]:
+        trk = tr.get(r["season"], {})
+        use = usefulness((r.get("skill") or {}).get("rpss"), trk.get("beforehand"))
+        lab = f"{_short(r['season'])} {r['year']}"
+        rule = (f"ENSO odds (NMME) favour a tercile at {LIKELY_MIN}% or more, and the method has shown skill here "
+                "(RPSS of 5% or more knowing the ENSO phase).")
+        val = (f"{r['probs']['below']:.0f}% below, {r['probs']['near']:.0f}% near, {r['probs']['above']:.0f}% above; {use['label'][0].lower() + use['label'][1:]}"
+               + (" (minor season here)" if r["minor"] else ""))
+        for kind, cat in (("dry", "below"), ("wet", "above")):
+            out.append(_sig(
+                f"next_{kind}_{r['season']}", "next", kind, f"{lab} odds favour {cat} normal",
+                None if r["minor"] else (r["favoured"] == cat and use["counts"]),
+                val, rule, "relationship", _link("enso-rainfall", pcode, r["season"]),
+            ) | {"season": r["season"], "year": r["year"], "use": use["key"]})
+    return out
+
+
+def _level(signals: list[dict]) -> dict:
+    n = sum(1 for x in signals if x["kind"] == "dry" and x["group"] in ("observed", "current") and x["met"])
+    key, label = next((k, lab) for lo, k, lab in LEVELS if n >= lo)
+    fwd = [x for x in signals if x["kind"] == "dry" and x["group"] == "next" and x["met"]]
+    wet = [x for x in signals if x["kind"] == "wet" and x["group"] in ("observed", "current") and x["met"]]
+    return {"key": key, "label": label, "dry_signals": n, "outlook_dry": len(fwd) > 0, "wet_watch": len(wet) > 0,
+            "rule": "The number of dry-stress signals met, already observed or for the rest of this season: none, watch at 1, "
+                    "elevated at 2–3, high at 4 or more. It sorts areas for attention; it is not a probability of harm."}
+
+
+# --------------------------------------------------------------------------
+# Actions
+
+
+def _lead(pcode: str, name: str, region_body: str, national: str) -> str:
+    return national if pcode == "ET" else f"{name} {region_body}, with {national}"
+
+
+ACTIONS = (
+    # key, sector, title, timing, lead weeks, owner (region body, national body), why, escalate, stand down
+    {
+        "key": "crop_monitoring", "sector": "Agriculture",
+        "title": "Step up crop-condition monitoring and extension visits in the driest zones",
+        "timing": "season", "lead_weeks": 0,
+        "owner": ("agriculture bureau", "the Ministry of Agriculture"),
+        "when": "the current main season is dry so far, started late or has more dry spells than usual",
+        "escalate": "Another dekad under half of normal, or the chance of the season ending below normal passing 50%.",
+        "stand_down": "Two dekads in a row at or above normal and the season so far back in the middle third.",
+    },
+    {
+        "key": "inputs", "sector": "Agriculture",
+        "title": "Prepare seed and input support (early-maturing, drought-tolerant varieties) for {next}",
+        "timing": "next", "lead_weeks": 8,
+        "owner": ("agriculture bureau", "the Ministry of Agriculture"),
+        "when": "the odds for {next} favour below normal with demonstrated skill, or the last main season ended dry after a year of deficit",
+        "escalate": "The next outlook still favours below normal, or the rains start late.",
+        "stand_down": "Updated EMI and ICPAC outlooks no longer favour below normal and household stocks are not depleted.",
+    },
+    {
+        "key": "water_points", "sector": "Water and livestock",
+        "title": "Inspect and repair water points; prepare water-trucking and fodder contingencies",
+        "timing": "next", "lead_weeks": 4,
+        "owner": ("water and energy bureau", "the Ministry of Water and Energy"),
+        "when": "a year-long deficit (SPI-12) or short-term drought on top of a dry season so far",
+        "escalate": "Water points reported failing, livestock body condition falling or water prices rising.",
+        "stand_down": "SPI-3 back above −1 and the next rains arriving on time.",
+    },
+    {
+        "key": "contingency", "sector": "Disaster risk management",
+        "title": "Update the drought contingency plan and check pre-positioned stocks",
+        "timing": "next", "lead_weeks": 6,
+        "owner": ("disaster risk management office", "the Ethiopian Disaster Risk Management Commission"),
+        "when": "concern is elevated or high, or the odds for {next} favour below normal with demonstrated skill",
+        "escalate": "Concern rising to high, or food-security assessments reporting deterioration.",
+        "stand_down": "Concern back to watch or none at two assessments in a row.",
+    },
+    {
+        "key": "health", "sector": "Health and WASH",
+        "title": "Strengthen surveillance for climate-sensitive diseases and safe-water measures",
+        "timing": "season", "lead_weeks": 0,
+        "owner": ("health bureau", "the Ministry of Health and the Ethiopian Public Health Institute"),
+        "when": "short-term drought (water scarcity) or wet conditions (water contamination, vector breeding) are present",
+        "escalate": "Surveillance showing rising cases; climate is one input alongside surveillance, not a forecast of cases.",
+        "stand_down": "Conditions back to normal and surveillance stable.",
+    },
+    {
+        "key": "drainage", "sector": "Disaster risk management",
+        "title": "Check drainage, flood-prone sites and access routes; follow EMI short-range warnings",
+        "timing": "season", "lead_weeks": 0,
+        "owner": ("disaster risk management office", "the Ethiopian Disaster Risk Management Commission"),
+        "when": "conditions are wet now or the season is likely to end above normal",
+        "escalate": "EMI heavy-rain or flood warnings for the area.",
+        "stand_down": "The season ending, or rain back to normal.",
+    },
+    {
+        "key": "outlooks", "sector": "Coordination",
+        "title": "Plan for {next} with local conditions and the latest EMI and ICPAC outlooks",
+        "timing": "next", "lead_weeks": 2,
+        "owner": ("sector bureaus", "the Ethiopian Meteorology Institute"),
+        "when": "an ENSO event is under way but the ENSO-only odds for {next} have not shown skill here",
+        "escalate": "EMI or ICPAC outlooks favouring below normal for {next}.",
+        "stand_down": "None: this is a standing step at each new outlook.",
+    },
+    {
+        "key": "harvest_water", "sector": "Opportunity",
+        "title": "Harvest and store water, conserve fodder and plan for good pasture",
+        "timing": "season", "lead_weeks": 0,
+        "owner": ("agriculture and water bureaus", "the Ministry of Agriculture"),
+        "when": "the season is wet now or likely to end above normal",
+        "escalate": "—",
+        "stand_down": "The benefit needs storage capacity and labour in place; it fades once the rains end.",
+        "opportunity": True,
+    },
+)
+
+
+def _triggers(sig: dict, lvl: dict, b: dict, nxt: tuple[str, int]) -> dict:
+    """Whether each action's trigger is met, and why."""
+    m = {k: bool(v["met"]) for k, v in sig.items()}
+    nk = f"next_dry_{nxt[0]}"
+    nxt_dry = m.get(nk, False)
+    nxt_row = next((r for r in b["outlook"] if r["season"] == nxt[0]), None)
+    nxt_main = nxt_row is not None and not nxt_row["minor"]
+    enso_on = bool(b["enso"] and b["enso"]["phase"] in ("El Niño", "La Niña"))
+    nxt_weak = nxt_row is not None and not nxt_row["minor"] and sig.get(nk, {}).get("use") == "none"
+    wet = m.get("wet_now") or m.get("end_wet")
+    dry_season = [k for k in ("season_dry", "onset_late", "dry_spells") if m.get(k)]
+    return {
+        "crop_monitoring": (bool(dry_season), [sig[k]["label"] for k in dry_season]),
+        "inputs": (nxt_main and (nxt_dry or (m.get("prev_dry") and m.get("spi12"))),
+                   [sig[k]["label"] for k in (nk, "prev_dry", "spi12") if m.get(k)]),
+        "water_points": (m.get("spi12") or (m.get("spi3") and m.get("season_dry")),
+                         [sig[k]["label"] for k in ("spi12", "spi3", "season_dry") if m.get(k)]),
+        "contingency": (lvl["key"] in ("elevated", "high") or nxt_dry,
+                        ([lvl["label"]] if lvl["key"] in ("elevated", "high") else []) + ([sig[nk]["label"]] if nxt_dry else [])),
+        "health": (m.get("spi3") or wet,
+                   [sig[k]["label"] for k in ("spi3", "wet_now", "end_wet") if m.get(k)]),
+        "drainage": (wet, [sig[k]["label"] for k in ("wet_now", "end_wet") if m.get(k)]),
+        "outlooks": (enso_on and nxt_weak, [f"{b['enso']['phase']} under way; {_short(nxt[0])} odds without demonstrated skill"]
+                     if enso_on and nxt_weak else []),
+        "harvest_water": (wet, [sig[k]["label"] for k in ("wet_now", "end_wet") if m.get(k)]),
+    }
+
+
+def _actions(b: dict, sig: dict, lvl: dict, today: date) -> list[dict]:
+    s = b["season"]
+    season, year = s["season"], s["year"]
+    _, end = season_dates(season, year)
+    nxt = next_season(season, year)
+    n_start, n_end = season_dates(*nxt)
+    nl = f"{_short(nxt[0])} {nxt[1]}"
+    sl = f"{_short(season)} {year}"
+    done = s["stats"] is not None and s["stats"]["complete"]
+    trig = _triggers(sig, lvl, b, nxt)
+    out = []
+    for a in ACTIONS:
+        met, why = trig[a["key"]]
+        if a["timing"] == "season":
+            if done or end < today:
+                met, why = False, []
+            last = end
+            window = f"Rest of {sl}, to {_day(end)}"
+        else:
+            last = n_start - timedelta(weeks=a["lead_weeks"])
+            window = f"{nl}, {_day(n_start)} to {_day(n_end)}"
+        days = (last - today).days
+        out.append({
+            "key": a["key"],
+            "sector": a["sector"],
+            "title": a["title"].format(next=nl),
+            "lead": _lead(b["pcode"], b["name"], *a["owner"]),
+            "trigger": a["when"].format(next=nl),
+            "met": bool(met),
+            "because": why,
+            "impact_window": window,
+            "last_useful": last.isoformat(),
+            "last_useful_label": _day(last),
+            "lead_weeks": a["lead_weeks"],
+            "days_left": days,
+            "timing": "past" if days < 0 else "soon" if days <= 21 else "open",
+            "escalate": a["escalate"].format(next=nl),
+            "stand_down": a["stand_down"].format(next=nl),
+            "opportunity": a.get("opportunity", False),
+        })
+    out.sort(key=lambda x: (not x["met"], x["opportunity"], x["days_left"]))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Building the record
+
+
+_cache: dict = {}
+
+
+def data_key() -> tuple:
+    return bulletin.data_key()
+
+
+def _prev_areas(season: str, year: int) -> dict[str, dict]:
+    """The season before this one, for Ethiopia and every region."""
+    ps, py = prev_season(season, year)
+    try:
+        ov = sp.overview(ps, py)
+    except sp.ProgressUnavailable:
+        return {}
+    out = {"ET": ov["ethiopia"]}
+    out.update({r["pcode"]: r for r in ov["regions"]})
+    return {k: {"stats": v["stats"], "minor": v["minor"], "season": ps, "year": py} for k, v in out.items()}
+
+
+def _track(pcode: str, seasons: set[str]) -> dict[str, dict]:
+    out = {}
+    for s in seasons:
+        try:
+            a = next((x for x in track_record.overview(s)["areas"] if x["pcode"] == pcode), None)
+        except Exception as exc:  # the record still stands without it
+            log.warning("Decision track record failed for %s: %s", s, exc)
+            a = None
+        if a:
+            out[s] = {"beforehand": (a["beforehand"] or {}).get("rpss"), "knowing": (a["knowing"] or {}).get("rpss")}
+    return out
+
+
+def _area_record(pcode: str, prev: dict, today: date) -> dict:
+    b = bulletin.bulletin(pcode)
+    tr = _track(pcode, {r["season"] for r in b["outlook"]})
+    signals = _signals(b, prev.get(pcode), tr, today)
+    lvl = _level(signals)
+    return {"bulletin": b, "signals": signals, "level": lvl, "track": tr}
+
+
+def _build(today: date) -> dict:
+    key = (data_key(), today)
+    if key not in _cache:
+        _cache.clear()
+        season, year = sp.current()
+        prev = _prev_areas(season, year)
+        areas = {"ET": _area_record("ET", prev, today)}
+        for r in regions._regions()["regions"]:
+            try:
+                areas[r["pcode"]] = _area_record(r["pcode"], prev, today)
+            except Exception as exc:  # one region failing leaves the rest
+                log.warning("Decision record failed for %s: %s", r["pcode"], exc)
+        _cache[key] = {"areas": areas}
+    return _cache[key]
+
+
+def _priorities(areas: dict) -> list[dict]:
+    meta = {r["pcode"]: r for r in regions._regions()["regions"]}
+    rows = []
+    for pcode, a in areas.items():
+        if pcode == "ET":
+            continue
+        b, lvl = a["bulletin"], a["level"]
+        met = [x for x in a["signals"] if x["met"] and x["group"] in ("observed", "current") and x["kind"] == "dry"]
+        rows.append({
+            "pcode": pcode,
+            "name": b["name"],
+            "small": meta.get(pcode, {}).get("cell_equivalents", 99) < regions.SMALL_CELLS,
+            "level": lvl["key"],
+            "level_label": lvl["label"],
+            "dry_signals": lvl["dry_signals"],
+            "outlook_dry": lvl["outlook_dry"],
+            "wet_watch": lvl["wet_watch"],
+            "main_season": b["season"]["stats"] is not None and not b["season"]["minor"],
+            "reasons": [x["label"] for x in met],
+            "short": [x["short"] for x in met],
+            "spi3": b["drought"]["spi3"],
+            "pct_of_normal": (b["season"]["stats"] or {}).get("pct_of_normal"),
+        })
+    rows.sort(key=lambda r: (-r["dry_signals"], not r["outlook_dry"], r["spi3"] if r["spi3"] is not None else 9))
+    for i, r in enumerate(rows):
+        r["rank"] = i + 1
+    return rows
+
+
+def _assessment(b: dict, today: date) -> dict:
+    """The dates a reader needs to judge how current the record is."""
+    from app.services.ocean import nmme_outlook
+
+    s = b["season"]
+    d = sp._data()
+    last = int(d["dek"][-1])
+    next_dekad = last + 1
+    dek_end = (sp.dekad_start(next_dekad + 1) - timedelta(days=1))
+    run = (nmme_outlook.load_outlook() or {}).get("run")
+    alert = (b["enso"] or {}).get("alert") or {}
+    updates = [{"what": f"Rainfall for {sp.dekad_label(next_dekad)}", "date": (dek_end + timedelta(days=CHIRPS_LATENCY_DAYS)).isoformat()}]
+    if run:
+        ry, rm = map(int, run.split("-"))
+        ny, nm = (ry + rm // 12, rm % 12 + 1)
+        updates.append({"what": f"NMME run {ny}-{nm:02d}", "date": date(ny, nm, NMME_DAY).isoformat()})
+    if alert.get("next_update"):
+        updates.append({"what": "NOAA ENSO discussion", "date": alert["next_update"]})
+    updates = sorted(updates, key=lambda u: u["date"])
+    for u in updates:
+        u["label"] = _day(date.fromisoformat(u["date"]))
+    nxt = next((u for u in updates if u["date"] >= today.isoformat()), updates[0])
+    return {
+        "generated": today.isoformat(),
+        "generated_label": _day(today),
+        "season": s["season"], "season_label": s["season_label"], "year": s["year"],
+        "observed_through": s["last_dekad"],
+        "observed_through_label": sp.dekad_label(last),
+        "final_through_label": sp.dekad_label(sp.dekad_index(*map(int, s["last_final_dekad"].split("-")))),
+        "preliminary": d["prelim_from"] is not None,
+        "drought_month": b["drought"]["month"],
+        "drought_month_label": bulletin._month(b["drought"]["month"]),
+        "oni": (b["enso"] or {}).get("oni"),
+        "noaa_issued": alert.get("issued"),
+        "noaa_status": alert.get("status"),
+        "nmme_run": run,
+        "updates": updates,
+        "next_review": nxt,
+    }
+
+
+def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict) -> list[dict]:
+    s, e = b["season"], b["season"].get("end")
+    noaa = f" ({asm['noaa_status']}, issued {asm['noaa_issued']})" if asm.get("noaa_status") else ""
+    rows = [{
+        "what": "Rain so far",
+        "status": "preliminary" if asm["preliminary"] else "final",
+        "label": "Preliminary" if asm["preliminary"] else "Final",
+        "text": f"CHIRPS final through {asm['final_through_label']}, preliminary after that, to {asm['observed_through_label']}. "
+                "Preliminary dekads are revised when the final data come out.",
+    }, {
+        "what": "Drought index",
+        "status": "final",
+        "label": "Final, a month behind",
+        "text": f"SPI from monthly CHIRPS, latest month {asm['drought_month_label']}.",
+    }]
+    if e and s["stats"] and not s["stats"]["complete"]:
+        good = e.get("rpss") is not None and e["rpss"] >= WEAK
+        rows.append({
+            "what": "How this season may end",
+            "status": "supported" if good else "weak",
+            "label": "Well supported" if good else "Weak at this point",
+            "text": (f"Scenario method's skill at this point of the season: RPSS {_pp(e['rpss'])} against climatology."
+                     if e.get("rpss") is not None else "Skill not known.") + " Most of the season is already observed, so this firms up as it goes.",
+        })
+    for r in b["outlook"]:
+        t = tr.get(r["season"], {})
+        use = usefulness((r.get("skill") or {}).get("rpss"), t.get("beforehand"))
+        k = t.get("knowing")
+        bf = t.get("beforehand")
+        rows.append({
+            "what": f"{_short(r['season'])} {r['year']} odds",
+            "status": {"some": "supported", "conditional": "weak", "none": "weak", "unknown": "missing"}[use["key"]],
+            "label": use["label"],
+            "text": (f"Track record, RPSS against climatology: {_pp(k)} knowing the ENSO phase" if k is not None else "No track record")
+                    + (f", {_pp(bf)} with ENSO forecast a month before the season" if bf is not None else "")
+                    + (f". NMME covers {r['covered']} only." if r["partial"] else ".")
+                    + " These are ENSO-based odds, not EMI's official outlook.",
+        })
+    rows += [{
+        "what": "People and assets exposed",
+        "status": "missing",
+        "label": "Missing",
+        "text": "No population, cropland, livestock or facility data are loaded. Missing data does not mean zero exposure.",
+    }, {
+        "what": "Impacts on the ground",
+        "status": "missing",
+        "label": "Not collected",
+        "text": "No reported impacts (crop condition, water points, prices, health) are collected here, and no impact model is "
+                "used. A rainfall deficit alone does not establish crop failure.",
+    }, {
+        "what": "Official outlooks",
+        "status": "missing",
+        "label": "Check separately",
+        "text": "EMI's and ICPAC's seasonal outlooks are not read in; compare with them before acting. NOAA's ENSO status is "
+                f"official{noaa}.",
+    }]
+    return rows
+
+
+EXPOSURE_NEEDED = (
+    {"layer": "Population", "use": "people in each priority area, as numbers and shares",
+     "candidates": "Central Statistics Service projections by woreda; WorldPop gridded population"},
+    {"layer": "Cropland and crop calendar", "use": "hectares of rain-fed crops at a sensitive growth stage",
+     "candidates": "Ministry of Agriculture crop calendars; ESA WorldCover cropland"},
+    {"layer": "Livestock and livelihood zones", "use": "herds and pastoral livelihoods depending on pasture and water",
+     "candidates": "FEWS NET livelihood zones; FAO Gridded Livestock of the World"},
+    {"layer": "Water points, health facilities, roads", "use": "assets and services at risk, and access constraints",
+     "candidates": "regional water and health bureaus; Humanitarian Data Exchange (HDX)"},
+)
+
+
+def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], actions: list[dict], useful: list[str], rank: str | None) -> str:
+    """Short plain text for an email or message."""
+    met = [x for x in signals if x["met"] and x["group"] in ("observed", "current")]
+    lines = [
+        f"{name} — decision record, {asm['generated_label']}",
+        f"{lvl['label']}" + (f" ({rank})" if rank else "") + f". Rainfall to {asm['observed_through_label']}"
+        + (" (latest dekads preliminary)" if asm["preliminary"] else "") + ".",
+    ]
+    if met:
+        lines.append("Signals: " + "; ".join(f"{x['label']} ({x['value']})" for x in met) + ".")
+    lines += useful
+    todo = [a for a in actions if a["met"]]
+    if todo:
+        lines.append("Actions to consider:")
+        lines += [f"- {a['title']} (suggested lead: {a['lead']}; last useful date {a['last_useful_label']})" for a in todo]
+    lines.append("Not included: population, cropland and livestock exposure; reported impacts. Concern level counts rainfall "
+                 "signals; it is not a probability of harm.")
+    lines.append(f"Next review: {asm['next_review']['label']} ({asm['next_review']['what']}).")
+    return "\n".join(lines)
+
+
+def decision(pcode: str = "ET", today: date | None = None) -> dict:
+    """The decision record for Ethiopia ('ET') or a region."""
+    today = today or date.today()
+    if pcode != "ET" and not any(r["pcode"] == pcode for r in regions._regions()["regions"]):
+        raise DecisionUnavailable(f"Unknown region '{pcode}'.")
+    built = _build(today)
+    a = built["areas"].get(pcode)
+    if a is None:
+        raise DecisionUnavailable(f"No decision record for '{pcode}'.")
+    b, signals, lvl, tr = a["bulletin"], a["signals"], a["level"], a["track"]
+    sig = {x["key"]: x for x in signals}
+    asm = _assessment(b, today)
+    actions = _actions(b, sig, lvl, today)
+    pri = _priorities(built["areas"])
+    mine = next((r for r in pri if r["pcode"] == pcode), None)
+    rank = f"{bulletin._ordinal(mine['rank'])} of {len(pri)} regions by dry-stress signals" if mine else None
+    counts = {k: sum(r["level"] == k for r in pri) for _, k, _ in LEVELS}
+    if pcode == "ET":
+        rank = ", ".join(f"{n} {lab.lower() if k != 'none' else 'without a dry-stress signal'}"
+                         for _, k, lab in LEVELS if (n := counts[k])) + f" among the {len(pri)} regions"
+
+    outlooks = []
+    for r in b["outlook"]:
+        t = tr.get(r["season"], {})
+        use = usefulness((r.get("skill") or {}).get("rpss"), t.get("beforehand"))
+        outlooks.append({
+            **r, "usefulness": use, "track": t,
+            "message": usefulness_message(r, use, b["name"]),
+        })
+
+    try:
+        from app.services import alerts as alerts_service
+
+        changes = alerts_service.alerts(None if pcode == "ET" else pcode, limit=6)["entries"]
+    except Exception as exc:  # the record still stands without it
+        log.warning("Decision changes failed: %s", exc)
+        changes = []
+
+    s = b["season"]
+    st = s["stats"]
+    prev_sig = sig.get("prev_dry")
+    timelines = [
+        {"key": "observed", "title": "Already observed",
+         "sub": f"{prev_sig['label'].split(' ended')[0] + ' and ' if prev_sig else ''}{_short(s['season'])} {s['year']} so far, "
+                f"drought to {asm['drought_month_label']}"},
+        {"key": "current", "title": f"Rest of {_short(s['season'])} {s['year']}",
+         "sub": "season over" if st and st["complete"] else f"to {_day(season_dates(s['season'], s['year'])[1])}"},
+        {"key": "next", "title": "Next seasons",
+         "sub": ", ".join(f"{_short(r['season'])} {r['year']}" for r in b["outlook"]) or "no NMME outlook"},
+    ]
+    meta = next((r for r in regions._regions()["regions"] if r["pcode"] == pcode), None)
+    small = bool(meta and meta.get("cell_equivalents", 99) < regions.SMALL_CELLS)
+
+    return {
+        "pcode": pcode,
+        "name": b["name"],
+        "small": small,
+        "assessment": asm,
+        "level": lvl,
+        "rank": rank,
+        "level_counts": counts,
+        "headline": _headline(b["name"], lvl, signals),
+        "timelines": timelines,
+        "signals": signals,
+        "outlooks": outlooks,
+        "actions": actions,
+        "priorities": pri,
+        "exposure": {
+            "status": "missing",
+            "text": "No exposure layers are loaded yet, so this record cannot say how many people, hectares, animals or "
+                    "facilities are in the priority areas, and regions are ranked by signals, not by people exposed. "
+                    "People living in a priority area are not all affected, and missing data does not mean zero exposure.",
+            "needed": list(EXPOSURE_NEEDED),
+        },
+        "confidence": _confidence(b, signals, tr, asm),
+        "changes": changes,
+        "brief": _brief(b["name"], asm, lvl, signals, actions, [o["message"] for o in outlooks[:1]], rank),
+        "resolution_note": RESOLUTION_NOTE,
+        "source_types": SOURCE_TYPES,
+        "regions": b["regions"],
+        "enso": b["enso"],
+    }
+
+
+def _headline(name: str, lvl: dict, signals: list[dict]) -> str:
+    met = [x["label"] for x in signals if x["met"] and x["kind"] == "dry" and x["group"] in ("observed", "current")]
+    wet = [x["label"] for x in signals if x["met"] and x["kind"] == "wet" and x["group"] in ("observed", "current")]
+    if met:
+        head = f"{name}: {lvl['label'].lower()} — {'; '.join(met)}"
+    else:
+        head = f"{name}: no dry-stress signal"
+    if wet:
+        head += f"{'; ' if met else ' — '}wet watch: {'; '.join(wet)}"
+    return head[0].upper() + head[1:]
+
+
+def prewarm() -> None:
+    """Build every area's record once. Never raises."""
+    try:
+        decision("ET")
+    except Exception as exc:  # pragma: no cover - logged, computed on demand
+        log.warning("Decision prewarm failed: %s", exc)

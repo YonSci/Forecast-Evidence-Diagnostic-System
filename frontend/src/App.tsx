@@ -15,6 +15,7 @@ import { SeasonProgress } from "./pages/dashboard/SeasonProgress";
 import { Onset } from "./pages/dashboard/Onset";
 import { Alerts } from "./pages/dashboard/Alerts";
 import { DrySpells } from "./pages/dashboard/DrySpells";
+import { Decisions } from "./pages/dashboard/Decisions";
 import { TrackRecord } from "./pages/dashboard/TrackRecord";
 import { feedUrl } from "./api/alerts";
 import { Briefing } from "./pages/Briefing";
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/bulletin" element={<Bulletin />} />
           <Route path="/dashboard" element={<Dashboard />}>
             <Route index element={<Navigate to="anomaly" replace />} />
+            <Route path="decisions" element={<Decisions />} />
             <Route path="anomaly" element={<AnomalyEvidence />} />
             <Route path="atmospheric" element={<AtmosphericEvidence />} />
             <Route path="oceanic" element={<OceanicEvidence />} />

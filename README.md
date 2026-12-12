@@ -214,6 +214,24 @@ a season-by-season strip, RPSS maps and a reliability table. For Kiremt over Eth
 the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
 times.
 
+**Decisions** (Decisions tab; `GET /api/decision?region=`; `app/services/decision.py`) — what the
+evidence on the other tabs means for preparedness in Ethiopia or one region. Dry- and wet-stress
+signals in three timelines: already observed (the last season's total, the season so far, onset, dry
+spells, SPI-3 and SPI-12), the rest of this season (the end-of-season scenarios) and the next seasons
+(the ENSO-based odds from NMME), each with its rule, value and source type (observed, platform model
+estimate, historical ENSO relationship, official agency). The concern level counts the dry signals
+met now (watch at 1, elevated at 2–3, high at 4 or more): it sorts regions for attention and is not a
+probability of harm. Forecast usefulness comes from the track record: no demonstrated skill when even
+knowing the ENSO phase gave an RPSS under 5 %, skill only if ENSO is forecast right when the odds a
+month before did not reach it, otherwise some skill. Suggested actions (crop monitoring, input
+support, water points, contingency plans, health surveillance, drainage, outlook coordination, water
+harvesting) each carry a suggested lead institution, trigger, impact window, last useful date (season
+end, or an assumed lead time before the next season), escalation and stand-down rules; triggers and
+lead times are assumptions to agree with the implementing institutions, and progress recorded on the
+page stays in the browser. No population, cropland, livestock or facility data are loaded, so the
+record states that gap rather than ranking by people exposed. Also: assessment dates and the next
+review, the latest alerts, copyable brief text and a CSV of the actions.
+
 **Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
 `app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
 rule; from the season's first dekad where the rains are usually already under way). A dekad is dry

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
+import { Pill } from "../ui/Pill";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { OutlookPhaseKey, RainOutlook, RainSeason } from "../../api/rainfall";
 import type { GridResponse, OverlayInfo } from "../../api/types";
@@ -308,10 +309,27 @@ export function RainfallOutlook() {
             </div>
           </div>
 
+          {lowSkill && (
+            <div className="rain-outlook-warn rain-outlook-usefulness" role="note">
+              <b>Forecast usefulness: no demonstrated skill for {seasonShort} across Ethiopia.</b>{" "}
+              {usingNmme && w.el_nino >= 80
+                ? `El Niño is strongly indicated (${w.el_nino}% in NMME), but`
+                : usingNmme && w.la_nina >= 80
+                  ? `La Niña is strongly indicated (${w.la_nina}% in NMME), but`
+                  : "Whatever the ENSO odds,"}{" "}
+              the ENSO-only method has not demonstrated reliable rainfall prediction for {seasonShort} across Ethiopia as a whole (past
+              skill {sk ? `${signed(sk.rpss * 100, 0)}%` : "–"} against climatology). Prepare using local conditions, sector vulnerability
+              and the latest EMI and ICPAC outlooks, and revise priorities as new evidence becomes available. Local skill differs: switch
+              the map to <i>Past skill</i>, or see what this means for each region in the{" "}
+              <Link to="/dashboard/decisions">Decisions tab</Link>.
+            </div>
+          )}
+
           <div className="rain-outlook-summary">
             <div className="rain-outlook-eth">
               <div className="rain-outlook-eth-head">
-                Ethiopia average, {target}: <b>{likelyText(eth)}</b>
+                Ethiopia average, {target}: <b>{likelyText(eth)}</b>{" "}
+                <Pill tone="outline" small>{usingNmme ? "Historical ENSO relationship, NMME odds" : "Scenario: your ENSO odds"}</Pill>
               </div>
               <TercileBar t={eth} />
               <TercileLegend />
@@ -332,13 +350,6 @@ export function RainfallOutlook() {
             </div>
           </div>
 
-          {lowSkill && (
-            <div className="rain-outlook-warn" role="note">
-              <b>Weak link.</b> In past {seasonShort} seasons, knowing the ENSO phase gave little or no skill for Ethiopia as a whole,
-              so treat this map as close to climatology and lean on the official outlooks. Switch the map to <i>Past skill</i> to see
-              the places where it did help.
-            </div>
-          )}
 
           <AnomalyLeafletMap
             showRegions

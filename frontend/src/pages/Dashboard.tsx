@@ -3,6 +3,7 @@ import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { ApiHealthBanner } from "../components/ui/ApiHealthBanner";
 
 const TABS: { to: string; label: string; icon: string }[] = [
+  { to: "decisions", label: "Decisions", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
   { to: "anomaly", label: "Anomaly Evidence", icon: '<path d="M12 3v11"/><path d="M7 9l5 5 5-5"/><path d="M5 21h14"/>' },
   { to: "atmospheric", label: "Atmospheric Evidence", icon: '<path d="M3 10c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/><path d="M3 16c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/>' },
   { to: "oceanic", label: "Oceanic Evidence", icon: '<path d="M2 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6-1"/><circle cx="17" cy="6" r="3"/>' },

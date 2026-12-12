@@ -99,7 +99,8 @@ export function Alerts() {
           <p className="sub">
             What has changed, newest first: ENSO starting, strengthening or ending, NOAA’s latest ENSO status, each new NMME outlook, a
             season’s rain so far falling into the driest third, rains starting late and dry spells, for Ethiopia or one region. Follow it in any feed
-            reader with the Atom feed.
+            reader with the Atom feed. For what they mean for preparedness, see the{" "}
+            <Link to={`/dashboard/decisions${region ? `?region=${region}` : ""}`}>Decisions tab</Link>.
           </p>
         </div>
       </div>

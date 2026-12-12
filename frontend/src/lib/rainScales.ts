@@ -101,3 +101,11 @@ export const RARITY_SCALE: BinScale = {
   colors: [SPELL_HEX.not_started, SPELL_HEX.none, BROWN[0], BROWN[1], BROWN[2]],
   signed: true,
 };
+
+/** Decision concern level, one hue light to dark (BrBG browns); always shown with its label. */
+export const LEVEL_HEX: Record<"none" | "watch" | "elevated" | "high", string> = {
+  none: "var(--level-none)", // #f6f1e4 light, a muted dark step in dark mode (global.css)
+  watch: BROWN[2],
+  elevated: BROWN[1],
+  high: BROWN[0],
+};
