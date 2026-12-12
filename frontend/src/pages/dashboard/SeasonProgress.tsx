@@ -1,22 +1,22 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { RainSeason } from "../../api/rainfall";
-import type { ProgressArea, ProgressSeries, ProgressStats, SeasonProgress as Progress } from "../../api/seasonProgress";
+import type { EndOutlook, ProgressArea, ProgressSeries, ProgressStats, SeasonProgress as Progress } from "../../api/seasonProgress";
 import { dekadText, TERCILE_NAME } from "../../api/seasonProgress";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
-import { TercileLegend } from "../../components/outlook/RainfallOutlook";
+import { LikelyLegend, TercileBar, TercileLegend } from "../../components/outlook/RainfallOutlook";
 import { SeasonOutcomes, SeasonProgressChart } from "../../components/season/SeasonProgressChart";
 import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
-import { DRY_HEX, OUTLOOK_NEAR_HEX, RAIN_PCT_SCALE, WET_HEX } from "../../lib/rainScales";
+import { DRY_HEX, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, RAIN_PCT_SCALE, WET_HEX } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 
-type Layer = "pct" | "tercile";
+type Layer = "pct" | "tercile" | "end";
 const TERCILE_SCALE: BinScale = { edges: [-0.5, 0.5], colors: [DRY_HEX, OUTLOOK_NEAR_HEX, WET_HEX], signed: true };
 const TERCILE_HEX: Record<string, string> = { "-1": DRY_HEX, "0": OUTLOOK_NEAR_HEX, "1": WET_HEX };
 
@@ -37,6 +37,35 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
+/** "96% likely above normal" for the favoured (or most likely) category. */
+function oddsText(e: EndOutlook): string {
+  const [k, v] = (Object.entries(e.probs) as [keyof EndOutlook["probs"], number][]).sort((a, b) => b[1] - a[1])[0];
+  return `${v}% chance of ending ${k} normal`;
+}
+
+function skillText(rpss: number | null): string {
+  if (rpss == null) return "";
+  if (rpss < 0.05) return "at this point of the season the method has done no better than climatology here";
+  return `past skill at this point: RPSS ${signed(rpss, 2)} (1 = perfect, 0 = no better than climatology)`;
+}
+
+/** The end-of-season odds for one place: bar, likely range and skill. */
+function EndBox({ e, n, nSame, enso, seasonShort }: { e: EndOutlook; n: number; nSame: number; enso: string | null; seasonShort: string }) {
+  return (
+    <div className="season-outcomes">
+      <p>
+        <b>How the season may end:</b> most likely at <b>{e.median_pct}%</b> of normal ({e.p10_pct}–{e.p90_pct}% in 8 of 10 scenarios), a{" "}
+        {oddsText(e)}.
+      </p>
+      <TercileBar t={e.probs} />
+      <p className="hint">
+        Scenarios: the rain so far plus the rest of each of the {n} past {seasonShort} seasons, weighted towards the {nSame}{" "}
+        {enso ?? "same-phase"} seasons; {skillText(e.rpss)}.
+      </p>
+    </div>
+  );
+}
+
 function Tile({ value, label, hex }: { value: string; label: string; hex?: string }) {
   return (
     <div className="rain-stat">
@@ -46,6 +75,17 @@ function Tile({ value, label, hex }: { value: string; label: string; hex?: strin
       </div>
       <div className="rain-stat-label">{label}</div>
     </div>
+  );
+}
+
+function EndCell({ o }: { o: EndOutlook }) {
+  const [k, v] = (Object.entries(o.probs) as [keyof EndOutlook["probs"], number][]).sort((a, b) => b[1] - a[1])[0];
+  const hex = k === "below" ? DRY_HEX : k === "above" ? WET_HEX : OUTLOOK_NEAR_HEX;
+  return (
+    <>
+      <i className="season-cat-dot" style={{ background: hex }} /> {k} {v}%
+      {o.rpss != null && o.rpss < 0.05 && <span className="hint"> · no skill</span>}
+    </>
   );
 }
 
@@ -68,11 +108,13 @@ function CatCell({ c }: { c: number | null | undefined }) {
 export function SeasonProgress() {
   const [season, setSeason] = useState<RainSeason | null>(null); // null = the current one
   const [year, setYear] = useState<number | null>(null); // null = the latest
-  const [layer, setLayer] = useState<Layer>("pct");
+  const [layerPick, setLayer] = useState<Layer>("pct");
   const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>({});
 
   const ov = useFetch<Progress>("/api/rainfall/season-progress", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
+  // "Likely end" only exists while a season is under way.
+  const layer: Layer = layerPick === "end" && !p?.end ? "pct" : layerPick;
   const ser = useFetch<ProgressSeries>(p ? "/api/rainfall/season-progress/series" : null, p
     ? {
         season: p.season,
@@ -86,14 +128,30 @@ export function SeasonProgress() {
 
   const overlay: OverlayInfo | null = useMemo(() => {
     if (!p) return null;
-    const vals = layer === "pct" ? p.anom_pct : p.category;
-    return { available: true, url: renderRaster(vals, p.lats, p.lons, p.bounds, layer === "pct" ? RAIN_PCT_SCALE : TERCILE_SCALE, 10), bounds: p.bounds, unit: "%" };
+    if (layer === "end" && p.end) {
+      return { available: true, url: renderRaster(p.end.likely, p.lats, p.lons, p.bounds, OUTLOOK_SCALE, 10), bounds: p.bounds, unit: "%" };
+    }
+    const vals = layer === "tercile" ? p.category : p.anom_pct;
+    return { available: true, url: renderRaster(vals, p.lats, p.lons, p.bounds, layer === "tercile" ? TERCILE_SCALE : RAIN_PCT_SCALE, 10), bounds: p.bounds, unit: "%" };
   }, [p, layer]);
+  const endLayer = layer === "end" && !!p?.end;
+  const endHover = useCallback(
+    (_v: number, i: number, j: number) => {
+      const so = p?.anom_pct[i]?.[j];
+      const lk = p?.end?.likely[i]?.[j];
+      const med = p?.end?.median_anom_pct[i]?.[j];
+      const end = lk == null ? "no category favoured" : lk < 0 ? `below normal favoured (${-lk}%)` : lk > 0 ? `above normal favoured (${lk}%)` : "near normal favoured";
+      return `End: ${end}${med != null ? `, likely ${signed(med, 0)}%` : ""}${so != null ? ` · so far ${signed(so, 0)}%` : ""}`;
+    },
+    [p],
+  );
   // Hover shows the % vs normal on either layer.
   const grid: GridResponse | null = useMemo(() => (p ? { lats: p.lats, lons: p.lons, values: p.anom_pct, unit: "% vs normal" } : null), [p]);
 
   const seasonShort = p ? RAIN_SEASONS.find((x) => x.key === p.season)!.short : "";
   const e = p?.ethiopia.stats ?? null;
+  const endE = p?.end?.areas[0] ?? null;
+  const endOf = (r: ProgressArea) => (p?.end ? p.end.areas[1 + p.regions.indexOf(r)] ?? null : null);
   const prelimDekads = p && p.prelim_from != null ? p.reached - p.prelim_from : 0;
   const rows = useMemo(
     () => [...(p?.regions ?? [])].sort((a, b) => (a.stats?.anom_pct ?? 1e9) - (b.stats?.anom_pct ?? 1e9)),
@@ -146,6 +204,7 @@ export function SeasonProgress() {
           <div className="scope-toggle">
             <button className={layer === "pct" ? "active" : ""} aria-pressed={layer === "pct"} onClick={() => setLayer("pct")}>% of normal</button>
             <button className={layer === "tercile" ? "active" : ""} aria-pressed={layer === "tercile"} onClick={() => setLayer("tercile")}>Below / near / above</button>
+            {p?.end && <button className={layer === "end" ? "active" : ""} aria-pressed={layer === "end"} onClick={() => setLayer("end")}>Likely end</button>}
           </div>
         </div>
       </div>
@@ -169,11 +228,18 @@ export function SeasonProgress() {
                   : Ethiopia&apos;s rainy-season areas {e.complete ? "had" : "have had"} <b>{e.mm} mm</b>, <b>{e.pct_of_normal}%</b> of the{" "}
                   {e.normal_mm} mm {e.complete ? "of a normal season" : "that normally falls by now"} — <b>{TERCILE_NAME[String(e.category)]}</b>
                   {rankText(e) && <>, {rankText(e)}</>}.
-                  {!e.complete && e.projected_pct_of_normal != null && (
+                  {!e.complete && endE ? (
                     <>
-                      {" "}If the rest of the season brings its normal {e.remaining_normal_mm} mm, it ends at about <b>{e.projected_pct_of_normal}%</b> of
-                      normal.
+                      {" "}Most likely end: <b>{endE.median_pct}%</b> of normal ({endE.p10_pct}–{endE.p90_pct}% in 8 of 10 scenarios), a{" "}
+                      <b>{oddsText(endE)}</b>.
                     </>
+                  ) : (
+                    !e.complete && e.projected_pct_of_normal != null && (
+                      <>
+                        {" "}If the rest of the season brings its normal {e.remaining_normal_mm} mm, it ends at about <b>{e.projected_pct_of_normal}%</b> of
+                        normal.
+                      </>
+                    )
                   )}
                 </>
               ) : (
@@ -190,7 +256,11 @@ export function SeasonProgress() {
                   <Tile value={`${e.season_normal_mm} mm`} label="the season's normal total" />
                 ) : (
                   <>
-                    <Tile value={`${e.projected_pct_of_normal}%`} label="at the end, if the rest of the season is normal" />
+                    {endE ? (
+                      <Tile value={`${endE.median_pct}%`} label={`likely end of season (${endE.p10_pct}–${endE.p90_pct}%); ${oddsText(endE)}`} />
+                    ) : (
+                      <Tile value={`${e.projected_pct_of_normal}%`} label="at the end, if the rest of the season is normal" />
+                    )}
                     <Tile
                       value={e.needed_for_normal_mm ? `${e.needed_for_normal_mm} mm` : "reached"}
                       label={e.needed_for_normal_mm ? `still needed for a normal season${e.needed_for_normal_pct != null ? ` (${e.needed_for_normal_pct}% of the rest's normal)` : ""}` : "the season's normal total"}
@@ -210,12 +280,21 @@ export function SeasonProgress() {
                 height={500}
                 hideLegend
                 signedValues
+                hoverFormat={endLayer ? endHover : undefined}
                 onMapClick={(lat, lon) => setPlace({ lat, lon })}
                 marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
                 emptyReason="No map for this season."
               />
               <div className="leaflet-map-card" style={{ marginTop: 10 }}>
-                {layer === "pct" ? (
+                {endLayer ? (
+                  <>
+                    <LikelyLegend />
+                    <p className="hint" style={{ margin: "6px 0 0" }}>
+                      From the rain so far and the rest of past seasons, weighted towards {p.end!.enso ?? "same-phase"} years. On past seasons
+                      the method beats climatology at this point over {p.end!.skill_area_pct}% of the rainy area.
+                    </p>
+                  </>
+                ) : layer === "pct" ? (
                   <BinnedLegend scale={RAIN_PCT_SCALE} title={`Rainfall so far vs normal for the same dekads (${p.base}), %; within ±10% pale`} format={(v) => `${signed(v, 0)}%`} />
                 ) : (
                   <TercileLegend />
@@ -267,6 +346,7 @@ export function SeasonProgress() {
                     </p>
                   )}
                   <SeasonProgressChart s={s} />
+                  {s.end && <EndBox e={s.end} n={s.end.n_past} nSame={s.end.n_same_phase} enso={s.end.enso} seasonShort={seasonShort} />}
                   {s.outcomes && <SeasonOutcomes o={s.outcomes} seasonShort={seasonShort} through={s.through} />}
                   {s.stats?.complete && <p className="hint">This season is over: pick the current year to see one under way.</p>}
                 </>
@@ -288,7 +368,8 @@ export function SeasonProgress() {
                   <th className="num">% of normal</th>
                   <th>Tercile</th>
                   <th className="num">Rank (driest = 1)</th>
-                  {!e?.complete && <th className="num">If the rest is normal</th>}
+                  {!e?.complete && <th className="num">Likely end</th>}
+                  {!e?.complete && <th>End of season</th>}
                 </tr>
               </thead>
               <tbody>
@@ -306,10 +387,11 @@ export function SeasonProgress() {
                         <td className="num">{r.stats.pct_of_normal}%</td>
                         <td><CatCell c={r.stats.category} /></td>
                         <td className="num">{r.stats.rank_driest} of {r.stats.of}</td>
-                        {!e?.complete && <td className="num">{r.stats.projected_pct_of_normal ?? "–"}%</td>}
+                        {!e?.complete && <td className="num">{endOf(r)?.median_pct ?? r.stats.projected_pct_of_normal ?? "–"}%</td>}
+                        {!e?.complete && <td>{endOf(r) ? <EndCell o={endOf(r)!} /> : <span className="hint">–</span>}</td>}
                       </>
                     ) : (
-                      <td colSpan={e?.complete ? 5 : 6} className="hint">Not a {seasonShort} rainy area</td>
+                      <td colSpan={e?.complete ? 5 : 7} className="hint">Not a {seasonShort} rainy area</td>
                     )}
                   </tr>
                 ))}

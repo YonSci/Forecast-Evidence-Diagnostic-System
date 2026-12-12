@@ -18,6 +18,8 @@ type Row = {
   normal: number | null;
   final: number | null;
   prelim: number | null;
+  fan: [number, number] | null;
+  likely: number | null;
   [analog: `a${number}`]: number | null;
 };
 
@@ -28,6 +30,7 @@ type Row = {
  */
 export function SeasonProgressChart({ s }: { s: ProgressSeries }) {
   const pf = s.prelim_from;
+  const end = s.end;
   const rows: Row[] = useMemo(
     () =>
       s.dekads.map((label, k) => {
@@ -42,15 +45,24 @@ export function SeasonProgressChart({ s }: { s: ProgressSeries }) {
           // one from the dekad before it, so the two join.
           final: pf == null || k < pf ? v : null,
           prelim: pf != null && k >= pf - 1 ? v : null,
+          fan: null,
+          likely: null,
         };
+        if (end && k >= end.from) {
+          const i = k - end.from;
+          const a = end.p10[i];
+          const b = end.p90[i];
+          row.fan = a != null && b != null ? [a, b] : null;
+          row.likely = end.p50[i] ?? null;
+        }
         for (const a of s.analogs) row[`a${a.year}`] = a.values[k] ?? null;
         return row;
       }),
-    [s, pf],
+    [s, pf, end],
   );
   const last = s.dekads.length - 1;
   // Round y ticks: 0 up to the record high in steps of 25, 50, 100 or 200 mm.
-  const top = Math.max(1, ...s.max.map((v) => v ?? 0), ...s.this_year.map((v) => v ?? 0));
+  const top = Math.max(1, ...s.max.map((v) => v ?? 0), ...s.this_year.map((v) => v ?? 0), ...(end?.p90 ?? []).map((v) => v ?? 0));
   const step = [25, 50, 100, 200, 250, 500].find((x) => top / x <= 6) ?? 1000;
   const yTicks = Array.from({ length: Math.ceil(top / step) + 1 }, (_, i) => i * step);
   const ticks = s.dekads.filter((d) => d.startsWith("1–"));
@@ -83,6 +95,8 @@ export function SeasonProgressChart({ s }: { s: ProgressSeries }) {
               }
             />
           ))}
+          {end && <Area dataKey="fan" stroke="none" fill={THIS_YEAR} fillOpacity={0.16} isAnimationActive={false} activeDot={false} />}
+          {end && <Line dataKey="likely" stroke={THIS_YEAR} strokeWidth={1.5} strokeDasharray="1 3" strokeLinecap="round" dot={false} activeDot={false} isAnimationActive={false} />}
           <Line dataKey="normal" stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
           <Line dataKey="final" stroke={THIS_YEAR} strokeWidth={2.5} dot={{ r: 2.5, fill: THIS_YEAR, strokeWidth: 0 }} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls={false} />
           <Line dataKey="prelim" stroke={THIS_YEAR} strokeWidth={2.5} strokeDasharray="4 3" dot={{ r: 2.5, fill: THIS_YEAR, strokeWidth: 0 }} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls={false} />
@@ -105,6 +119,9 @@ export function SeasonProgressChart({ s }: { s: ProgressSeries }) {
                       {pf != null && r.k >= pf && <span className="hint"> (preliminary)</span>}
                     </div>
                   )}
+                  {r.fan && r.k > (end?.from ?? Infinity) && (
+                    <div>Likely by then: <b>{r.likely} mm</b> <span className="hint">({r.fan[0]}–{r.fan[1]} in 8 of 10 scenarios)</span></div>
+                  )}
                   <div>Normal: {r.normal ?? "–"} mm{r.band && <span className="hint"> · middle third {r.band[0]}–{r.band[1]}</span>}</div>
                   {r.range && <div className="hint">Record: {r.range[0]}–{r.range[1]} mm</div>}
                   {s.analogs.map((a) => (
@@ -122,6 +139,7 @@ export function SeasonProgressChart({ s }: { s: ProgressSeries }) {
         <span><i style={{ background: BAND_FILL, opacity: 0.35 }} /> Near normal (middle third)</span>
         <span><i style={{ background: RANGE_FILL }} /> Driest to wettest since 1981</span>
         {s.analogs.length > 0 && <span><i style={{ background: "var(--muted)", height: 2 }} /> Closest past seasons</span>}
+        {end && <span><i style={{ background: THIS_YEAR, opacity: 0.16 }} /> Likely rest of the season (8 in 10 scenarios; dotted: median)</span>}
       </div>
     </div>
   );

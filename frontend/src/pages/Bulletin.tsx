@@ -144,7 +144,11 @@ export function Bulletin() {
                     <div className="rain-stats bulletin-stats">
                       <div className="rain-stat"><div className="rain-stat-value">{st.pct_of_normal}%</div><div className="rain-stat-label">of normal ({st.mm} of {st.normal_mm} mm)</div></div>
                       <div className="rain-stat"><div className="rain-stat-value">{st.rank_driest} of {st.of}</div><div className="rain-stat-label">from the driest {st.complete ? "season" : "start"}</div></div>
-                      {!st.complete && <div className="rain-stat"><div className="rain-stat-value">{st.projected_pct_of_normal}%</div><div className="rain-stat-label">at the end if the rest is normal</div></div>}
+                      {!st.complete && (s.end ? (
+                        <div className="rain-stat"><div className="rain-stat-value">{s.end.median_pct}%</div><div className="rain-stat-label">likely end ({s.end.p10_pct}–{s.end.p90_pct}%)</div></div>
+                      ) : (
+                        <div className="rain-stat"><div className="rain-stat-value">{st.projected_pct_of_normal}%</div><div className="rain-stat-label">at the end if the rest is normal</div></div>
+                      ))}
                     </div>
                     {ps ? <SeasonProgressChart s={ps} /> : <p className="hint">Loading…</p>}
                   </>

@@ -2,7 +2,7 @@
 // (backend/app/services/rainfall/bulletin.py).
 import type { OnsetAreaStats } from "./onset";
 import type { RainSeason } from "./rainfall";
-import type { ProgressOutcomes, ProgressStats } from "./seasonProgress";
+import type { EndOutlook, ProgressOutcomes, ProgressStats } from "./seasonProgress";
 
 export interface BulletinOutlook {
   season: RainSeason;
@@ -41,6 +41,7 @@ export interface Bulletin {
     minor: boolean;
     stats: ProgressStats | null;
     outcomes: ProgressOutcomes | null;
+    end: EndOutlook | null;
   };
   onset: (OnsetAreaStats & { rule: string }) | null;
   drought: { month: string; spi3: number | null; spi12: number | null; pct_in_drought: number | null; pct_in_drought_12: number | null };

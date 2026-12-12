@@ -106,6 +106,10 @@ def _season_section(pcode: str) -> dict:
     if area is None:
         raise BulletinUnavailable(f"Unknown region '{pcode}'.")
     st = area.get("stats")
+    end = None
+    if ov.get("end") and st:
+        a = 0 if pcode == "ET" else 1 + ov["regions"].index(area)
+        end = ov["end"]["areas"][a]
     out = None
     if st and not st["complete"] and pcode == "ET":
         out = ov.get("outcomes")
@@ -117,7 +121,7 @@ def _season_section(pcode: str) -> dict:
         "prelim_from": ov["prelim_from"], "last_final_dekad": ov["last_final_dekad"], "last_dekad": ov["last_dekad"],
         "enso": ov["enso"], "name": area["name"],
         "rainy_share_pct": area.get("rainy_share_pct"), "minor": area.get("minor", False),
-        "stats": st, "outcomes": out,
+        "stats": st, "outcomes": out, "end": end,
     }
 
 
@@ -244,6 +248,21 @@ def _outcome_message(s: dict) -> str | None:
     )
 
 
+def _end_message(s: dict) -> str | None:
+    e = s.get("end")
+    if not e:
+        return None
+    k = max(e["probs"], key=e["probs"].get)
+    text = (
+        f"How the season may end: a {e['probs'][k]:.0f}% chance of ending {k} normal, most likely at "
+        f"{e['median_pct']:.0f}% of normal ({e['p10_pct']:.0f}–{e['p90_pct']:.0f}% in 8 of 10 scenarios built from the rest of past "
+        f"seasons, weighted towards {s['enso'] or 'similar'} years)."
+    )
+    if e.get("rpss") is not None and e["rpss"] < WEAK_SKILL:
+        text += " At this point of the season the method has done no better than climatology here."
+    return text
+
+
 def _onset_message(o: dict | None, s: dict) -> str | None:
     if not o:
         return None
@@ -338,7 +357,7 @@ def bulletin(pcode: str = "ET") -> dict:
     e = _enso_section()
     outl = _outlook_section(pcode)
     messages = [m for m in (
-        _season_message(s), _outcome_message(s), _onset_message(o, s), _drought_message(d), _enso_message(e),
+        _season_message(s), _end_message(s), _outcome_message(s), _onset_message(o, s), _drought_message(d), _enso_message(e),
         *(_outlook_message(r, s["name"]) for r in outl),
     ) if m]
     return {

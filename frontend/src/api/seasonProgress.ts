@@ -35,6 +35,45 @@ export interface ProgressOutcomes {
   analogs: { year: number; to_date_pct: number | null; final_pct: number | null; final_category: Tercile | null; enso: MonthPhase }[];
 }
 
+/** End-of-season outlook for one place (backend season_end.py). */
+export interface EndOutlook {
+  /** Chance (%) of ending below / near / above normal (season-end terciles of 1991–2020). */
+  probs: { below: number; near: number; above: number };
+  favoured: "below" | "near" | "above" | null;
+  median_mm?: number | null;
+  /** Final total as % of the season's normal: median and the 10th–90th percentile of the scenarios. */
+  median_pct: number | null;
+  p10_pct: number | null;
+  p90_pct: number | null;
+  /** Leave-one-out skill of the method at this point of the season (RPSS; > 0 beats climatology). */
+  rpss: number | null;
+}
+
+export interface EndOverview {
+  enso: string | null;
+  n_past: number;
+  n_same_phase: number;
+  enso_prior: number;
+  /** −P(below) where below is favoured, +P(above) where above is, 0 near; null: no category at 40 %. */
+  likely: Grid;
+  median_anom_pct: Grid;
+  /** % of the rainy area where the method beats climatology at this point. */
+  skill_area_pct: number;
+  /** Ethiopia, then the regions in the overview's order. */
+  areas: (EndOutlook | null)[];
+}
+
+export interface EndSeries extends EndOutlook {
+  /** Season position of the latest dekad; p10/p50/p90 run from it to the season's end. */
+  from: number;
+  p10: (number | null)[];
+  p50: (number | null)[];
+  p90: (number | null)[];
+  enso: string | null;
+  n_past: number;
+  n_same_phase: number;
+}
+
 export interface ProgressArea {
   pcode: string;
   name: string;
@@ -75,6 +114,7 @@ export interface SeasonProgress extends DekadInfo {
   ethiopia: ProgressArea;
   regions: ProgressArea[];
   outcomes: ProgressOutcomes | null;
+  end: EndOverview | null;
   min_to_date_mm: number;
   min_clim_mm: number;
   source: string;
@@ -101,6 +141,7 @@ export interface ProgressSeries extends DekadInfo {
   analogs: { year: number; values: (number | null)[] }[];
   stats: ProgressStats | null;
   outcomes: ProgressOutcomes | null;
+  end: EndSeries | null;
 }
 
 export const TERCILE_NAME: Record<string, string> = { "-1": "below normal", "0": "near normal", "1": "above normal" };

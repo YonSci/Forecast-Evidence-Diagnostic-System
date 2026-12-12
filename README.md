@@ -180,6 +180,16 @@ The scheduler adds newer final dekads from the IRI Data Library and, after those
 read by HTTP range requests from CHC's 0.05° netCDF files (~20 s each) and averaged in 5 × 5
 blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
 
+**End-of-season outlook** (on the Season so far tab, `end` in the same endpoints;
+`app/services/rainfall/season_end.py`) — while a season is under way: its rain so far plus what
+fell in the rest of each past season since 1981 gives ~45 scenarios for the final total at every
+cell and for each area, weighted towards past seasons of the same ENSO phase (blended with all
+seasons as if the record were 5 more seasons; on leave-one-out hindcasts the weighting lifts early
+Kiremt skill from RPSS +0.04 to about +0.25 and barely changes Belg or Bega). Shown: the chance of
+ending below, near or above normal (season-end terciles of 1991–2020, shrunk towards 1/3 like the
+ENSO outlook), the likely final total (median and 10th–90th percentile), the fan on the running
+total chart, a "Likely end" map layer and the method's hindcast skill at this point of the season.
+
 **Season onset tab** (`GET /api/rainfall/onset`, `/onset/series`; `app/services/rainfall/onset.py`)
 — when the rains started, from the same dekads, with the FEWS NET start-of-season rule: the first
 dekad with at least 25 mm, followed by at least 20 mm in the next two. Each cell's onset is

@@ -456,6 +456,7 @@ def overview(season: str | None = None, year: int | None = None) -> dict:
         "ethiopia": areas[0],
         "regions": areas[1:],
         "outcomes": _outcomes(c["area"][:, :, 0], c["years"], c["base"], yi, K, classes),
+        "end": _end_overview(season, year, c["wet"]),
         "base": f"{BASE_YEARS[0]}–{BASE_YEARS[1]}",
         "min_to_date_mm": MIN_TO_DATE_MM,
         "min_clim_mm": enso_rain.MIN_CLIM_MM,
@@ -477,6 +478,7 @@ def series(season: str | None = None, year: int | None = None, region: str | Non
             raise ProgressUnavailable("That point is outside the map.")
         i, j = int(np.abs(la - lat).argmin()), int(np.abs(lo - lon).argmin())
         x = c["cum"][:, :, i, j].astype("float64")
+        where = {"cell": (i, j), "area": None}
         if not np.isfinite(x[c["base"]]).any():
             raise ProgressUnavailable("No rainfall data there (sea).")
         place = {
@@ -490,6 +492,7 @@ def series(season: str | None = None, year: int | None = None, region: str | Non
         if a is None:
             raise ProgressUnavailable(f"Unknown region '{region}'.")
         x = c["area"][:, :, a]
+        where = {"cell": None, "area": a}
         place = {"kind": "ethiopia" if a == 0 else "region", "pcode": code, "name": c["areas"][a]["name"]}
     base = c["base"]
     classes = enso_rain.season_classes(season)
@@ -521,9 +524,32 @@ def series(season: str | None = None, year: int | None = None, region: str | Non
         "analogs": [{"year": y, "values": line(x[yrs.index(y)])} for y in analog_years],
         "stats": _stats(x, base, yi, K),
         "outcomes": outcomes,
+        "end": _end_series(season, year, **where),
         "enso": _enso(season, year, classes),
         "base": f"{BASE_YEARS[0]}–{BASE_YEARS[1]}",
     }
+
+
+def _end_overview(season: str, year: int, wet: np.ndarray) -> dict | None:
+    """End-of-season outlook (season_end.py) for the overview; None for a
+    complete season or if it fails (the rest of the page still stands)."""
+    from app.services.rainfall import season_end
+
+    try:
+        return season_end.overview_part(season, year, wet)
+    except Exception as exc:
+        log.warning("End-of-season outlook failed: %s", exc)
+        return None
+
+
+def _end_series(season: str, year: int, cell: tuple[int, int] | None, area: int | None) -> dict | None:
+    from app.services.rainfall import season_end
+
+    try:
+        return season_end.series_part(season, year, cell, area)
+    except Exception as exc:
+        log.warning("End-of-season outlook failed: %s", exc)
+        return None
 
 
 # --------------------------------------------------------------------------

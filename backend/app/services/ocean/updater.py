@@ -431,9 +431,10 @@ class OceanIndexScheduler:
             # CHIRPS dekads after the committed file, for the Season so far
             # tab: final ones from IRIDL, preliminary ones from CHC (~20 s
             # each, only when a new dekad is out; at most every 12 hours).
-            from app.services.rainfall import onset, season_progress
+            from app.services.rainfall import onset, season_end, season_progress
 
             season_progress.update_dekads()
             season_progress.prewarm()
             onset.prewarm()
+            season_end.prewarm()
             delay = self.interval.total_seconds()
