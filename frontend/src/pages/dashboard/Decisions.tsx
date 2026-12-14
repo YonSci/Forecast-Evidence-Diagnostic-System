@@ -75,6 +75,9 @@ function ActionCard({ a, stage, onStage }: { a: DecisionAction; stage: ActionSta
         <dt>Suggested lead</dt><dd>{a.lead} <span className="hint">(to be agreed)</span></dd>
         <dt>{a.met ? "Because" : "Would apply when"}</dt>
         <dd>{a.met ? a.because.join("; ") : a.trigger}</dd>
+        {a.regions_met && a.regions_met.length > 0 && (
+          <><dt>Met in</dt><dd>{a.regions_met.length} region{a.regions_met.length === 1 ? "" : "s"}: {a.regions_met.join(", ")}</dd></>
+        )}
         <dt>Impact window</dt><dd>{a.impact_window}</dd>
         <dt>Last useful date</dt>
         <dd>
@@ -256,6 +259,7 @@ export function Decisions() {
             {d.outlooks[0] && <p className="decision-useful">{d.outlooks[0].message}</p>}
             <p className="hint">{d.level.rule}</p>
             <div className="decision-head-actions">
+              <Link className="btn" to={`/policy-brief${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Policy brief</Link>
               <button className="btn btn-ghost" onClick={copy}>{copied ? "Copied" : "Copy brief text"}</button>
               <button className="btn btn-ghost" onClick={downloadCsv}>Download actions (CSV)</button>
               <Link className="btn btn-ghost" to={`/bulletin${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Printable bulletin</Link>

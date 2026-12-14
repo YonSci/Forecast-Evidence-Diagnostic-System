@@ -20,6 +20,7 @@ import { TrackRecord } from "./pages/dashboard/TrackRecord";
 import { feedUrl } from "./api/alerts";
 import { Briefing } from "./pages/Briefing";
 import { Bulletin } from "./pages/Bulletin";
+import { PolicyBrief } from "./pages/PolicyBrief";
 import { EvidenceMatrix } from "./pages/dashboard/EvidenceMatrix";
 import { MapsDiagnostics } from "./pages/dashboard/MapsDiagnostics";
 import { Methodology } from "./pages/dashboard/Methodology";
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/docs" element={<Docs />} />
           <Route path="/briefing" element={<Briefing />} />
           <Route path="/bulletin" element={<Bulletin />} />
+          <Route path="/policy-brief" element={<PolicyBrief />} />
           <Route path="/dashboard" element={<Dashboard />}>
             <Route index element={<Navigate to="anomaly" replace />} />
             <Route path="decisions" element={<Decisions />} />

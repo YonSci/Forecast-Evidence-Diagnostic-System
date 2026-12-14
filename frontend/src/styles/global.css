@@ -701,6 +701,41 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .briefing-rain-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: center; font-size: 0.86rem; }
 .briefing .briefing-rain .hint { font-size: 0.78rem; }
 
+/* Policy brief (pages/PolicyBrief.tsx) */
+.policy-brief .briefing-head h1 { font-size: 1.55rem; line-height: 1.25; }
+.brief-level { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; font-size: 0.86rem; }
+.brief-requests { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; counter-reset: req; }
+.brief-request { counter-increment: req; position: relative; border: 1px solid var(--hairline); border-left: 4px solid var(--ink); border-radius: 8px; padding: 10px 14px 10px 40px; background: var(--surface); }
+.brief-request::before { content: counter(req); position: absolute; left: 14px; top: 10px; font-weight: 700; font-size: 1rem; }
+.brief-request.late { border-left-color: var(--neutral-ev); }
+.brief-request-head { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.brief-request-text { font-size: 0.95rem; margin: 2px 0 8px; }
+.brief-sub { font-size: 0.86rem; font-family: var(--sans); margin: 10px 0 6px; color: var(--ink); }
+.regions-table.brief-table { font-size: 0.8rem; }
+.regions-table.brief-table td { white-space: normal; vertical-align: top; }
+.regions-table.brief-table tbody tr { cursor: default; }
+.regions-table.brief-table tbody tr:hover { background: none; }
+.brief-options .brief-table th:first-child { width: 26%; }
+.brief-options .brief-table th:last-child { width: 15%; }
+.brief-options { margin-bottom: 12px; }
+.brief-package { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; }
+.brief-package .brief-sub:first-child { margin-top: 0; }
+.brief-review { font-size: 0.86rem; align-items: center; }
+.brief-evidence { font-size: 0.84rem; }
+.brief-field { font: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 1px dashed var(--hairline); padding: 2px 2px; width: 100%; min-width: 7em; }
+.brief-field.wide { min-width: 12em; }
+.brief-field::placeholder { color: var(--muted); font-style: italic; }
+.brief-field:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-bottom-color: transparent; }
+@media (max-width: 760px) { .brief-package { grid-template-columns: 1fr; } }
+@media print {
+  /* Several sheets are fine for a brief, so it prints larger than the one-page bulletin. */
+  .briefing.policy-brief { zoom: 0.72; }
+  .policy-brief .brief-request, .policy-brief .brief-options, .policy-brief tr { break-inside: avoid; }
+  .policy-brief h2 { break-after: avoid; }
+  .brief-field { border-bottom: 1px solid var(--hairline); }
+  .brief-field.empty::placeholder { color: transparent; }
+}
+
 /* Drought monitor (pages/dashboard/DroughtMonitor.tsx, components/drought/) */
 .drought-scale-help { display: block; margin-top: 4px; font-size: 0.76rem; color: var(--muted); }
 .drought-month-picker { display: flex; gap: 6px; align-items: center; }

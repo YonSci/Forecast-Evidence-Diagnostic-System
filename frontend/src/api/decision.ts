@@ -40,6 +40,10 @@ export interface DecisionAction {
   escalate: string;
   stand_down: string;
   opportunity: boolean;
+  consequence: string;
+  reduces: string;
+  /** Ethiopia's record only: the regions where this trigger is met, in priority order. */
+  regions_met?: string[];
 }
 
 export interface Usefulness {
@@ -98,6 +102,45 @@ export interface ConfidenceRow {
   text: string;
 }
 
+export interface PolicyRequest {
+  key: string;
+  sector: string;
+  title: string;
+  where: string;
+  lead: string;
+  /** "by 21 Dec 2026", "as soon as possible (useful until …)" or "now (…)". */
+  by: string;
+  timing: DecisionAction["timing"];
+  days_left: number;
+  because: string[];
+  text: string;
+}
+
+export interface PolicyOption {
+  option: string;
+  kind: "act" | "alternative" | "wait" | "none";
+  lead_time: string;
+  benefit: string;
+  tradeoffs: string;
+}
+
+/** The decision-facing parts of a policy brief, built from the record. */
+export interface Policy {
+  requests: PolicyRequest[];
+  no_request: string | null;
+  consequences: { key: string; sector: string; text: string; window: string }[];
+  options: { key: string; title: string; rows: PolicyOption[] }[];
+  package: {
+    now: { key: string; title: string; lead: string; by: string; late: boolean }[];
+    also_met: { key: string; title: string; lead: string; late: boolean; last_useful_label: string }[];
+    conditional: { kind: "escalate" | "trigger"; if: string; then: string }[];
+    opportunities: { key: string; title: string; because: string[] }[];
+  };
+  validity: { until: string; label: string; text: string };
+  assumptions: string[];
+  sources: string[];
+}
+
 export interface DecisionRecord {
   pcode: string;
   name: string;
@@ -115,6 +158,7 @@ export interface DecisionRecord {
   exposure: { status: "missing"; text: string; needed: { layer: string; use: string; candidates: string }[] };
   confidence: ConfidenceRow[];
   changes: AlertEntry[];
+  policy: Policy;
   brief: string;
   resolution_note: string;
   source_types: Record<SourceType, string>;

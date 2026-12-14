@@ -232,6 +232,19 @@ page stays in the browser. No population, cropland, livestock or facility data a
 record states that gap rather than ranking by people exposed. Also: assessment dates and the next
 review, the latest alerts, copyable brief text and a CSV of the actions.
 
+**Policy brief** (`/policy-brief?region=`, linked from the Decisions tab; the `policy` block of
+`GET /api/decision`) — the decision record laid out for decision-makers, in eight sections: decisions
+required (up to three triggered actions, most urgent first, each with where, a suggested lead and a
+decide-by date; for Ethiopia, the regions where each trigger is met), situation and outlook, priority
+locations (groups are not identified: no exposure data), plausible consequences (not modelled
+impacts), policy options compared (the action, a main alternative such as water trucking against
+water-point repair, waiting for the next review, and no action), the action package (now, also
+triggered, conditional on further evidence, opportunities), resources and responsibilities, and the
+review record (validity until the next review, assumptions, confidence, sources). Costs, quantities,
+funding, the implementing agency and reviewer fields are blanks filled in on the page; they stay in
+the browser and print with the brief, which starts as a draft and shows as approved once an approval
+date is entered.
+
 **Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
 `app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
 rule; from the season's first dekad where the rains are usually already under way). A dekad is dry

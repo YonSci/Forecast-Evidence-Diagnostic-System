@@ -414,6 +414,68 @@ ACTIONS = (
 )
 
 
+# What each action is meant to reduce, and the main alternative to compare it
+# with in a policy brief. Plausible consequences, not modelled impacts: their
+# size depends on exposure and coping capacity, which no data here measure.
+POLICY = {
+    "crop_monitoring": {
+        "harm": "Moisture stress at a sensitive crop stage can lower yields of rain-fed crops; how much depends on the crop "
+                "stage, soils and the rain still to come.",
+        "reduces": "late detection of crop stress, so advice and support can reach farmers while it still helps",
+        "alt": ("Rely on routine reporting", "None", "Lower cost now",
+                "Crop stress is seen later, when fewer responses remain open"),
+    },
+    "inputs": {
+        "harm": "A poor {next} after a dry season can deplete household seed and food stocks and shrink the planted area.",
+        "reduces": "planting failures and the use of unsuited seed in {next}",
+        "alt": ("Cash or vouchers for inputs where markets work", "Shorter, if traders hold stock",
+                "Lets households choose; supports local traders",
+                "Depends on seed in local markets; prices may rise; remote households may be missed"),
+    },
+    "water_points": {
+        "harm": "Falling water availability can concentrate people and livestock on fewer water points, raise water prices "
+                "and walking distances, and weaken livestock.",
+        "reduces": "failures of water points when demand peaks, and distress sales of livestock",
+        "alt": ("Temporary water delivery (trucking) once points fail", "Days to weeks once contracted",
+                "Reaches people quickly where supply has already failed",
+                "High recurring cost per litre, no lasting asset, depends on road access"),
+    },
+    "contingency": {
+        "harm": "Several dry signals together raise the chance that food-security needs grow in the coming months; the size "
+                "depends on exposure and coping capacity, which this record does not measure.",
+        "reduces": "delays between a confirmed need and the first assistance",
+        "alt": ("Anticipatory cash to the most exposed households", "Needs targeting lists and agreed triggers in place",
+                "Support before losses are locked in",
+                "Spent in vain if the season recovers; fairness depends on targeting"),
+    },
+    "health": {
+        "harm": "Water scarcity raises the risk of water-borne disease and poor hygiene; wet conditions raise the risk of "
+                "contamination and vector-borne disease such as malaria.",
+        "reduces": "late detection of outbreaks",
+        "alt": ("Respond only once surveillance shows rising cases", "None", "Lower cost now",
+                "Outbreaks are larger by the time the response starts"),
+    },
+    "drainage": {
+        "harm": "Above-normal rain can bring local flooding, damaged roads and cut access; a wet season total does not "
+                "forecast individual floods.",
+        "reduces": "blocked drainage and unprepared sites when heavy rain falls",
+        "alt": ("Respond after flood reports", "None", "Lower cost now", "Higher losses and repair costs where floods occur"),
+    },
+    "outlooks": {
+        "harm": "Planning on the ENSO signal alone could over- or under-prepare, since its odds for {next} have not shown "
+                "skill here.",
+        "reduces": "preparation sized to an unreliable signal",
+        "alt": ("Plan on the ENSO signal alone", "None", "Quick to decide",
+                "Over- or under-preparation, since the ENSO-only odds have not shown skill here"),
+    },
+    "harvest_water": {
+        "harm": "Good rains can recharge water sources and pasture and allow extra production where storage and labour are ready.",
+        "reduces": "missed water and fodder that could carry into the next dry season",
+        "alt": ("Rely on existing storage", "None", "No cost now", "Water and fodder that could be stored is lost"),
+    },
+}
+
+
 def _triggers(sig: dict, lvl: dict, b: dict, nxt: tuple[str, int]) -> dict:
     """Whether each action's trigger is met, and why."""
     m = {k: bool(v["met"]) for k, v in sig.items()}
@@ -481,6 +543,8 @@ def _actions(b: dict, sig: dict, lvl: dict, today: date) -> list[dict]:
             "escalate": a["escalate"].format(next=nl),
             "stand_down": a["stand_down"].format(next=nl),
             "opportunity": a.get("opportunity", False),
+            "consequence": POLICY[a["key"]]["harm"].format(next=nl),
+            "reduces": POLICY[a["key"]]["reduces"].format(next=nl),
         })
     out.sort(key=lambda x: (not x["met"], x["opportunity"], x["days_left"]))
     return out
@@ -687,7 +751,7 @@ EXPOSURE_NEEDED = (
 )
 
 
-def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], actions: list[dict], useful: list[str], rank: str | None) -> str:
+def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], requests: list[dict], useful: list[str], rank: str | None) -> str:
     """Short plain text for an email or message."""
     met = [x for x in signals if x["met"] and x["group"] in ("observed", "current")]
     lines = [
@@ -698,14 +762,112 @@ def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], actions: list[d
     if met:
         lines.append("Signals: " + "; ".join(f"{x['label']} ({x['value']})" for x in met) + ".")
     lines += useful
-    todo = [a for a in actions if a["met"]]
-    if todo:
-        lines.append("Actions to consider:")
-        lines += [f"- {a['title']} (suggested lead: {a['lead']}; last useful date {a['last_useful_label']})" for a in todo]
+    if requests:
+        lines.append("Decisions requested:")
+        lines += [f"- {r['text']}" for r in requests]
     lines.append("Not included: population, cropland and livestock exposure; reported impacts. Concern level counts rainfall "
                  "signals; it is not a probability of harm.")
     lines.append(f"Next review: {asm['next_review']['label']} ({asm['next_review']['what']}).")
     return "\n".join(lines)
+
+
+MAX_REQUESTS = 3
+
+
+def _where(name: str, a: dict) -> str:
+    regs = a.get("regions_met") or []
+    if not regs:
+        return name
+    n = len(regs)
+    listed = ", ".join(regs[:5]) + (" and others" if n > 5 else "")
+    return f"the {n} region{'s' if n > 1 else ''} where the trigger is met: {listed}"
+
+
+def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
+    """The decision-facing parts of a policy brief, built from the record."""
+    name = b["name"]
+    review = asm["next_review"]
+    rev_day = date.fromisoformat(review["date"])
+    asked = [a for a in actions if not a["opportunity"] and (a["met"] or a.get("regions_met"))]
+    asked.sort(key=lambda a: (a["timing"] == "past", a["days_left"]))
+    top, rest = asked[:MAX_REQUESTS], asked[MAX_REQUESTS:]
+
+    requests, options = [], []
+    for a in top:
+        last = date.fromisoformat(a["last_useful"])
+        season_long = a["lead_weeks"] == 0
+        if a["timing"] == "past":
+            by = f"now (the assumed lead time ended on {a['last_useful_label']}: is a shortened version still worth doing?)"
+        elif season_long:
+            by = f"as soon as possible (useful until {a['last_useful_label']})"
+        else:
+            by = f"by {a['last_useful_label']}"
+        where = _where(name, a)
+        requests.append({
+            "key": a["key"], "sector": a["sector"], "title": a["title"], "where": where, "lead": a["lead"],
+            "by": by, "timing": a["timing"], "days_left": a["days_left"],
+            "because": a["because"] or [f"met in {len(a['regions_met'])} regions"],
+            "text": f"Decide {by} whether to approve: {a['title']} ({where}; suggested lead: {a['lead']}).",
+        })
+        alt = POLICY[a["key"]]["alt"]
+        if a["timing"] == "past":
+            wait = "The last useful date has already passed."
+        elif rev_day <= last:
+            gap = (last - rev_day).days
+            wait = f"Leaves {gap} day{'s' if gap != 1 else ''} after the review before the last useful date."
+        else:
+            wait = "The review falls after the last useful date: waiting means the measure is not ready in time."
+        rows = [
+            {"option": a["title"], "kind": "act",
+             "lead_time": f"Ready {a['lead_weeks']} weeks before the season (assumed)" if a["lead_weeks"] else "Within the season",
+             "benefit": f"Reduces {a['reduces']}",
+             "tradeoffs": "Partly spent in vain if conditions recover; stand down if: " + a["stand_down"][0].lower() + a["stand_down"][1:]},
+            {"option": alt[0], "kind": "alternative", "lead_time": alt[1], "benefit": alt[2], "tradeoffs": alt[3]},
+            {"option": f"Prepare, and decide at the next review ({review['label']})", "kind": "wait",
+             "lead_time": "Keeps the option open", "benefit": f"Uses the {review['what'][0].lower() + review['what'][1:]} before committing funds",
+             "tradeoffs": wait},
+        ]
+        if alt[1] != "None":
+            rows.append({"option": "No action now", "kind": "none", "lead_time": "None", "benefit": "No cost now",
+                         "tradeoffs": f"Does not reduce {a['reduces']} if the signals hold"})
+        options.append({"key": a["key"], "title": a["title"], "rows": rows})
+
+    conditional = [{"kind": "escalate", "if": a["escalate"], "then": a["title"]} for a in top]
+    conditional += [{"kind": "trigger", "if": a["trigger"], "then": a["title"]}
+                    for a in actions if not a["opportunity"] and a not in asked]
+    return {
+        "requests": requests,
+        "no_request": None if requests else (
+            f"No decision is requested for {name} at this assessment: no action trigger is met. Keep monitoring and review "
+            f"on {review['label']} ({review['what']})."),
+        "consequences": [{"key": a["key"], "sector": a["sector"], "text": a["consequence"], "window": a["impact_window"]}
+                         for a in top],
+        "options": options,
+        "package": {
+            "now": [{"key": r["key"], "title": r["title"], "lead": r["lead"], "by": r["by"], "late": r["timing"] == "past"}
+                    for r in requests],
+            "also_met": [{"key": a["key"], "title": a["title"], "lead": a["lead"], "late": a["timing"] == "past",
+                          "last_useful_label": a["last_useful_label"]} for a in rest],
+            "conditional": conditional,
+            "opportunities": [{"key": a["key"], "title": a["title"], "because": a["because"]}
+                              for a in actions if a["opportunity"] and (a["met"] or a.get("regions_met"))],
+        },
+        "validity": {
+            "until": review["date"], "label": review["label"],
+            "text": f"Valid until {review['label']}, when the {review['what'][0].lower() + review['what'][1:]} is due, "
+                    "or sooner if a new signal is met.",
+        },
+        "assumptions": [
+            "Concern levels count dry-stress signals against fixed thresholds (SPI at or below −1, rain so far in the driest "
+            f"third, at least {LATE_PCT}% of the onset area late, at least {SPELL_NOW_PCT}% of the started area in a dry "
+            "spell); they sort areas for attention and are not probabilities of harm.",
+            "Lead times (2 to 8 weeks before the next season) and the suggested leads are assumptions to agree with the "
+            "implementing institutions.",
+            "Consequences are plausible, not modelled: no exposure, impact, vulnerability or cost data are used.",
+            "Next-season odds are ENSO-based (NMME's ENSO forecast and past rainfall by ENSO phase), not EMI's official outlook.",
+        ],
+        "sources": b.get("sources", []),
+    }
 
 
 def decision(pcode: str = "ET", today: date | None = None) -> dict:
@@ -721,6 +883,16 @@ def decision(pcode: str = "ET", today: date | None = None) -> dict:
     sig = {x["key"]: x for x in signals}
     asm = _assessment(b, today)
     actions = _actions(b, sig, lvl, today)
+    if pcode == "ET":  # where else each action's trigger is met, in priority order
+        met_in: dict[str, list[str]] = {}
+        for r in _priorities(built["areas"]):
+            ra = built["areas"][r["pcode"]]
+            for x in _actions(ra["bulletin"], {y["key"]: y for y in ra["signals"]}, ra["level"], today):
+                if x["met"]:
+                    met_in.setdefault(x["key"], []).append(r["name"])
+        for x in actions:
+            x["regions_met"] = met_in.get(x["key"], [])
+    policy = _policy(b, asm, actions)
     pri = _priorities(built["areas"])
     mine = next((r for r in pri if r["pcode"] == pcode), None)
     rank = f"{bulletin._ordinal(mine['rank'])} of {len(pri)} regions by dry-stress signals" if mine else None
@@ -784,7 +956,8 @@ def decision(pcode: str = "ET", today: date | None = None) -> dict:
         },
         "confidence": _confidence(b, signals, tr, asm),
         "changes": changes,
-        "brief": _brief(b["name"], asm, lvl, signals, actions, [o["message"] for o in outlooks[:1]], rank),
+        "policy": policy,
+        "brief": _brief(b["name"], asm, lvl, signals, policy["requests"], [o["message"] for o in outlooks[:1]], rank),
         "resolution_note": RESOLUTION_NOTE,
         "source_types": SOURCE_TYPES,
         "regions": b["regions"],

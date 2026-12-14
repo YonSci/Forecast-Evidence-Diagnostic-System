@@ -58,6 +58,40 @@ def test_triggers():
     assert not decision._triggers(sig, lvl, b, ("belg", 2027))["inputs"][0]
 
 
+def _act(key, met, days, weeks=6, opportunity=False, regions_met=None):
+    return {"key": key, "sector": "S", "title": f"Do {key}", "lead": "the lead", "trigger": f"when {key}", "met": met,
+            "because": [key] if met else [], "impact_window": "w", "last_useful": "2026-12-21",
+            "last_useful_label": "21 Dec 2026", "lead_weeks": weeks, "days_left": days,
+            "timing": "past" if days < 0 else "soon" if days <= 21 else "open", "escalate": "Worse.",
+            "stand_down": "Better.", "opportunity": opportunity, "consequence": "harm", "reduces": "harm",
+            **({"regions_met": regions_met} if regions_met is not None else {})}
+
+
+def test_policy():
+    asm = {"next_review": {"date": "2026-12-15", "label": "15 Dec 2026", "what": "Rainfall for 1–10 Dec 2026"}}
+    b = {"name": "Amhara", "sources": ["CHIRPS"]}
+    acts = [_act("contingency", True, 7), _act("inputs", True, -7), _act("crop_monitoring", True, 17, weeks=0),
+            _act("water_points", True, 30), _act("health", False, 17, weeks=0), _act("harvest_water", True, 17, 0, True)]
+    p = decision._policy(b, asm, acts)
+    # most urgent first, past ones last, opportunities never requested, at most three
+    assert [r["key"] for r in p["requests"]] == ["contingency", "crop_monitoring", "water_points"]
+    assert p["requests"][0]["text"].startswith("Decide by 21 Dec 2026 whether to approve: Do contingency (Amhara;")
+    assert p["requests"][1]["by"].startswith("as soon as possible")
+    assert [a["key"] for a in p["package"]["also_met"]] == ["inputs"] and p["package"]["also_met"][0]["late"]
+    assert [o["key"] for o in p["package"]["opportunities"]] == ["harvest_water"]
+    assert {c["then"] for c in p["package"]["conditional"] if c["kind"] == "trigger"} == {"Do health"}
+    rows = p["options"][0]["rows"]
+    assert [r["kind"] for r in rows] == ["act", "alternative", "wait", "none"]
+    assert "6 days after the review" in rows[2]["tradeoffs"]
+    assert p["validity"]["until"] == "2026-12-15" and p["no_request"] is None
+    # nothing met anywhere: an explicit no-request statement
+    quiet = decision._policy(b, asm, [_act("health", False, 17, weeks=0), _act("inputs", False, 30, regions_met=[])])
+    assert not quiet["requests"] and "No decision is requested for Amhara" in quiet["no_request"]
+    # Ethiopia: requested where met in regions even when not met nationally
+    et = decision._policy({"name": "Ethiopia"}, asm, [_act("water_points", False, 30, regions_met=["Afar", "Somali"])])
+    assert et["requests"][0]["where"] == "the 2 regions where the trigger is met: Afar, Somali"
+
+
 def test_record_ethiopia_and_region():
     today = date(2026, 12, 12)
     try:
@@ -68,6 +102,10 @@ def test_record_ethiopia_and_region():
     assert [t["key"] for t in d["timelines"]] == ["observed", "current", "next"]
     assert d["exposure"]["status"] == "missing" and d["exposure"]["needed"]
     assert "not a probability of harm" in d["brief"]
+    pol = d["policy"]
+    assert bool(pol["requests"]) != bool(pol["no_request"]) and pol["assumptions"] and pol["sources"]
+    assert all(r["text"] in d["brief"] for r in pol["requests"])
+    assert all("regions_met" in a for a in d["actions"])
     assert d["assessment"]["next_review"]["date"] >= today.isoformat() or d["assessment"]["updates"]
     pri = d["priorities"]
     assert [r["rank"] for r in pri] == list(range(1, len(pri) + 1)) and len(pri) >= 10
