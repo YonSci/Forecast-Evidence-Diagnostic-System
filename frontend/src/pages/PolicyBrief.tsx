@@ -112,6 +112,7 @@ export function PolicyBrief() {
             <div className="briefing-kicker">
               Policy brief · {d.name} · {asm.season_label.split(" ")[0]} {asm.year}{" "}
               <Pill tone={approved ? "wet" : "neutral"} small>{approved ? "Approved version" : "Draft for review"}</Pill>
+              {p?.validity.overdue && <> <Pill tone="dry" small>Data overdue</Pill></>}
             </div>
             <h1>{d.headline}</h1>
             <div className="briefing-date">
@@ -318,7 +319,7 @@ export function PolicyBrief() {
                 <h3 className="brief-sub">Validity and updates</h3>
                 <ul className="briefing-list">
                   <li>{p.validity.text}</li>
-                  {asm.updates.map((u) => <li key={u.what}>{u.what}: {u.label}</li>)}
+                  {asm.updates.map((u) => <li key={u.what}>{u.what}: {u.label}{u.overdue && <> <Pill tone="dry" small>overdue</Pill></>}</li>)}
                 </ul>
                 <h3 className="brief-sub">Assumptions</h3>
                 <ul className="briefing-list">

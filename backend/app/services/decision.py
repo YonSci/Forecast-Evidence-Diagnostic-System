@@ -660,7 +660,8 @@ def _assessment(b: dict, today: date) -> dict:
     updates = sorted(updates, key=lambda u: u["date"])
     for u in updates:
         u["label"] = _day(date.fromisoformat(u["date"]))
-    nxt = next((u for u in updates if u["date"] >= today.isoformat()), updates[0])
+        u["overdue"] = u["date"] < today.isoformat()
+    nxt = _next_review(updates, today)
     return {
         "generated": today.isoformat(),
         "generated_label": _day(today),
@@ -680,6 +681,22 @@ def _assessment(b: dict, today: date) -> dict:
     }
 
 
+def _next_review(updates: list[dict], today: date) -> dict:
+    """The next update to review the record at. An update whose expected date
+    has passed without it arriving (data not yet in here) makes the record due
+    for review now: never skip it for a later one, which would overstate how
+    long the record holds."""
+    late = [u for u in updates if u["overdue"]]
+    if late:
+        u = late[0]
+        what = u["what"][0].lower() + u["what"][1:]
+        return {**u, "date": today.isoformat(), "label": "Overdue",
+                "when": f"as soon as the {what} is in (expected {u['label']}, not yet received)",
+                "expected": u["date"], "expected_label": u["label"]}
+    u = updates[0]  # sorted, and none overdue: the earliest is the next
+    return {**u, "when": f"on {u['label']}"}
+
+
 def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict) -> list[dict]:
     s, e = b["season"], b["season"].get("end")
     noaa = f" ({asm['noaa_status']}, issued {asm['noaa_issued']})" if asm.get("noaa_status") else ""
@@ -688,7 +705,10 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict) -> list[dict]
         "status": "preliminary" if asm["preliminary"] else "final",
         "label": "Preliminary" if asm["preliminary"] else "Final",
         "text": f"CHIRPS final through {asm['final_through_label']}, preliminary after that, to {asm['observed_through_label']}. "
-                "Preliminary dekads are revised when the final data come out.",
+                "Preliminary dekads are revised when the final data come out."
+                + (f" The {asm['next_review']['what'][0].lower() + asm['next_review']['what'][1:]} was expected by "
+                   f"{asm['next_review']['expected_label']} and is not yet in, so this record may be out of date."
+                   if asm["next_review"]["overdue"] else ""),
     }, {
         "what": "Drought index",
         "status": "final",
@@ -767,7 +787,8 @@ def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], requests: list[
         lines += [f"- {r['text']}" for r in requests]
     lines.append("Not included: population, cropland and livestock exposure; reported impacts. Concern level counts rainfall "
                  "signals; it is not a probability of harm.")
-    lines.append(f"Next review: {asm['next_review']['label']} ({asm['next_review']['what']}).")
+    nr = asm["next_review"]
+    lines.append(f"Next review: {nr['when']}." if nr["overdue"] else f"Next review: {nr['label']} ({nr['what']}).")
     return "\n".join(lines)
 
 
@@ -788,6 +809,7 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
     name = b["name"]
     review = asm["next_review"]
     rev_day = date.fromisoformat(review["date"])
+    review_what = review["what"][0].lower() + review["what"][1:]
     asked = [a for a in actions if not a["opportunity"] and (a["met"] or a.get("regions_met"))]
     asked.sort(key=lambda a: (a["timing"] == "past", a["days_left"]))
     top, rest = asked[:MAX_REQUESTS], asked[MAX_REQUESTS:]
@@ -812,6 +834,10 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
         alt = POLICY[a["key"]]["alt"]
         if a["timing"] == "past":
             wait = "The last useful date has already passed."
+        elif review["overdue"]:
+            n = a["days_left"]
+            wait = (f"The data are overdue, so how long waiting takes is not known; {n} day"
+                    f"{' remains' if n == 1 else 's remain'} to the last useful date.")
         elif rev_day <= last:
             gap = (last - rev_day).days
             wait = f"Leaves {gap} day{'s' if gap != 1 else ''} after the review before the last useful date."
@@ -823,8 +849,9 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
              "benefit": f"Reduces {a['reduces']}",
              "tradeoffs": "Partly spent in vain if conditions recover; stand down if: " + a["stand_down"][0].lower() + a["stand_down"][1:]},
             {"option": alt[0], "kind": "alternative", "lead_time": alt[1], "benefit": alt[2], "tradeoffs": alt[3]},
-            {"option": f"Prepare, and decide at the next review ({review['label']})", "kind": "wait",
-             "lead_time": "Keeps the option open", "benefit": f"Uses the {review['what'][0].lower() + review['what'][1:]} before committing funds",
+            {"option": "Prepare, and decide " + (f"when the {review_what} is in" if review["overdue"]
+                                                 else f"at the next review ({review['label']})"), "kind": "wait",
+             "lead_time": "Keeps the option open", "benefit": f"Uses the {review_what} before committing funds",
              "tradeoffs": wait},
         ]
         if alt[1] != "None":
@@ -839,7 +866,7 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
         "requests": requests,
         "no_request": None if requests else (
             f"No decision is requested for {name} at this assessment: no action trigger is met. Keep monitoring and review "
-            f"on {review['label']} ({review['what']})."),
+            + (f"{review['when']}." if review["overdue"] else f"on {review['label']} ({review['what']}).")),
         "consequences": [{"key": a["key"], "sector": a["sector"], "text": a["consequence"], "window": a["impact_window"]}
                          for a in top],
         "options": options,
@@ -853,9 +880,10 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
                               for a in actions if a["opportunity"] and (a["met"] or a.get("regions_met"))],
         },
         "validity": {
-            "until": review["date"], "label": review["label"],
-            "text": f"Valid until {review['label']}, when the {review['what'][0].lower() + review['what'][1:]} is due, "
-                    "or sooner if a new signal is met.",
+            "until": review["date"], "label": review["label"], "overdue": review["overdue"],
+            "text": (f"Due for review now: the {review_what} was expected by {review['expected_label']} and is not yet "
+                     "in, so the record may be out of date. Review as soon as it arrives." if review["overdue"] else
+                     f"Valid until {review['label']}, when the {review_what} is due, or sooner if a new signal is met."),
         },
         "assumptions": [
             "Concern levels count dry-stress signals against fixed thresholds (SPI at or below −1, rain so far in the driest "

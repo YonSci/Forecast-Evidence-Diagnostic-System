@@ -91,8 +91,9 @@ export interface Assessment {
   noaa_issued: string | null;
   noaa_status: string | null;
   nmme_run: string | null;
-  updates: { what: string; date: string; label: string }[];
-  next_review: { what: string; date: string; label: string };
+  updates: { what: string; date: string; label: string; overdue: boolean }[];
+  /** When an update is overdue (expected but not yet in), date is today and label "Overdue". */
+  next_review: { what: string; date: string; label: string; overdue: boolean; when: string; expected_label?: string };
 }
 
 export interface ConfidenceRow {
@@ -136,7 +137,7 @@ export interface Policy {
     conditional: { kind: "escalate" | "trigger"; if: string; then: string }[];
     opportunities: { key: string; title: string; because: string[] }[];
   };
-  validity: { until: string; label: string; text: string };
+  validity: { until: string; label: string; overdue: boolean; text: string };
   assumptions: string[];
   sources: string[];
 }

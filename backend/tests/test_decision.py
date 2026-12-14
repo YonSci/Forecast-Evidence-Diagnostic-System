@@ -68,7 +68,8 @@ def _act(key, met, days, weeks=6, opportunity=False, regions_met=None):
 
 
 def test_policy():
-    asm = {"next_review": {"date": "2026-12-15", "label": "15 Dec 2026", "what": "Rainfall for 1–10 Dec 2026"}}
+    asm = {"next_review": {"date": "2026-12-15", "label": "15 Dec 2026", "what": "Rainfall for 1–10 Dec 2026",
+                           "overdue": False, "when": "on 15 Dec 2026"}}
     b = {"name": "Amhara", "sources": ["CHIRPS"]}
     acts = [_act("contingency", True, 7), _act("inputs", True, -7), _act("crop_monitoring", True, 17, weeks=0),
             _act("water_points", True, 30), _act("health", False, 17, weeks=0), _act("harvest_water", True, 17, 0, True)]
@@ -90,6 +91,17 @@ def test_policy():
     # Ethiopia: requested where met in regions even when not met nationally
     et = decision._policy({"name": "Ethiopia"}, asm, [_act("water_points", False, 30, regions_met=["Afar", "Somali"])])
     assert et["requests"][0]["where"] == "the 2 regions where the trigger is met: Afar, Somali"
+    # overdue data: due for review now, no later validity date
+    ups = [{"what": "Rainfall for 1–10 Nov 2026", "date": "2026-11-15", "label": "15 Nov 2026", "overdue": True},
+           {"what": "NMME run 2027-01", "date": "2027-01-12", "label": "12 Jan 2027", "overdue": False}]
+    late = {"next_review": decision._next_review(ups, date(2026, 12, 14))}
+    assert late["next_review"]["overdue"] and late["next_review"]["date"] == "2026-12-14"
+    lp = decision._policy(b, late, acts)
+    assert lp["validity"]["text"].startswith("Due for review now") and "12 Jan" not in lp["validity"]["text"]
+    assert lp["options"][0]["rows"][2]["option"] == "Prepare, and decide when the rainfall for 1–10 Nov 2026 is in"
+    assert "overdue" in lp["options"][0]["rows"][2]["tradeoffs"]
+    ok = decision._next_review([{**u, "overdue": False} for u in ups[1:]], date(2026, 12, 14))
+    assert not ok["overdue"] and ok["when"] == "on 12 Jan 2027"
 
 
 def test_record_ethiopia_and_region():
@@ -106,7 +118,8 @@ def test_record_ethiopia_and_region():
     assert bool(pol["requests"]) != bool(pol["no_request"]) and pol["assumptions"] and pol["sources"]
     assert all(r["text"] in d["brief"] for r in pol["requests"])
     assert all("regions_met" in a for a in d["actions"])
-    assert d["assessment"]["next_review"]["date"] >= today.isoformat() or d["assessment"]["updates"]
+    nr = d["assessment"]["next_review"]
+    assert nr["date"] >= today.isoformat() and nr["overdue"] == any(u["overdue"] for u in d["assessment"]["updates"])
     pri = d["priorities"]
     assert [r["rank"] for r in pri] == list(range(1, len(pri) + 1)) and len(pri) >= 10
     assert all(pri[i]["dry_signals"] >= pri[i + 1]["dry_signals"] for i in range(len(pri) - 1))

@@ -245,7 +245,16 @@ export function Decisions() {
             <div><dt>Drought index to</dt><dd>{asm.drought_month_label}</dd></div>
             <div><dt>ENSO</dt><dd>{asm.noaa_status ?? "—"}{asm.noaa_issued ? `, NOAA ${asm.noaa_issued}` : ""}</dd></div>
             <div><dt>NMME run</dt><dd>{asm.nmme_run ?? "—"}</dd></div>
-            <div><dt>Next review</dt><dd><b>{asm.next_review.label}</b> <span className="hint">({asm.next_review.what})</span></dd></div>
+            <div>
+              <dt>Next review</dt>
+              <dd>
+                {asm.next_review.overdue ? (
+                  <><Pill tone="dry" small>Overdue</Pill> <span className="hint">{asm.next_review.what}, expected {asm.next_review.expected_label}, not yet received</span></>
+                ) : (
+                  <><b>{asm.next_review.label}</b> <span className="hint">({asm.next_review.what})</span></>
+                )}
+              </dd>
+            </div>
           </dl>
 
           <div className="card decision-head" style={{ borderLeftColor: LEVEL_HEX[d.level.key] }}>
