@@ -904,6 +904,13 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .conf-list p { margin: 3px 0 0; color: var(--ink-2); line-height: 1.45; }
 .exposure-table { margin: 10px 0; }
 .exposure-table td { white-space: normal; font-size: 0.8rem; vertical-align: top; }
+.exposure-counts td.num { white-space: nowrap; }
+.exposure-counts tr.exposure-total td { font-weight: 600; }
+.exposure-counts tbody tr { cursor: default; }
+.exposure-counts tbody tr:hover { background: none; }
+.exposure-sub { font-size: 0.84rem; margin: 14px 0 0; }
+.decision-table td.decision-people { white-space: nowrap; }
+.decision-exposure { font-size: 0.9rem; line-height: 1.5; margin: 0 0 10px; }
 .change-list { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
 .change-list li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; }
 .change-list time { color: var(--muted); font-variant-numeric: tabular-nums; }

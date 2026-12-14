@@ -112,7 +112,13 @@ def test_record_ethiopia_and_region():
         pytest.skip(f"No data: {exc}")
     assert d["level"]["key"] in {k for _, k, _ in decision.LEVELS}
     assert [t["key"] for t in d["timelines"]] == ["observed", "current", "next"]
-    assert d["exposure"]["status"] == "missing" and d["exposure"]["needed"]
+    ex = d["exposure"]
+    assert ex["status"] in ("missing", "partial") and ex["needed"]
+    if ex["status"] == "partial":
+        assert ex["population"] > 90e6 and {r["key"] for r in ex["rows"]} >= {"dry_now", "spi3"}
+        assert not any(x["layer"] == "Population" for x in ex["needed"])
+        assert "not people affected" in d["brief"]
+        assert all(r["people_dry"] is not None for r in d["priorities"])
     assert "not a probability of harm" in d["brief"]
     pol = d["policy"]
     assert bool(pol["requests"]) != bool(pol["no_request"]) and pol["assumptions"] and pol["sources"]

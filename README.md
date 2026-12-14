@@ -228,16 +228,21 @@ support, water points, contingency plans, health surveillance, drainage, outlook
 harvesting) each carry a suggested lead institution, trigger, impact window, last useful date (season
 end, or an assumed lead time before the next season), escalation and stand-down rules; triggers and
 lead times are assumptions to agree with the implementing institutions, and progress recorded on the
-page stays in the browser. No population, cropland, livestock or facility data are loaded, so the
-record states that gap rather than ranking by people exposed. Also: assessment dates and the next
+page stays in the browser. Exposure (`app/services/exposure.py`, built by
+`scripts/37_build_exposure.py`): people (WorldPop's 2026 projection, 1 km, UN-adjusted) and cropland
+(ESA WorldCover 2021 class 40, read from the cloud-optimised tiles at ~80 m) summed by region and
+0.25° cell, then counted under each condition now — rain so far in the driest or wettest third,
+SPI-3 or SPI-12 at or below −1. These count where people live and crops grow, not people affected;
+regions with equal signals are ordered by people where it is dry now. Livestock, water points,
+health facilities and vulnerability are still listed as gaps. Also: assessment dates and the next
 review, the latest alerts, copyable brief text and a CSV of the actions.
 
 **Policy brief** (`/policy-brief?region=`, linked from the Decisions tab; the `policy` block of
 `GET /api/decision`) — the decision record laid out for decision-makers, in eight sections: decisions
 required (up to three triggered actions, most urgent first, each with where, a suggested lead and a
 decide-by date; for Ethiopia, the regions where each trigger is met), situation and outlook, priority
-locations (groups are not identified: no exposure data), plausible consequences (not modelled
-impacts), policy options compared (the action, a main alternative such as water trucking against
+locations (with people and cropland where it is dry now; groups are not identified), plausible
+consequences with their scale (not modelled impacts), policy options compared (the action, a main alternative such as water trucking against
 water-point repair, waiting for the next review, and no action), the action package (now, also
 triggered, conditional on further evidence, opportunities), resources and responsibilities, and the
 review record (validity until the next review, assumptions, confidence, sources). Costs, quantities,

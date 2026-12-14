@@ -30,7 +30,8 @@ import calendar
 import logging
 from datetime import date, timedelta
 
-from app.services.rainfall import bulletin, regions, track_record
+from app.services import exposure as expo
+from app.services.rainfall import bulletin, drought, regions, track_record
 from app.services.rainfall import season_progress as sp
 
 log = logging.getLogger(__name__)
@@ -441,8 +442,8 @@ POLICY = {
                 "High recurring cost per litre, no lasting asset, depends on road access"),
     },
     "contingency": {
-        "harm": "Several dry signals together raise the chance that food-security needs grow in the coming months; the size "
-                "depends on exposure and coping capacity, which this record does not measure.",
+        "harm": "Several dry signals together raise the chance that food-security needs grow in the coming months; how much "
+                "depends on how well households can cope, which this record does not measure.",
         "reduces": "delays between a confirmed need and the first assistance",
         "alt": ("Anticipatory cash to the most exposed households", "Needs targeting lists and agreed triggers in place",
                 "Support before losses are locked in",
@@ -606,11 +607,40 @@ def _build(today: date) -> dict:
                 areas[r["pcode"]] = _area_record(r["pcode"], prev, today)
             except Exception as exc:  # one region failing leaves the rest
                 log.warning("Decision record failed for %s: %s", r["pcode"], exc)
-        _cache[key] = {"areas": areas}
+        _cache[key] = {"areas": areas, "masks": _exposure_masks(season, year)}
     return _cache[key]
 
 
-def _priorities(areas: dict) -> list[dict]:
+def _exposure_masks(season: str, year: int) -> dict | None:
+    """Cell masks of the conditions exposure is counted under, or None
+    without exposure layers."""
+    if not expo.available():
+        return None
+    try:
+        cat = sp.overview(season, year)["category"]
+    except Exception as exc:  # the drought conditions still count
+        log.warning("Exposure: no season-so-far grid: %s", exc)
+        cat = None
+    latest = []
+    for k in (3, 12):
+        try:
+            latest.append(drought.spi(k)[1][-1])
+        except Exception as exc:
+            log.warning("Exposure: no SPI-%d grid: %s", k, exc)
+            latest.append(None)
+    return expo.condition_masks(cat, *latest)
+
+
+def _dry_exposure(pcode: str, masks: dict | None) -> dict | None:
+    if not masks:
+        return None
+    try:
+        return next((r for r in expo.area(pcode, masks)["rows"] if r["key"] == "dry_now"), None)
+    except expo.ExposureUnavailable:
+        return None
+
+
+def _priorities(areas: dict, masks: dict | None = None) -> list[dict]:
     meta = {r["pcode"]: r for r in regions._regions()["regions"]}
     rows = []
     for pcode, a in areas.items():
@@ -618,6 +648,7 @@ def _priorities(areas: dict) -> list[dict]:
             continue
         b, lvl = a["bulletin"], a["level"]
         met = [x for x in a["signals"] if x["met"] and x["group"] in ("observed", "current") and x["kind"] == "dry"]
+        dry = _dry_exposure(pcode, masks)
         rows.append({
             "pcode": pcode,
             "name": b["name"],
@@ -632,8 +663,13 @@ def _priorities(areas: dict) -> list[dict]:
             "short": [x["short"] for x in met],
             "spi3": b["drought"]["spi3"],
             "pct_of_normal": (b["season"]["stats"] or {}).get("pct_of_normal"),
+            "people_dry": dry["people"] if dry else None,
+            "people_dry_pct": dry["people_pct"] if dry else None,
+            "cropland_dry_km2": dry["cropland_km2"] if dry else None,
         })
-    rows.sort(key=lambda r: (-r["dry_signals"], not r["outlook_dry"], r["spi3"] if r["spi3"] is not None else 9))
+    # Most dry signals first; among equals, a dry outlook, then more people where it is dry now.
+    rows.sort(key=lambda r: (-r["dry_signals"], not r["outlook_dry"], -(r["people_dry"] or 0),
+                             r["spi3"] if r["spi3"] is not None else 9))
     for i, r in enumerate(rows):
         r["rank"] = i + 1
     return rows
@@ -697,7 +733,7 @@ def _next_review(updates: list[dict], today: date) -> dict:
     return {**u, "when": f"on {u['label']}"}
 
 
-def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict) -> list[dict]:
+def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict, exposed: bool = False) -> list[dict]:
     s, e = b["season"], b["season"].get("end")
     noaa = f" ({asm['noaa_status']}, issued {asm['noaa_issued']})" if asm.get("noaa_status") else ""
     rows = [{
@@ -740,6 +776,13 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict) -> list[dict]
         })
     rows += [{
         "what": "People and assets exposed",
+        "status": "preliminary",
+        "label": "Population and cropland only",
+        "text": "Population is WorldPop's 2026 projection (a modelled estimate; it may differ from Ethiopian Statistics "
+                "Service figures, most for small regions); cropland is ESA WorldCover 2021 from satellite (it includes "
+                "fallow land). Livestock, water points, health facilities and vulnerability are not loaded.",
+    } if exposed else {
+        "what": "People and assets exposed",
         "status": "missing",
         "label": "Missing",
         "text": "No population, cropland, livestock or facility data are loaded. Missing data does not mean zero exposure.",
@@ -759,6 +802,7 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict) -> list[dict]
     return rows
 
 
+EXPOSURE_LOADED = ("Population", "Cropland")
 EXPOSURE_NEEDED = (
     {"layer": "Population", "use": "people in each priority area, as numbers and shares",
      "candidates": "Central Statistics Service projections by woreda; WorldPop gridded population"},
@@ -768,10 +812,52 @@ EXPOSURE_NEEDED = (
      "candidates": "FEWS NET livelihood zones; FAO Gridded Livestock of the World"},
     {"layer": "Water points, health facilities, roads", "use": "assets and services at risk, and access constraints",
      "candidates": "regional water and health bureaus; Humanitarian Data Exchange (HDX)"},
+    {"layer": "Vulnerability and coping capacity", "use": "who is least able to cope: food insecurity, poverty, displacement",
+     "candidates": "IPC analyses; FEWS NET; Ethiopian Statistics Service household surveys"},
+)
+EXPOSURE_CAVEAT = (
+    "These count where people live and crops grow under each condition, not people affected or crops lost. Population "
+    "is a modelled estimate and may differ from Ethiopian Statistics Service figures, most for small regions; cropland "
+    "from satellite includes fallow land. Each 0.25-degree cell (about 28 km) counts whole, by its own value."
 )
 
 
-def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], requests: list[dict], useful: list[str], rank: str | None) -> str:
+def _exposure(pcode: str, name: str, masks: dict | None) -> dict:
+    """People and cropland in the area, and under each condition now."""
+    if masks is None:
+        return {
+            "status": "missing",
+            "text": "No exposure layers are loaded yet, so this record cannot say how many people, hectares, animals or "
+                    "facilities are in the priority areas, and regions are ranked by signals, not by people exposed. "
+                    "People living in a priority area are not all affected, and missing data does not mean zero exposure.",
+            "needed": list(EXPOSURE_NEEDED),
+            "rows": [],
+        }
+    a = expo.area(pcode, masks)
+    m = expo.meta()
+    dry = next((r for r in a["rows"] if r["key"] == "dry_now"), None)
+    text = (f"About {expo.people_text(a['population'])} people live in {name} ({m['population_year']} projection), and "
+            f"about {expo.area_text(a['cropland_km2'])} is cropland.")
+    if dry and not dry["people"] and not dry["cropland_km2"]:
+        text += " None of them are where rain so far is in the driest third or SPI-3 is at or below −1."
+    elif dry:
+        text += (f" {expo.people_text(dry['people']).capitalize()} of them ({dry['people_pct']}%) and {expo.area_text(dry['cropland_km2'])} "
+                 f"of cropland ({dry['cropland_pct']}%) are where rain so far is in the driest third or SPI-3 is at or below −1.")
+    return {
+        "status": "partial",
+        "population": a["population"],
+        "cropland_km2": a["cropland_km2"],
+        "population_year": m["population_year"],
+        "rows": a["rows"],
+        "text": text,
+        "caveat": EXPOSURE_CAVEAT,
+        "sources": [m["sources"]["population"], m["sources"]["cropland"]],
+        "needed": [x for x in EXPOSURE_NEEDED if not x["layer"].startswith(EXPOSURE_LOADED)],
+    }
+
+
+def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], requests: list[dict], useful: list[str], rank: str | None,
+           exposure: dict | None = None) -> str:
     """Short plain text for an email or message."""
     met = [x for x in signals if x["met"] and x["group"] in ("observed", "current")]
     lines = [
@@ -785,8 +871,13 @@ def _brief(name: str, asm: dict, lvl: dict, signals: list[dict], requests: list[
     if requests:
         lines.append("Decisions requested:")
         lines += [f"- {r['text']}" for r in requests]
-    lines.append("Not included: population, cropland and livestock exposure; reported impacts. Concern level counts rainfall "
-                 "signals; it is not a probability of harm.")
+    if exposure and exposure["status"] == "partial":
+        lines.append(f"Exposure: {exposure['text']} These are people living there, not people affected.")
+        lines.append("Not included: livestock, facilities and vulnerability; reported impacts. Concern level counts rainfall "
+                     "signals; it is not a probability of harm.")
+    else:
+        lines.append("Not included: population, cropland and livestock exposure; reported impacts. Concern level counts rainfall "
+                     "signals; it is not a probability of harm.")
     nr = asm["next_review"]
     lines.append(f"Next review: {nr['when']}." if nr["overdue"] else f"Next review: {nr['label']} ({nr['what']}).")
     return "\n".join(lines)
@@ -804,7 +895,32 @@ def _where(name: str, a: dict) -> str:
     return f"the {n} region{'s' if n > 1 else ''} where the trigger is met: {listed}"
 
 
-def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
+WET_ACTIONS = ("drainage", "harvest_water")
+
+
+def _scale(key: str, exposure: dict | None) -> str | None:
+    """How many people and how much cropland are where the action's condition holds."""
+    rows = {r["key"]: r for r in (exposure or {}).get("rows", [])}
+    if key == "outlooks":
+        return None
+    # Health responds to both dry and wet conditions; the others to one.
+    keys = ("dry_now", "season_wet") if key == "health" else ("season_wet",) if key in WET_ACTIONS else ("dry_now",)
+    parts = []
+    for k in keys:
+        r = rows.get(k)
+        if not r or (len(keys) > 1 and not r["people"]):
+            continue
+        where = ("rain so far is in the wettest third" if r["kind"] == "wet"
+                 else "it is dry now (rain so far in the driest third or SPI-3 at or below −1)")
+        parts.append(f"about {expo.people_text(r['people'])} people ({r['people_pct']}%) and "
+                     f"{expo.area_text(r['cropland_km2'])} of cropland ({r['cropland_pct']}%) are where {where}")
+    if not parts:
+        return None
+    text = "; ".join(parts) + "."
+    return text[0].upper() + text[1:]
+
+
+def _policy(b: dict, asm: dict, actions: list[dict], exposure: dict | None = None) -> dict:
     """The decision-facing parts of a policy brief, built from the record."""
     name = b["name"]
     review = asm["next_review"]
@@ -867,8 +983,8 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
         "no_request": None if requests else (
             f"No decision is requested for {name} at this assessment: no action trigger is met. Keep monitoring and review "
             + (f"{review['when']}." if review["overdue"] else f"on {review['label']} ({review['what']}).")),
-        "consequences": [{"key": a["key"], "sector": a["sector"], "text": a["consequence"], "window": a["impact_window"]}
-                         for a in top],
+        "consequences": [{"key": a["key"], "sector": a["sector"], "text": a["consequence"], "window": a["impact_window"],
+                          "scale": _scale(a["key"], exposure)} for a in top],
         "options": options,
         "package": {
             "now": [{"key": r["key"], "title": r["title"], "lead": r["lead"], "by": r["by"], "late": r["timing"] == "past"}
@@ -891,6 +1007,9 @@ def _policy(b: dict, asm: dict, actions: list[dict]) -> dict:
             "spell); they sort areas for attention and are not probabilities of harm.",
             "Lead times (2 to 8 weeks before the next season) and the suggested leads are assumptions to agree with the "
             "implementing institutions.",
+            "Consequences are plausible, not modelled: no impact, vulnerability or cost data are used. Exposure figures "
+            "(WorldPop 2026 population, ESA WorldCover cropland) count where people live and crops grow, not harm."
+            if exposure and exposure["status"] == "partial" else
             "Consequences are plausible, not modelled: no exposure, impact, vulnerability or cost data are used.",
             "Next-season odds are ENSO-based (NMME's ENSO forecast and past rainfall by ENSO phase), not EMI's official outlook.",
         ],
@@ -913,15 +1032,16 @@ def decision(pcode: str = "ET", today: date | None = None) -> dict:
     actions = _actions(b, sig, lvl, today)
     if pcode == "ET":  # where else each action's trigger is met, in priority order
         met_in: dict[str, list[str]] = {}
-        for r in _priorities(built["areas"]):
+        for r in _priorities(built["areas"], built.get("masks")):
             ra = built["areas"][r["pcode"]]
             for x in _actions(ra["bulletin"], {y["key"]: y for y in ra["signals"]}, ra["level"], today):
                 if x["met"]:
                     met_in.setdefault(x["key"], []).append(r["name"])
         for x in actions:
             x["regions_met"] = met_in.get(x["key"], [])
-    policy = _policy(b, asm, actions)
-    pri = _priorities(built["areas"])
+    exposure = _exposure(pcode, b["name"], built.get("masks"))
+    policy = _policy(b, asm, actions, exposure)
+    pri = _priorities(built["areas"], built.get("masks"))
     mine = next((r for r in pri if r["pcode"] == pcode), None)
     rank = f"{bulletin._ordinal(mine['rank'])} of {len(pri)} regions by dry-stress signals" if mine else None
     counts = {k: sum(r["level"] == k for r in pri) for _, k, _ in LEVELS}
@@ -975,17 +1095,12 @@ def decision(pcode: str = "ET", today: date | None = None) -> dict:
         "outlooks": outlooks,
         "actions": actions,
         "priorities": pri,
-        "exposure": {
-            "status": "missing",
-            "text": "No exposure layers are loaded yet, so this record cannot say how many people, hectares, animals or "
-                    "facilities are in the priority areas, and regions are ranked by signals, not by people exposed. "
-                    "People living in a priority area are not all affected, and missing data does not mean zero exposure.",
-            "needed": list(EXPOSURE_NEEDED),
-        },
-        "confidence": _confidence(b, signals, tr, asm),
+        "exposure": exposure,
+        "confidence": _confidence(b, signals, tr, asm, exposure["status"] == "partial"),
         "changes": changes,
         "policy": policy,
-        "brief": _brief(b["name"], asm, lvl, signals, policy["requests"], [o["message"] for o in outlooks[:1]], rank),
+        "brief": _brief(b["name"], asm, lvl, signals, policy["requests"], [o["message"] for o in outlooks[:1]], rank,
+                        exposure),
         "resolution_note": RESOLUTION_NOTE,
         "source_types": SOURCE_TYPES,
         "regions": b["regions"],

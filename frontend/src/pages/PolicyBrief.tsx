@@ -6,6 +6,8 @@ import { LEVEL_NAME } from "../api/decision";
 import { Pill } from "../components/ui/Pill";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { LEVEL_HEX } from "../lib/rainScales";
+import { areaText, peopleText } from "../lib/exposure";
+import { ExposureTable } from "../components/decision/ExposureTable";
 
 const FIELDS_KEY = "policy-brief-v1";
 
@@ -83,6 +85,8 @@ export function PolicyBrief() {
       : d.priorities.filter((r) => r.pcode === d.pcode)
     : [];
   const approved = Boolean(fields["review:approved"]);
+  const exposed = d?.exposure.status === "partial";
+  const hasPeople = focus.some((r) => r.people_dry != null);
   const resourceRows = p ? [...p.package.now, ...p.package.also_met] : [];
 
   return (
@@ -178,7 +182,13 @@ export function PolicyBrief() {
             <h2>3. Priority locations and groups</h2>
             {focus.length ? (
               <table className="regions-table brief-table">
-                <thead><tr><th className="num">#</th><th>Region</th><th>Concern</th><th>Basis: dry-stress signals met</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th className="num">#</th><th>Region</th><th>Concern</th><th>Basis: dry-stress signals met</th>
+                    {hasPeople && <th className="num">People where dry now</th>}
+                    {hasPeople && <th className="num">Cropland where dry now</th>}
+                  </tr>
+                </thead>
                 <tbody>
                   {focus.map((r) => (
                     <tr key={r.pcode}>
@@ -189,6 +199,8 @@ export function PolicyBrief() {
                         {r.wet_watch && <> <Pill tone="wet" small>wet watch</Pill></>}
                       </td>
                       <td>{r.reasons.length ? r.reasons.join("; ") : "—"}</td>
+                      {hasPeople && <td className="num">{r.people_dry ? <>{peopleText(r.people_dry)} <span className="hint">({r.people_dry_pct}%)</span></> : "—"}</td>}
+                      {hasPeople && <td className="num">{r.cropland_dry_km2 ? areaText(r.cropland_dry_km2) : "—"}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -196,10 +208,23 @@ export function PolicyBrief() {
             ) : (
               <p>No region is at elevated or high concern.</p>
             )}
-            <p className="briefing-note">
-              Ranked by the number of dry-stress signals, not by people exposed. <b>Groups: not identified</b>: no population,
-              livelihood, livestock or vulnerability data are loaded, and missing data does not mean zero exposure. {d.small && d.resolution_note}
-            </p>
+            {exposed ? (
+              <>
+                <p>{d.exposure.text}</p>
+                <ExposureTable rows={d.exposure.rows} />
+                <p className="briefing-note">
+                  Ranked by the number of dry-stress signals; among equals, a dry outlook first, then more people where it is dry now.
+                  “Dry now”: rain so far in the driest third or SPI-3 at or below −1. {d.exposure.caveat}{" "}
+                  <b>Groups: not identified</b>: no livelihood, livestock or vulnerability data are loaded, and missing data does not
+                  mean zero exposure. {d.small && d.resolution_note}
+                </p>
+              </>
+            ) : (
+              <p className="briefing-note">
+                Ranked by the number of dry-stress signals, not by people exposed. <b>Groups: not identified</b>: no population,
+                livelihood, livestock or vulnerability data are loaded, and missing data does not mean zero exposure. {d.small && d.resolution_note}
+              </p>
+            )}
           </section>
 
           <section className="briefing-section">
@@ -207,11 +232,16 @@ export function PolicyBrief() {
             {p.consequences.length ? (
               <ul className="briefing-list">
                 {p.consequences.map((c) => (
-                  <li key={c.key}><b>{c.sector}</b>: {c.text} <span className="hint">Window: {c.window}.</span></li>
+                  <li key={c.key}>
+                    <b>{c.sector}</b>: {c.text} {c.scale && <>{c.scale} </>}<span className="hint">Window: {c.window}.</span>
+                  </li>
                 ))}
               </ul>
             ) : <p>None identified at this assessment.</p>}
-            <p className="briefing-note">Plausible consequences, not modelled impacts: their size depends on exposure and coping capacity, which this brief does not measure.</p>
+            <p className="briefing-note">
+              Plausible consequences, not modelled impacts: their size depends on exposure and coping capacity.
+              {exposed ? " The people and cropland counts say where these could occur, not how many are affected; coping capacity is not measured." : " Neither is measured in this brief."}
+            </p>
           </section>
 
           <section className="briefing-section">

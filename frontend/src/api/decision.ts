@@ -72,6 +72,10 @@ export interface Priority {
   short: string[];
   spi3: number | null;
   pct_of_normal: number | null;
+  /** People and cropland where it is dry now (rain so far in the driest third or SPI-3 ≤ −1); null without exposure data. */
+  people_dry: number | null;
+  people_dry_pct: number | null;
+  cropland_dry_km2: number | null;
   rank: number;
 }
 
@@ -103,6 +107,29 @@ export interface ConfidenceRow {
   text: string;
 }
 
+export interface ExposureRow {
+  key: "dry_now" | "season_dry" | "spi3" | "spi12" | "season_wet";
+  label: string;
+  kind: "dry" | "wet";
+  people: number;
+  people_pct: number | null;
+  cropland_km2: number;
+  cropland_pct: number | null;
+}
+
+/** People and cropland in the area and under each condition now ("partial"), or the data gap ("missing"). */
+export interface Exposure {
+  status: "missing" | "partial";
+  text: string;
+  needed: { layer: string; use: string; candidates: string }[];
+  rows: ExposureRow[];
+  population?: number;
+  cropland_km2?: number;
+  population_year?: number;
+  caveat?: string;
+  sources?: string[];
+}
+
 export interface PolicyRequest {
   key: string;
   sector: string;
@@ -129,7 +156,7 @@ export interface PolicyOption {
 export interface Policy {
   requests: PolicyRequest[];
   no_request: string | null;
-  consequences: { key: string; sector: string; text: string; window: string }[];
+  consequences: { key: string; sector: string; text: string; window: string; scale: string | null }[];
   options: { key: string; title: string; rows: PolicyOption[] }[];
   package: {
     now: { key: string; title: string; lead: string; by: string; late: boolean }[];
@@ -156,7 +183,7 @@ export interface DecisionRecord {
   outlooks: DecisionOutlook[];
   actions: DecisionAction[];
   priorities: Priority[];
-  exposure: { status: "missing"; text: string; needed: { layer: string; use: string; candidates: string }[] };
+  exposure: Exposure;
   confidence: ConfidenceRow[];
   changes: AlertEntry[];
   policy: Policy;

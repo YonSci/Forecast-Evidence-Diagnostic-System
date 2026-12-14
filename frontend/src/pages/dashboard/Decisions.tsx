@@ -8,6 +8,8 @@ import { Callout } from "../../components/ui/Callout";
 import { Pill } from "../../components/ui/Pill";
 import type { PillTone } from "../../components/ui/Pill";
 import { LEVEL_HEX } from "../../lib/rainScales";
+import { peopleText } from "../../lib/exposure";
+import { ExposureTable } from "../../components/decision/ExposureTable";
 
 const STAGE_KEY = "decision-actions-v1";
 
@@ -105,6 +107,7 @@ function ActionCard({ a, stage, onStage }: { a: DecisionAction; stage: ActionSta
 }
 
 function PriorityTable({ rows, pcode, onPick }: { rows: Priority[]; pcode: string; onPick: (p: string) => void }) {
+  const hasPeople = rows.some((r) => r.people_dry != null);
   return (
     <div className="table-scroll">
       <table className="regions-table decision-table">
@@ -114,6 +117,7 @@ function PriorityTable({ rows, pcode, onPick }: { rows: Priority[]; pcode: strin
             <th>Region</th>
             <th>Concern</th>
             <th>Dry-stress signals met</th>
+            {hasPeople && <th className="num" title="People living where rain so far is in the driest third or SPI-3 is at or below −1">People, dry now</th>}
           </tr>
         </thead>
         <tbody>
@@ -131,6 +135,11 @@ function PriorityTable({ rows, pcode, onPick }: { rows: Priority[]; pcode: strin
                 {r.outlook_dry && <> <Pill tone="dry" small>outlook dry</Pill></>}
               </td>
               <td className="decision-why" title={r.reasons.join("; ")}>{r.short.length ? r.short.join(", ") : "—"}</td>
+              {hasPeople && (
+                <td className="num decision-people">
+                  {r.people_dry ? <>{peopleText(r.people_dry)}<br /><span className="hint">{r.people_dry_pct}% of the region</span></> : "—"}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -144,7 +153,8 @@ function PriorityTable({ rows, pcode, onPick }: { rows: Priority[]; pcode: strin
  * Ethiopia or one region. The concern level, priority regions, three
  * timelines of signals, how far the outlook can be trusted, an action
  * register with suggested leads and last useful dates, the evidence gaps
- * (no exposure data yet) and what has changed.
+ * (people and cropland under each condition; what is still missing) and
+ * what has changed.
  */
 export function Decisions() {
   const [params, setParams] = useSearchParams();
@@ -265,10 +275,11 @@ export function Decisions() {
               <span className="hint">{d.rank}</span>
             </div>
             <h3>{d.headline}</h3>
+            {d.exposure.status === "partial" && <p className="decision-exposure">{d.exposure.text}</p>}
             {d.outlooks[0] && <p className="decision-useful">{d.outlooks[0].message}</p>}
             <p className="hint">{d.level.rule}</p>
             <div className="decision-head-actions">
-              <Link className="btn" to={`/policy-brief${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Policy brief</Link>
+              <Link className="btn btn-primary" to={`/policy-brief${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Policy brief</Link>
               <button className="btn btn-ghost" onClick={copy}>{copied ? "Copied" : "Copy brief text"}</button>
               <button className="btn btn-ghost" onClick={downloadCsv}>Download actions (CSV)</button>
               <Link className="btn btn-ghost" to={`/bulletin${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Printable bulletin</Link>
@@ -279,7 +290,11 @@ export function Decisions() {
             <div className="card">
               <div className="dhead">
                 <h3>Priority regions</h3>
-                <p className="hint">Ranked by the number of dry-stress signals, not by people exposed (no exposure data yet).</p>
+                <p className="hint">
+                  {d.exposure.status === "partial"
+                    ? "Ranked by the number of dry-stress signals; among equals, a dry outlook first, then more people where it is dry now."
+                    : "Ranked by the number of dry-stress signals, not by people exposed (no exposure data yet)."}
+                </p>
               </div>
               <LevelMap rows={d.priorities} pcode={d.pcode} onPick={pick} />
             </div>
@@ -357,9 +372,15 @@ export function Decisions() {
             </div>
             <div className="card">
               <div className="dhead">
-                <h3>People and assets exposed <Pill tone="dry" small>Data gap</Pill></h3>
+                <h3>
+                  People and assets exposed{" "}
+                  {d.exposure.status === "partial" ? <Pill tone="neutral" small>Population and cropland only</Pill> : <Pill tone="dry" small>Data gap</Pill>}
+                </h3>
               </div>
               <p>{d.exposure.text}</p>
+              {d.exposure.rows.length > 0 && <ExposureTable rows={d.exposure.rows} />}
+              {d.exposure.caveat && <p className="hint">{d.exposure.caveat}</p>}
+              {d.exposure.status === "partial" && <h4 className="exposure-sub">Still missing</h4>}
               <table className="regions-table exposure-table">
                 <thead><tr><th>Layer needed</th><th>What it would show</th><th>Possible sources</th></tr></thead>
                 <tbody>
@@ -369,6 +390,7 @@ export function Decisions() {
                 </tbody>
               </table>
               {d.small && <p className="hint">{d.resolution_note}</p>}
+              {d.exposure.sources && <p className="hint">Sources: {d.exposure.sources.join("; ")}.</p>}
             </div>
           </div>
 
