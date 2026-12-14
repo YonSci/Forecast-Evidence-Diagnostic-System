@@ -909,6 +909,16 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .exposure-counts tbody tr { cursor: default; }
 .exposure-counts tbody tr:hover { background: none; }
 .exposure-sub { font-size: 0.84rem; margin: 14px 0 0; }
+.advisory-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+.advisory-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 600; text-align: left; cursor: pointer; }
+.advisory-tab:hover { background: var(--surface-2); }
+.advisory-tab.active { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.advisory-for { font-size: 0.86rem; color: var(--ink-2); margin: 8px 0 0; }
+.advisory-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.advisory-meaning li { margin-bottom: 8px; }
+.brief-request.idle { border-left-color: var(--hairline); }
+.swatch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: baseline; }
+@media (max-width: 760px) { .advisory-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .decision-table td.decision-people { white-space: nowrap; }
 .decision-exposure { font-size: 0.9rem; line-height: 1.5; margin: 0 0 10px; }
 .change-list { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }

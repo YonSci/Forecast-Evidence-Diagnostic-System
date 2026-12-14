@@ -21,6 +21,7 @@ import { feedUrl } from "./api/alerts";
 import { Briefing } from "./pages/Briefing";
 import { Bulletin } from "./pages/Bulletin";
 import { PolicyBrief } from "./pages/PolicyBrief";
+import { Advisory } from "./pages/Advisory";
 import { EvidenceMatrix } from "./pages/dashboard/EvidenceMatrix";
 import { MapsDiagnostics } from "./pages/dashboard/MapsDiagnostics";
 import { Methodology } from "./pages/dashboard/Methodology";
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="/briefing" element={<Briefing />} />
           <Route path="/bulletin" element={<Bulletin />} />
           <Route path="/policy-brief" element={<PolicyBrief />} />
+          <Route path="/advisory" element={<Advisory />} />
           <Route path="/dashboard" element={<Dashboard />}>
             <Route index element={<Navigate to="anomaly" replace />} />
             <Route path="decisions" element={<Decisions />} />

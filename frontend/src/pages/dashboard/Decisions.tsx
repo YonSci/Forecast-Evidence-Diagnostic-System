@@ -280,6 +280,7 @@ export function Decisions() {
             <p className="hint">{d.level.rule}</p>
             <div className="decision-head-actions">
               <Link className="btn btn-primary" to={`/policy-brief${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Policy brief</Link>
+              <Link className="btn btn-ghost" to={`/advisory${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Sector advisories</Link>
               <button className="btn btn-ghost" onClick={copy}>{copied ? "Copied" : "Copy brief text"}</button>
               <button className="btn btn-ghost" onClick={downloadCsv}>Download actions (CSV)</button>
               <Link className="btn btn-ghost" to={`/bulletin${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Printable bulletin</Link>

@@ -250,6 +250,19 @@ funding, the implementing agency and reviewer fields are blanks filled in on the
 the browser and print with the brief, which starts as a draft and shows as approved once an approval
 date is entered.
 
+**Sector advisories** (`/advisory?region=&sector=`, linked from the Decisions tab;
+`GET /api/advisory?region=`; `app/services/advisory.py`) — the decision record read for four
+sectors: agriculture and extension, livestock and pastoral, water supply, and health and WASH. Each
+printable advisory gives the sector status (action advised when one of its actions is triggered,
+watch, opportunity when only wet signals are met and water harvesting is open, or none), what each
+met signal means for the sector, where (for Ethiopia, every region by sector status, then by
+cropland or people where it is dry now, ranked by number or by share of the region — a choice shown
+on the page, since numbers favour large regions and shares small ones), the exposure with its
+source and data year, likely consequences, the actions with suggested leads, last useful dates and
+escalation and stand-down rules, what to watch, opportunities and their conditions, the caveats
+(a rainfall deficit does not establish crop failure; climate is not a forecast of cases), the
+evidence the sector would need that is not loaded, and the next review.
+
 **Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
 `app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
 rule; from the season's first dekad where the rains are usually already under way). A dekad is dry
