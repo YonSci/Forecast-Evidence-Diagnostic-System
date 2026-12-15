@@ -153,7 +153,8 @@ location's SPI history. The SPI is a gamma fit per 0.25° cell and calendar mont
 1991–2020 (zero totals as in Stagge et al. 2015), using `scipy.special`. The monthly file
 `backend/app/static_data/rainfall/chirps_monthly_eth.nc` (~2 MB) is written by the same
 `scripts/34_build_chirps_seasonal.py`; the API's scheduler adds newer months itself from the
-IRI Data Library (~40 kB, at most once every 20 hours) into `runtime_data/rainfall/`.
+IRI Data Library (~40 kB, at most once every 20 hours, or an hour after a failed attempt)
+into `runtime_data/rainfall/`.
 
 **Regions tab** (`GET /api/rainfall/regions`, `/regions/{pcode}`;
 `app/services/rainfall/regions.py`) — each of Ethiopia's 14 regions and chartered cities
@@ -179,6 +180,12 @@ The scheduler adds newer final dekads from the IRI Data Library and, after those
 *preliminary* dekads from the Climate Hazards Center (out about two days after a dekad ends),
 read by HTTP range requests from CHC's 0.05° netCDF files (~20 s each) and averaged in 5 × 5
 blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
+A failed download (IRIDL or CHC unreachable) keeps what is there and is tried again an hour
+later: the scheduler wakes for the rainfall step alone, without re-checking NOAA. On a fresh
+disk (each Render deploy or restart) the record shows the committed dekads until this first
+download finishes, a few minutes after start-up. `GET /api/drivers/status` reports both
+downloads under `rainfall` (`months`, `dekads`): status, error, last and next check, and the
+latest month or final / preliminary dekad held.
 
 **End-of-season outlook** (on the Season so far tab, `end` in the same endpoints;
 `app/services/rainfall/season_end.py`) — while a season is under way: its rain so far plus what

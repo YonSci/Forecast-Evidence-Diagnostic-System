@@ -51,6 +51,9 @@ SPI_CLIP = 3.5
 MIN_ASSESSED_PCT = 10.0
 WIDESPREAD_PCT = 30.0
 CHECK_EVERY = timedelta(hours=20)
+# A failed download (network, IRIDL or CHC down) is tried again this soon,
+# not after the full CHECK_EVERY.
+RETRY_AFTER_ERROR = timedelta(hours=1)
 
 SOURCE = "CHIRPS v2.0 monthly (UCSB Climate Hazards Center), 0.25°; SPI against 1991–2020"
 BOX = {"lon": (33.0, 48.5), "lat": (3.0, 15.5)}
@@ -471,23 +474,38 @@ def recent_url(first: int, last: int) -> str:
     return IRIDL_BASE + f"T/{lbl(first)}/{lbl(last)}/RANGEEDGES/X/0.25/boxAverage/Y/0.25/boxAverage/data.nc"
 
 
+def next_check(st: dict, every: timedelta) -> datetime | None:
+    """When an updater with status `st` will next fetch: `every` after its
+    last check, or RETRY_AFTER_ERROR after a failed one."""
+    try:
+        last = datetime.fromisoformat(st["last_check"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return last + (RETRY_AFTER_ERROR if st.get("status") == "error" else every)
+
+
+def update_status() -> dict:
+    """The monthly updater's last result, with when it will next fetch."""
+    st = _read_status()
+    due = next_check(st, CHECK_EVERY)
+    return {**st, "next_check": due.isoformat(timespec="seconds") if due else None}
+
+
 def update_chirps_recent(force: bool = False, now: datetime | None = None) -> dict:
     """Fetch the CHIRPS months after the committed file from IRIDL (one
-    small request, ~40 kB), at most once every CHECK_EVERY. Never raises."""
+    small request, ~40 kB), at most once every CHECK_EVERY (an hour after a
+    failed attempt). Never raises."""
     now = now or datetime.now(timezone.utc)
     st = _read_status()
-    if not force and st.get("last_check"):
-        try:
-            if now - datetime.fromisoformat(st["last_check"]) < CHECK_EVERY:
-                return {**st, "skipped": True}
-        except ValueError:
-            pass
+    due = next_check(st, CHECK_EVERY)
+    if not force and due is not None and now < due:
+        return {**st, "skipped": True}
     try:
         static = _read_nc(DATA_PATH)
         first = int(static["months"][-1]) + 1
         current = (now.year - 1960) * 12 + now.month - 1
         if first >= current:  # nothing after the committed file can be out yet
-            _write_status(last_check=now.isoformat(timespec="seconds"), status="up to date", last_month=month_str(first - 1))
+            _write_status(last_check=now.isoformat(timespec="seconds"), status="up to date", last_month=month_str(first - 1), error=None)
             return _read_status()
         # Start two months back, inside the committed file, so the range is
         # never empty (IRIDL errors on a range with no data yet).

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import netCDF4
 import numpy as np
@@ -203,4 +203,10 @@ def test_update_adds_final_then_preliminary_dekads(tmp_path, monkeypatch):
     monkeypatch.setattr(sp.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError("down")))
     st = sp.update_dekads(force=True, now=now)
     assert st["status"] == "error" and "down" in st["error"]
+    # ... and retried an hour later rather than after CHECK_EVERY.
+    assert sp.update_status()["next_check"] == (now + sp.drought.RETRY_AFTER_ERROR).isoformat(timespec="seconds")
+    assert sp.update_dekads(now=now + timedelta(minutes=30))["skipped"]
+    monkeypatch.setattr(sp.urllib.request, "urlopen", fake_urlopen)
+    st = sp.update_dekads(now=now + timedelta(minutes=61))
+    assert st["status"] == "ok" and st["error"] is None and len(urls) == 2
     sp._state.clear()

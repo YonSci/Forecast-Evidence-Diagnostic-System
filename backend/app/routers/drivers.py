@@ -30,7 +30,25 @@ def _status() -> dict:
     status["refresh_interval_hours"] = OCEAN_REFRESH_HOURS
     next_check = scheduler.next_check if scheduler else None
     status["next_check"] = next_check.isoformat(timespec="seconds") if next_check else None
+    status["rainfall"] = rainfall_status()
     return status
+
+
+def rainfall_status() -> dict:
+    """The CHIRPS downloads after the committed files: monthly (Drought
+    monitor) and dekadal (Season so far and everything built on it). Each:
+    status ok / up to date / error, the error text, when it last ran and
+    when it will next fetch (an hour after an error), and the latest period
+    it holds. Nothing has run yet on a fresh start: all None."""
+    from app.services.rainfall import drought, season_progress
+
+    def pick(st: dict, *extra: str) -> dict:
+        return {k: st.get(k) for k in ("status", "error", "last_check", "next_check", *extra)}
+
+    return {
+        "months": pick(drought.update_status(), "last_month"),
+        "dekads": pick(season_progress.update_status(), "last_final_dekad", "last_prelim_dekad"),
+    }
 
 
 def _seconds_since_last_check(status: dict) -> float | None:

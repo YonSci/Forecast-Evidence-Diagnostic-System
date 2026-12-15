@@ -1,5 +1,5 @@
 import io
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import netCDF4
 import numpy as np
@@ -133,6 +133,14 @@ def test_update_recent(tmp_path, monkeypatch):
     st = dr.update_chirps_recent(force=True, now=now)
     assert st["status"] == "error" and "IRIDL down" in st["error"]
     assert (tmp_path / "rain" / "recent.nc").exists()  # the good file is kept
+
+    # After an error the next try is an hour away, not CHECK_EVERY.
+    assert dr.update_status()["next_check"] == (now + dr.RETRY_AFTER_ERROR).isoformat(timespec="seconds")
+    assert dr.update_chirps_recent(now=now + timedelta(minutes=30)).get("skipped")
+    monkeypatch.setattr(dr.urllib.request, "urlopen", fake_urlopen)
+    st = dr.update_chirps_recent(now=now + timedelta(minutes=61))
+    assert st["status"] == "ok" and st["error"] is None and len(calls) == 2
+    assert dr.update_status()["next_check"] == (now + timedelta(minutes=61) + dr.CHECK_EVERY).isoformat(timespec="seconds")
 
 
 def test_spi_endpoints():

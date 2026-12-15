@@ -396,13 +396,27 @@ class OceanIndexScheduler:
 
     def _run(self) -> None:
         delay = self._first_delay()
+        full_due = datetime.now(timezone.utc) + timedelta(seconds=delay)
         while not self._stop.is_set():
-            self.next_check = datetime.now(timezone.utc) + timedelta(seconds=delay)
-            self._wake.wait(timeout=delay)
+            self.next_check = full_due  # NOAA's; a rainfall retry may wake sooner
+            asked = self._wake.wait(timeout=delay)
             self._wake.clear()
             if self._stop.is_set():
                 break
             self.next_check = None
+            now = datetime.now(timezone.utc)
+            if asked or now >= full_due - timedelta(seconds=30):
+                self._full_check()
+                full_due = datetime.now(timezone.utc) + self.interval
+            # A failed rainfall download is retried within the hour (rainfall
+            # steps only, NOAA keeps its own interval), not left for a day.
+            retry = update_rainfall()
+            until_full = (full_due - datetime.now(timezone.utc)).total_seconds()
+            delay = max(self.startup_delay_s, min(until_full, retry) if retry is not None else until_full)
+
+    def _full_check(self) -> None:
+        """NOAA indices and the other ocean / outlook sources."""
+        try:
             update_ocean_indices(include_provisional=self.include_provisional)
             # Historical El Niño / La Niña years (two small CPC text files).
             from app.services.ocean import enso_events
@@ -422,22 +436,44 @@ class OceanIndexScheduler:
             from app.services.ocean import nmme_outlook
 
             nmme_outlook.update_nmme_outlook()
-            # CHIRPS months after the committed file, for the Drought
-            # monitor (~40 kB from IRIDL, at most once every 20 hours).
-            from app.services.rainfall import drought
+        except Exception:  # noqa: BLE001 - each step records its own status; keep the thread alive
+            logger.exception("Scheduled ocean / outlook update failed")
 
-            drought.update_chirps_recent()
-            drought.prewarm()  # recompute now if a new month came in
-            # CHIRPS dekads after the committed file, for the Season so far
-            # tab: final ones from IRIDL, preliminary ones from CHC (~20 s
-            # each, only when a new dekad is out; at most every 12 hours).
-            from app.services import alerts
-            from app.services.rainfall import dry_spells, onset, season_end, season_progress
 
-            season_progress.update_dekads()
-            season_progress.prewarm()
-            onset.prewarm()
-            dry_spells.prewarm()
-            season_end.prewarm()
-            alerts.prewarm()  # new dekads, ENSO month or NMME run
-            delay = self.interval.total_seconds()
+def update_rainfall() -> float | None:
+    """Fetch new CHIRPS months and dekads (each at most every 20 / 12 hours,
+    or an hour after a failed attempt) and recompute what depends on them.
+    Returns seconds until a failed download is due again, else None."""
+    from app.services import alerts
+    from app.services.rainfall import drought, dry_spells, onset, season_end, season_progress
+
+    try:
+        # CHIRPS months after the committed file, for the Drought monitor
+        # (~40 kB from IRIDL).
+        drought.update_chirps_recent()
+        drought.prewarm()  # recompute now if a new month came in
+        # CHIRPS dekads after the committed file, for the Season so far tab:
+        # final ones from IRIDL, preliminary ones from CHC (~20 s each, only
+        # when a new dekad is out).
+        season_progress.update_dekads()
+        season_progress.prewarm()
+        onset.prewarm()
+        dry_spells.prewarm()
+        season_end.prewarm()
+        alerts.prewarm()  # new dekads, ENSO month or NMME run
+    except Exception:  # noqa: BLE001 - keep the scheduler thread alive
+        logger.exception("Scheduled rainfall update failed")
+    now = datetime.now(timezone.utc)
+    waits = [
+        (due - now).total_seconds()
+        for st in (drought.update_status(), season_progress.update_status())
+        if st.get("status") == "error" and (due := _parse_time(st.get("next_check")))
+    ]
+    return max(0.0, min(waits)) if waits else None
+
+
+def _parse_time(text: str | None) -> datetime | None:
+    try:
+        return datetime.fromisoformat(text) if text else None
+    except ValueError:
+        return None

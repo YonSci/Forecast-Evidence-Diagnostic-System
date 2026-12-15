@@ -640,18 +640,22 @@ def fetch_prelim(i: int, lat: np.ndarray, lon: np.ndarray) -> np.ndarray | None:
     return block_mean(a, slat[i0:i1], slon[j0:j1], lat, lon)
 
 
+def update_status() -> dict:
+    """The dekad updater's last result, with when it will next fetch."""
+    st = _read_status()
+    due = drought.next_check(st, CHECK_EVERY)
+    return {**st, "next_check": due.isoformat(timespec="seconds") if due else None}
+
+
 def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
     """Fetch the final dekads after the committed file from IRIDL and the
     preliminary dekads after those from CHC, at most once every
-    CHECK_EVERY. Never raises."""
+    CHECK_EVERY (an hour after a failed attempt). Never raises."""
     now = now or datetime.now(timezone.utc)
     st = _read_status()
-    if not force and st.get("last_check"):
-        try:
-            if now - datetime.fromisoformat(st["last_check"]) < CHECK_EVERY:
-                return {**st, "skipped": True}
-        except ValueError:
-            pass
+    due = drought.next_check(st, CHECK_EVERY)
+    if not force and due is not None and now < due:
+        return {**st, "skipped": True}
     stamp = now.isoformat(timespec="seconds")
     errors = []
     try:
