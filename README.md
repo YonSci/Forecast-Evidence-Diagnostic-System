@@ -263,6 +263,14 @@ escalation and stand-down rules, what to watch, opportunities and their conditio
 (a rainfall deficit does not establish crop failure; climate is not a forecast of cases), the
 evidence the sector would need that is not loaded, and the next review.
 
+**Exposure map** (Decisions tab, below the exposure counts; `GET /api/decision/exposure-map?region=`)
+— the 0.25° cells behind the record's exposure numbers. Pick a condition (dry now, rain so far in the
+driest third, SPI-3 or SPI-12 at or below −1, rain so far in the wettest third) and people or cropland:
+cells where the condition holds are coloured by amount (five bins, brown for dry and teal for wet, the
+order flipped in dark mode so more is always more contrast) and the rest are grey. Hover a cell for its
+numbers; on the Ethiopia view, click it to open its region. The cell counts add up to the record's
+exposure rows, and come from the same build.
+
 **Serving the record without waits** (`app/services/decision.py`) — the decision record, the policy
 brief and the advisories all come from one build over every area. A build is needed whenever the
 data key or the date changes (a new dekad, ENSO or NMME release, every midnight) and after a restart.

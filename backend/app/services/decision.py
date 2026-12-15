@@ -1292,6 +1292,56 @@ def decision(pcode: str = "ET", today: date | None = None, stale_ok: bool = Fals
     }
 
 
+def exposure_map(pcode: str = "ET", today: date | None = None, stale_ok: bool = False) -> dict:
+    """The people and cropland in each 0.25-degree cell of Ethiopia or a
+    region, and which rainfall conditions hold there now: the cells behind
+    the record's exposure counts, from the same build."""
+    today = today or date.today()
+    meta_regions = regions._regions()["regions"]
+    if pcode != "ET" and not any(r["pcode"] == pcode for r in meta_regions):
+        raise DecisionUnavailable(f"Unknown region '{pcode}'.")
+    entry, updating = _entry(today, stale_ok)
+    built = entry["value"]
+    masks = built.get("masks")
+    if not masks:
+        raise DecisionUnavailable("No exposure layers are loaded.")
+    try:
+        c = expo.cells(pcode, masks)
+        a = expo.area(pcode, masks)
+    except expo.ExposureUnavailable as exc:
+        raise DecisionUnavailable(str(exc)) from exc
+    names = {r["pcode"]: r["name"] for r in meta_regions}
+    m = expo.meta()
+    b = built["areas"]["ET"]["bulletin"]
+    facts = built.get("facts") or {}
+    s = b["season"]
+    labels = {k: (lab, kind) for k, lab, kind in expo.CONDITIONS}
+    return {
+        "pcode": pcode,
+        "name": "Ethiopia" if pcode == "ET" else names.get(pcode, pcode),
+        "grid": c["grid"],
+        "conditions": [{"key": r["key"], "label": labels[r["key"]][0], "kind": r["kind"], "people": r["people"],
+                        "people_pct": r["people_pct"], "cropland_km2": r["cropland_km2"], "cropland_pct": r["cropland_pct"]}
+                       for r in a["rows"] if r["key"] in c["keys"]],
+        "keys": c["keys"],
+        "regions": [{"pcode": k, "name": names.get(k, k)} for k in c["region_codes"]],
+        "cells": c["cells"],
+        "population": a["population"],
+        "cropland_km2": a["cropland_km2"],
+        "as_of": {
+            "season_label": f"{s['season_label']} {s['year']}",
+            "rain_to": sp.dekad_label(facts["last_dekad"]) if facts.get("last_dekad") is not None else None,
+            "spi_month": bulletin._month(b["drought"]["month"]) if b.get("drought") else None,
+        },
+        "population_year": m["population_year"],
+        "sources": [m["sources"]["population"], m["sources"]["cropland"]],
+        "caveat": EXPOSURE_CAVEAT,
+        "resolution_note": RESOLUTION_NOTE,
+        "freshness": {"updating": updating, "built_at": entry["built_at"], "built_for": entry["today"].isoformat(),
+                      "build_seconds": entry.get("seconds")},
+    }
+
+
 def _headline(name: str, lvl: dict, signals: list[dict]) -> str:
     met = [x["label"] for x in signals if x["met"] and x["kind"] == "dry" and x["group"] in ("observed", "current")]
     wet = [x["label"] for x in signals if x["met"] and x["kind"] == "wet" and x["group"] in ("observed", "current")]

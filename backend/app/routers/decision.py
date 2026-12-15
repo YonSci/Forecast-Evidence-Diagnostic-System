@@ -40,3 +40,23 @@ def decision_record(region: str = Query("ET", description="Region pcode, or ET f
         raise preparing(exc) from exc
     except (decision.DecisionUnavailable, sp.ProgressUnavailable, drought.DroughtUnavailable) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@lru_cache(maxsize=32)
+def _exposure_map(region: str, today: date, token: tuple) -> dict:
+    return decision.exposure_map(region, today, stale_ok=True)
+
+
+@router.get("/exposure-map")
+def exposure_map(region: str = Query("ET", description="Region pcode, or ET for Ethiopia")) -> dict:
+    """The cells behind the record's exposure counts: people (WorldPop 2026)
+    and cropland (ESA WorldCover 2021) in each 0.25-degree cell of Ethiopia
+    or a region, with bit flags for the rainfall conditions that hold there
+    now (keys, in order). Served from the same build as the record."""
+    today = date.today()
+    try:
+        return _exposure_map(region, today, decision.cache_token(today))
+    except decision.DecisionPreparing as exc:
+        raise preparing(exc) from exc
+    except (decision.DecisionUnavailable, sp.ProgressUnavailable, drought.DroughtUnavailable) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

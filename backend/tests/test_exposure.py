@@ -51,3 +51,28 @@ def test_conditions():
     assert {r["key"]: r["people"] for r in none["rows"]} == {"dry_now": 0, "spi3": 0, "spi12": 0}
     with pytest.raises(exposure.ExposureUnavailable):
         exposure.area("ETH.999", m)
+
+
+def test_cells_add_up_to_area_counts():
+    if not exposure.available():
+        pytest.skip("No exposure file")
+    shape = exposure._load()["shape"]
+    rng = np.random.default_rng(3)
+    masks = {"season_dry": rng.random(shape) < 0.4, "spi3": rng.random(shape) < 0.3}
+    masks["dry_now"] = masks["season_dry"] | masks["spi3"]
+    for pcode in ("ET", "ETH.014"):
+        c = exposure.cells(pcode, masks)
+        a = exposure.area(pcode, masks)
+        assert c["keys"] == ["dry_now", "season_dry", "spi3"]
+        assert abs(sum(x[2] for x in c["cells"]) - a["population"]) <= len(c["cells"])
+        for n, key in enumerate(c["keys"]):
+            row = next(r for r in a["rows"] if r["key"] == key)
+            people = sum(x[2] for x in c["cells"] if x[4] >> n & 1)
+            assert abs(people - row["people"]) <= len(c["cells"])
+            # the flags are the masks
+            assert all(bool(x[4] >> n & 1) == bool(masks[key][x[0], x[1]]) for x in c["cells"])
+        assert all(0 <= x[5] < len(c["region_codes"]) for x in c["cells"])
+    # A region's cells are all its own: its code is the dominant one in most of them.
+    c = exposure.cells("ETH.014", masks)
+    own = c["region_codes"].index("ETH.014")
+    assert sum(x[5] == own for x in c["cells"]) >= len(c["cells"]) // 2

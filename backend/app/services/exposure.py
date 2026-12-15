@@ -53,7 +53,7 @@ def _load() -> dict:
         pop[r["pcode"]], crop[r["pcode"]] = P, C
     pop["ET"] = sum(pop.values())
     crop["ET"] = sum(crop.values())
-    return {"pop": pop, "crop": crop, "shape": (g["nlat"], g["nlon"]), "year": j["population_year"],
+    return {"pop": pop, "crop": crop, "shape": (g["nlat"], g["nlon"]), "grid": g, "year": j["population_year"],
             "sources": j["sources"], "excluded": j["excluded"]}
 
 
@@ -110,6 +110,35 @@ def area(pcode: str, masks: dict[str, np.ndarray]) -> dict:
             "cropland_km2": round(c), "cropland_pct": round(100 * c / tc) if tc else None,
         })
     return {"population": int(round(tp)), "cropland_km2": round(tc), "rows": rows}
+
+
+def cells(pcode: str, masks: dict[str, np.ndarray]) -> dict:
+    """Every 0.25-degree cell with people or cropland in Ethiopia ('ET') or a
+    region, for a map: [lat index, lon index, people, cropland km², condition
+    flags, region index]. Bit n of the flags is set when the cell is under
+    the n-th condition in `keys`. The region is the one holding most of the
+    cell's people (cropland where it has none); a region's map has only its
+    own share of cells on its border."""
+    d = _load()
+    if pcode not in d["pop"]:
+        raise ExposureUnavailable(f"No exposure data for '{pcode}'.")
+    P, C = d["pop"][pcode], d["crop"][pcode]
+    keys = [k for k, _, _ in CONDITIONS if k in masks]
+    codes = [k for k in d["pop"] if k != "ET"]
+    weight = np.stack([d["pop"][k] + 1e-6 * d["crop"][k] for k in codes])
+    dom = weight.argmax(axis=0)
+    flags = np.zeros(P.shape, dtype=int)
+    for n, k in enumerate(keys):
+        flags |= masks[k].astype(int) << n
+    out = [
+        [int(i), int(j), int(round(P[i, j])), round(float(C[i, j]), 1), int(flags[i, j]), int(dom[i, j])]
+        for i, j in np.argwhere((P >= 0.5) | (C >= 0.05))
+    ]
+    g = d["grid"]
+    return {
+        "grid": {"lat0": g["lat0"], "lon0": g["lon0"], "dlat": g["dlat"], "dlon": g["dlon"]},
+        "keys": keys, "region_codes": codes, "cells": out,
+    }
 
 
 def people_text(n: int | float) -> str:

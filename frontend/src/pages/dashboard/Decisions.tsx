@@ -10,6 +10,7 @@ import type { PillTone } from "../../components/ui/Pill";
 import { LEVEL_HEX } from "../../lib/rainScales";
 import { peopleText } from "../../lib/exposure";
 import { ExposureTable } from "../../components/decision/ExposureTable";
+import { ExposureMap } from "../../components/decision/ExposureMap";
 import { FreshnessNote } from "../../components/decision/FreshnessNote";
 import { preparingText } from "../../lib/freshness";
 
@@ -400,6 +401,19 @@ export function Decisions() {
               {d.exposure.sources && <p className="hint">Sources: {d.exposure.sources.join("; ")}.</p>}
             </div>
           </div>
+
+          {d.exposure.status === "partial" && (
+            <div className="card">
+              <div className="dhead">
+                <h3>Where people and cropland are under each condition</h3>
+                <p className="hint">
+                  The cells behind the exposure counts{d.pcode === "ET" ? " for Ethiopia" : ` for ${d.name}`}, 0.25° each.
+                  Pick a rainfall condition and whether to show people or cropland.
+                </p>
+              </div>
+              <ExposureMap pcode={d.pcode} onPick={pick} />
+            </div>
+          )}
 
           <div className="card">
             <div className="dhead">

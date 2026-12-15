@@ -948,3 +948,34 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 @media (max-width: 900px) { .decision-grid { grid-template-columns: 1fr; } }
 .decision-table .link-btn { text-align: left; }
 .freshness-note { margin-bottom: 16px; }
+
+/* Exposure map (components/decision/ExposureMap.tsx). ColorBrewer BrBG, five
+   steps per side; in dark mode the order flips so more people or cropland is
+   always more contrast against the surface. */
+:root {
+  --expo-dry-1: #f6e8c3; --expo-dry-2: #dfc27d; --expo-dry-3: #bf812d; --expo-dry-4: #8c510a; --expo-dry-5: #543005;
+  --expo-wet-1: #c7eae5; --expo-wet-2: #80cdc1; --expo-wet-3: #35978f; --expo-wet-4: #01665e; --expo-wet-5: #003c30;
+  --expo-off: #e3e6ea; --expo-line: rgba(14, 20, 32, 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --expo-dry-1: #543005; --expo-dry-2: #8c510a; --expo-dry-3: #bf812d; --expo-dry-4: #dfc27d; --expo-dry-5: #f6e8c3;
+    --expo-wet-1: #003c30; --expo-wet-2: #01665e; --expo-wet-3: #35978f; --expo-wet-4: #80cdc1; --expo-wet-5: #c7eae5;
+    --expo-off: #273041; --expo-line: rgba(230, 236, 245, 0.35);
+  }
+}
+:root[data-theme="dark"] {
+  --expo-dry-1: #543005; --expo-dry-2: #8c510a; --expo-dry-3: #bf812d; --expo-dry-4: #dfc27d; --expo-dry-5: #f6e8c3;
+  --expo-wet-1: #003c30; --expo-wet-2: #01665e; --expo-wet-3: #35978f; --expo-wet-4: #80cdc1; --expo-wet-5: #c7eae5;
+  --expo-off: #273041; --expo-line: rgba(230, 236, 245, 0.35);
+}
+.exposure-map-wrap { display: flex; flex-direction: column; gap: 10px; }
+.exposure-map { width: 100%; display: block; }
+.exposure-map rect { shape-rendering: crispEdges; }
+.exposure-map-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: space-between; }
+.exposure-map-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.exposure-map-sum { font-size: 0.92rem; }
+.exposure-map-legend { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; }
+.exposure-map-key { font-size: 0.8rem; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.exposure-map-blank { background: var(--surface); outline: 1px solid var(--hairline); outline-offset: -1px; }
+@media print { .exposure-map-wrap .decision-map-tip { display: none; } }

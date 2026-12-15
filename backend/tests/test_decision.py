@@ -250,3 +250,22 @@ def test_record_build_failure_is_not_retried_at_once(monkeypatch, tmp_path):
     with pytest.raises(decision.DecisionUnavailable):
         decision._entry(date(2026, 12, 15), stale_ok=True)
     assert len(calls) == 1
+
+
+def test_exposure_map_matches_record():
+    today = date.today()
+    try:
+        rec = decision.decision("ETH.004", today)
+        m = decision.exposure_map("ETH.004", today)
+    except NO_DATA as exc:  # pragma: no cover - data not available
+        pytest.skip(f"No data: {exc}")
+    if rec["exposure"]["status"] != "partial":
+        pytest.skip("No exposure layers")
+    assert m["name"] == rec["name"] and m["population"] == rec["exposure"]["population"]
+    rows = {r["key"]: r for r in rec["exposure"]["rows"]}
+    for n, key in enumerate(m["keys"]):
+        people = sum(c[2] for c in m["cells"] if c[4] >> n & 1)
+        assert abs(people - rows[key]["people"]) <= len(m["cells"])
+    assert m["as_of"]["rain_to"] and m["freshness"]["updating"] is False
+    with pytest.raises(decision.DecisionUnavailable):
+        decision.exposure_map("ETH.999", today)

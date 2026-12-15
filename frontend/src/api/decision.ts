@@ -220,3 +220,24 @@ export const LEVEL_NAME: Record<LevelKey, string> = {
   watch: "Watch",
   none: "No dry-stress signal",
 };
+
+/** GET /api/decision/exposure-map: the cells behind the record's exposure counts. */
+export interface ExposureMapData {
+  pcode: string;
+  name: string;
+  grid: { lat0: number; lon0: number; dlat: number; dlon: number };
+  /** Conditions in flag-bit order: bit n of a cell's flags is keys[n]. */
+  keys: ExposureRow["key"][];
+  conditions: ExposureRow[];
+  regions: { pcode: string; name: string }[];
+  /** [lat index, lon index, people, cropland km², condition flags, region index] */
+  cells: [number, number, number, number, number, number][];
+  population: number;
+  cropland_km2: number;
+  as_of: { season_label: string; rain_to: string | null; spi_month: string | null };
+  population_year: number;
+  sources: string[];
+  caveat: string;
+  resolution_note: string;
+  freshness: Freshness;
+}
