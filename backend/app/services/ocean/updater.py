@@ -463,6 +463,9 @@ def update_rainfall() -> float | None:
         alerts.prewarm()  # new dekads, ENSO month or NMME run
     except Exception:  # noqa: BLE001 - keep the scheduler thread alive
         logger.exception("Scheduled rainfall update failed")
+    from app.services import memory
+
+    memory.trim()
     now = datetime.now(timezone.utc)
     waits = [
         (due - now).total_seconds()

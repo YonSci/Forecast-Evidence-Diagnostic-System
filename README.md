@@ -289,6 +289,21 @@ wait, for up to 20 s, then get `503` with `Retry-After`; the pages retry on thei
 cubes' tercile thresholds use a vectorized NaN-aware percentile (`app/services/rainfall/stats.py`,
 results identical to `np.nanpercentile`), which cut a full build from about 47 s to 6 s locally.
 
+**Threads, netCDF and memory** (`app/services/ncsafe.py`, `app/services/memory.py`) — the API reads
+netCDF from several threads (start-up prewarm, the update scheduler, SST-map requests and their
+background date check). netCDF-C and HDF5 are not thread-safe and netCDF4 1.7 releases the GIL, while
+xarray locks only reads and opens each file under a lock of its own: two OPeNDAP opens at once
+crashed the process with a segmentation fault, which on Render is a restart onto a fresh disk.
+`ncsafe` (imported by every module that reads netCDF) gives xarray's read locks, every netCDF4 file
+manager and our own `with HDF5_LOCK, netCDF4.Dataset(...)` reads one re-entrant lock. On the free
+plan's 512 MB the API also caps glibc's malloc arenas at two and trims the heap after large rebuilds,
+unpacks the committed int16 rain files a block at a time (`rainfall/ncread.py`, values identical to
+netCDF4's own unpacking), reads only coordinates where an update just checks the grid, computes area
+means in blocks (`regions._means`, identical results), and drops stale onset / dry-spell cubes before
+building new ones. Measured in a `python:3.11.9-slim` container from a fresh disk: steady memory
+about 300–360 MB (was about 400), peaks about 430 MB when new dekads arrive (455 MB with 16 requests
+at a time during start-up).
+
 **Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
 `app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
 rule; from the season's first dekad where the rains are usually already under way). A dekad is dry

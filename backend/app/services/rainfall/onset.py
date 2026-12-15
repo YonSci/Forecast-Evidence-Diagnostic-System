@@ -110,6 +110,10 @@ def _cube(season: str) -> dict:
     with _lock:
         if key in _cache:
             return _cache[key]
+        # New dekads: drop the old cubes now, not after the new one is built,
+        # so the two versions are never held at once (~25 MB each).
+        if any(k[0] != key[0] for k in _cache):
+            _cache.clear()
     d = sp._data()
     c = sp._cube(season)
     p, dek = d["p"], d["dek"]

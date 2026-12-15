@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 call (see ncsafe)
 from app.config import OCEAN_DATA_DIR, OCEAN_SEED_DIR
 from app.services.ocean import sources as src
 from app.services.ocean.enso_events import SEASONS, _SEASON_CODES

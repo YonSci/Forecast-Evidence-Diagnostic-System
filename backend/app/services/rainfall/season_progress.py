@@ -33,8 +33,9 @@ from pathlib import Path
 
 import numpy as np
 
+from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 call (see ncsafe)
 from app.config import STATIC_DATA
-from app.services.rainfall import drought, enso_rain, regions, stats
+from app.services.rainfall import drought, enso_rain, ncread, regions, stats
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +115,9 @@ def season_len(season: str) -> int:
 # Data
 
 
-def _read_nc(path: Path) -> dict:
+def _read_nc(path: Path, coords_only: bool = False) -> dict:
+    """A dekad file as {"dek", "lat", "lon", "p"} (+ "mask" for the committed
+    one); with coords_only, without "p" (the update only checks the grid)."""
     import netCDF4
     from xarray.backends.locks import HDF5_LOCK
 
@@ -124,7 +127,9 @@ def _read_nc(path: Path) -> dict:
             return np.ma.filled(v.astype(dtype), np.nan) if np.ma.isMaskedArray(v) else np.asarray(v, dtype=dtype)
 
         if "precip" in ds.variables:  # our compact files
-            out = {"dek": arr("time").astype(int), "lat": arr("lat"), "lon": arr("lon"), "p": arr("precip", "float32")}
+            out = {"dek": arr("time").astype(int), "lat": arr("lat"), "lon": arr("lon")}
+            if not coords_only:
+                out["p"] = ncread.unpack(ds["precip"], "float32")
             if "ethiopia" in ds.variables:
                 out["mask"] = arr("ethiopia") > 0
             return out
@@ -133,7 +138,10 @@ def _read_nc(path: Path) -> dict:
         lat = arr("Y")
         order = np.argsort(lat)
         dek = np.array([dekad_of_date(date(1960, 1, 1) + timedelta(days=float(v))) for v in t], dtype=int)
-        return {"dek": dek, "lat": lat[order], "lon": arr("X"), "p": arr("prcp", "float32")[:, order, :]}
+        out = {"dek": dek, "lat": lat[order], "lon": arr("X")}
+        if not coords_only:
+            out["p"] = arr("prcp", "float32")[:, order, :]
+        return out
 
 
 def _same_grid(a: dict, b: dict) -> bool:
@@ -659,7 +667,7 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
     stamp = now.isoformat(timespec="seconds")
     errors = []
     try:
-        static = _read_nc(DATA_PATH)
+        static = _read_nc(DATA_PATH, coords_only=True)
     except Exception as exc:
         _write_status(last_check=stamp, status="error", error=str(exc)[:300])
         return _read_status()
@@ -680,7 +688,7 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
             got = _read_nc(tmp)
             if not _same_grid(got, static):
                 raise ValueError(f"unexpected grid {got['p'].shape}")
-            prev = int(_read_nc(FINAL_PATH)["dek"].max()) if FINAL_PATH.exists() else final_last
+            prev = int(_read_nc(FINAL_PATH, coords_only=True)["dek"].max()) if FINAL_PATH.exists() else final_last
             if int(got["dek"].max()) > prev or force:
                 tmp.replace(FINAL_PATH)
             else:
@@ -690,7 +698,7 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
             errors.append(f"final: {exc}")
     try:
         if FINAL_PATH.exists():
-            final_last = max(final_last, int(_read_nc(FINAL_PATH)["dek"].max()))
+            final_last = max(final_last, int(_read_nc(FINAL_PATH, coords_only=True)["dek"].max()))
     except Exception as exc:
         errors.append(f"final file: {exc}")
 

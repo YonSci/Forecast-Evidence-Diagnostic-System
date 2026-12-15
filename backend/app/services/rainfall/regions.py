@@ -60,13 +60,38 @@ def _regions() -> dict:
     }
 
 
+MEANS_BLOCK_BYTES = 4 * 2**20  # per block of leading slices, as float64
+
+
 def _means(field: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Area-weighted mean of field (..., lat, lon) over each region's finite
-    cells, and the share of the region's weight those cells carry."""
-    ok = np.isfinite(field)
-    f = np.where(ok, field, 0.0)
-    num = np.einsum("...ij,rij->...r", f, W)
-    den = np.einsum("...ij,rij->...r", ok.astype(float), W)
+    cells, and the share of the region's weight those cells carry.
+
+    Done a block of leading slices at a time: the finite mask and the
+    zero-filled copy of a (year, dekad, lat, lon) cube are otherwise several
+    full-size temporaries at once (the start-up memory peak). Each output
+    element is the same einsum over its own lat x lon, so the result is the
+    same as in one go."""
+    lead = field.shape[:-2]
+    flat = field.reshape((-1,) + field.shape[-2:])
+    n = flat.shape[0]
+    step = max(1, MEANS_BLOCK_BYTES // (8 * flat.shape[1] * flat.shape[2]))
+    num = den = None
+    for s in range(0, n, step):
+        part = flat[s : s + step]
+        ok = np.isfinite(part)
+        f = np.where(ok, part, 0.0)
+        a = np.einsum("...ij,rij->...r", f, W)
+        b = np.einsum("...ij,rij->...r", ok.astype(float), W)
+        if num is None:
+            num = np.empty((n, W.shape[0]), dtype=a.dtype)
+            den = np.empty((n, W.shape[0]), dtype=b.dtype)
+        num[s : s + step], den[s : s + step] = a, b
+    if num is None:  # no leading slices
+        num = np.empty((0, W.shape[0]))
+        den = np.empty((0, W.shape[0]))
+    num = num.reshape(lead + (W.shape[0],))
+    den = den.reshape(lead + (W.shape[0],))
     with np.errstate(invalid="ignore", divide="ignore"):
         return num / den, den / W.sum(axis=(1, 2))
 

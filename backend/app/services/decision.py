@@ -723,6 +723,9 @@ def _run_build(key: tuple, today: date) -> dict | None:
             _state["failed"].pop(key, None)
         log.info("Decision record built in %.1f s", entry["seconds"])
         _save(entry)
+        from app.services import memory
+
+        memory.trim()  # the build's temporary arrays
         return entry
 
 

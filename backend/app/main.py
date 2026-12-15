@@ -7,6 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 call (see ncsafe)
+from app.services import memory as _memory
+
+_memory.limit_arenas()  # before any thread starts (see app/services/memory.py)
 from app.config import (
     OVERLAYS_DIR,
     SST_OVERLAYS_DIR,
@@ -54,6 +58,7 @@ async def lifespan(_app: FastAPI):
         track_record.prewarm()
         alerts_service.prewarm()
         decision_service.prewarm()
+        _memory.trim()
 
     threading.Thread(target=_prewarm, name="rain-prewarm", daemon=True).start()
     yield

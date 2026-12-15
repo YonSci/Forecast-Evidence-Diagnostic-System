@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 call (see ncsafe)
 from app.config import OCEAN_DATA_DIR
 from app.services.ocean.indices import OCEAN_BOXES, OceanBox, box_mean
 

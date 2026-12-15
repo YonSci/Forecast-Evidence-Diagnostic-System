@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
+from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 call (see ncsafe)
 from app.config import OCEAN_DATA_DIR, STATIC_DATA
 
 log = logging.getLogger(__name__)
@@ -82,9 +83,13 @@ def month_index(s: str) -> int:
 # Data
 
 
-def _read_nc(path: Path) -> dict:
+def _read_nc(path: Path, coords_only: bool = False) -> dict:
+    """A monthly file as {"months", "lat", "lon", "p"} (+ "mask" for the
+    committed one); with coords_only, without "p"."""
     import netCDF4
     from xarray.backends.locks import HDF5_LOCK
+
+    from app.services.rainfall import ncread
 
     with HDF5_LOCK, netCDF4.Dataset(path) as ds:
         def arr(name: str) -> np.ndarray:
@@ -92,19 +97,18 @@ def _read_nc(path: Path) -> dict:
             return np.ma.filled(v.astype("float64"), np.nan) if np.ma.isMaskedArray(v) else np.asarray(v, dtype="float64")
 
         if "precip" in ds.variables:  # our compact file
-            return {
-                "months": arr("time").astype(int),
-                "lat": arr("lat"),
-                "lon": arr("lon"),
-                "p": arr("precip"),
-                "mask": arr("ethiopia") > 0,
-            }
+            out = {"months": arr("time").astype(int), "lat": arr("lat"), "lon": arr("lon"), "mask": arr("ethiopia") > 0}
+            if not coords_only:
+                out["p"] = ncread.unpack(ds["precip"], "float64")
+            return out
         # IRIDL's own netCDF (the recent-months download)
         t = np.floor(arr("T")).astype(int)
         lat = arr("Y")
-        p = arr("precipitation")
         order = np.argsort(lat)
-        return {"months": t, "lat": lat[order], "lon": arr("X"), "p": p[:, order, :]}
+        out = {"months": t, "lat": lat[order], "lon": arr("X")}
+        if not coords_only:
+            out["p"] = arr("precipitation")[:, order, :]
+        return out
 
 
 def _load() -> dict:
@@ -501,7 +505,7 @@ def update_chirps_recent(force: bool = False, now: datetime | None = None) -> di
     if not force and due is not None and now < due:
         return {**st, "skipped": True}
     try:
-        static = _read_nc(DATA_PATH)
+        static = _read_nc(DATA_PATH, coords_only=True)
         first = int(static["months"][-1]) + 1
         current = (now.year - 1960) * 12 + now.month - 1
         if first >= current:  # nothing after the committed file can be out yet
@@ -517,10 +521,10 @@ def update_chirps_recent(force: bool = False, now: datetime | None = None) -> di
         tmp = RECENT_PATH.with_suffix(".part")
         tmp.write_bytes(body)
         got = _read_nc(tmp)  # validate before replacing
-        if got["p"].shape[1:] != static["p"].shape[1:]:
+        if got["p"].shape[1:] != (static["lat"].size, static["lon"].size):
             raise ValueError(f"unexpected grid {got['p'].shape}")
         last = int(got["months"].max()) if got["months"].size else first - 1
-        prev = _read_nc(RECENT_PATH)["months"].max() if RECENT_PATH.exists() else first - 1
+        prev = _read_nc(RECENT_PATH, coords_only=True)["months"].max() if RECENT_PATH.exists() else first - 1
         if last > prev or force:
             tmp.replace(RECENT_PATH)
         else:

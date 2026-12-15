@@ -25,6 +25,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 call (see ncsafe)
 from app.config import STATIC_DATA
 
 DATA_PATH = STATIC_DATA / "rainfall" / "chirps_seasonal_eth.nc"
