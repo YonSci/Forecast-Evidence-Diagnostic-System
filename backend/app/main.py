@@ -22,7 +22,7 @@ from app.config import (
     OCEAN_INCLUDE_PROVISIONAL,
     OCEAN_REFRESH_HOURS,
 )
-from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall, alerts, decision, advisory
+from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall, alerts, decision, advisory, data_status
 from app.services.ocean import updater as ocean_updater
 
 logger = logging.getLogger(__name__)
@@ -129,6 +129,7 @@ app.include_router(atmospheric.router)
 app.include_router(methodology.router)
 app.include_router(gallery.router)
 app.include_router(drivers.router)
+app.include_router(data_status.router)
 app.include_router(rainfall.router)
 app.include_router(alerts.router)
 app.include_router(decision.router)

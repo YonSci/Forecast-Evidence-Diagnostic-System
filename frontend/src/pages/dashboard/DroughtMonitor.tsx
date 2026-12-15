@@ -10,6 +10,7 @@ import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { SPI_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
+import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 
 const SCALE_HELP: Record<SpiScale, string> = {
   1: "one month: short dry spells",
@@ -110,6 +111,8 @@ export function DroughtMonitor() {
           and any month since 1981, compare it with past droughts, and click the map for a location&apos;s history.
         </p>
       </div>
+
+      <DataProblemsNote tab="Drought monitor" />
 
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">

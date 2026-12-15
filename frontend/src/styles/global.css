@@ -979,3 +979,51 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .exposure-map-key { font-size: 0.8rem; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
 .exposure-map-blank { background: var(--surface); outline: 1px solid var(--hairline); outline-offset: -1px; }
 @media print { .exposure-map-wrap .decision-map-tip { display: none; } }
+
+/* ---- Data status (Methodology & data) ---- */
+.data-status { margin-bottom: 22px; scroll-margin-top: 190px; }
+.data-status-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.data-status-head h3 { margin: 0; }
+.data-status-summary { font-weight: 600; margin: 10px 0 4px; }
+.data-status-list { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; gap: 10px; }
+.data-status-row {
+  display: grid; gap: 6px 18px; align-items: start;
+  grid-template-columns: minmax(170px, 1.1fr) minmax(140px, 0.9fr) minmax(240px, 2fr) minmax(210px, 1.3fr);
+  padding: 12px 14px; border: 1px solid var(--hairline); border-left-width: 3px; border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.data-status-row.is-ok { border-left-color: var(--good); }
+.data-status-row.is-late { border-left-color: var(--warn); }
+.data-status-row.is-error { border-left-color: var(--critical); }
+.data-status-row.is-waiting, .data-status-row.is-off { border-left-color: var(--muted); }
+.ds-name, .ds-latest, .ds-state { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ds-provider, .ds-detail, .ds-label { font-size: 0.8rem; color: var(--muted); }
+.ds-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem; }
+.ds-state .status-badge { align-self: flex-start; }
+.ds-text { font-size: 0.88rem; color: var(--ink-2); }
+.ds-error { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ds-times { margin: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 2px 14px; font-size: 0.82rem; }
+.ds-times div { display: flex; flex-direction: column; }
+.ds-times dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.ds-times dd { margin: 0; color: var(--ink); }
+.ds-feeds { grid-column: 1 / -1; font-size: 0.8rem; color: var(--ink-2); }
+.data-status-record { margin-top: 8px; }
+.status-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px; border-radius: 999px;
+  border: 1px solid var(--hairline); background: var(--surface-3); color: var(--ink);
+  font-size: 0.78rem; font-weight: 600; white-space: nowrap;
+}
+.status-badge svg { width: 14px; height: 14px; flex: none; }
+.status-ok svg { color: var(--good); }
+.status-late svg { color: var(--warn); }
+.status-error svg { color: var(--critical); }
+.status-waiting svg, .status-off svg { color: var(--muted); }
+.data-problem { display: inline; }
+@media (max-width: 980px) {
+  .data-status-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ds-state, .ds-times { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .data-status-row { grid-template-columns: minmax(0, 1fr); }
+  .ds-times { grid-template-columns: repeat(2, auto); }
+}

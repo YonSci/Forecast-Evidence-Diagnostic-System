@@ -12,6 +12,7 @@ import { peopleText } from "../../lib/exposure";
 import { ExposureTable } from "../../components/decision/ExposureTable";
 import { ExposureMap } from "../../components/decision/ExposureMap";
 import { FreshnessNote } from "../../components/decision/FreshnessNote";
+import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 import { preparingText } from "../../lib/freshness";
 
 const STAGE_KEY = "decision-actions-v1";
@@ -253,6 +254,7 @@ export function Decisions() {
       ) : (
         <div aria-busy={res.loading}>
           <FreshnessNote freshness={d.freshness} />
+          <DataProblemsNote tab="Decisions" />
           <dl className="card decision-dates">
             <div><dt>Assessment</dt><dd>{asm.generated_label}</dd></div>
             <div>

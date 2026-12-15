@@ -416,16 +416,18 @@ class OceanIndexScheduler:
 
     def _full_check(self) -> None:
         """NOAA indices and the other ocean / outlook sources."""
+        from app.services import data_status
+
         try:
             update_ocean_indices(include_provisional=self.include_provisional)
             # Historical El Niño / La Niña years (two small CPC text files).
             from app.services.ocean import enso_events
 
-            enso_events.update_enso_events()
+            data_status.record("enso_events", enso_events.update_enso_events())
             # SOI / OLR / trade winds / RONI / heat content (small CPC files).
             from app.services.ocean import enso_diagnostics
 
-            enso_diagnostics.update_enso_diagnostics()
+            data_status.record("enso_diagnostics", enso_diagnostics.update_enso_diagnostics())
             # Warm the SST-map cache for the page's default view (after the
             # index update, so a slow map fetch never delays the indices).
             from app.services.ocean import sst_maps
@@ -435,7 +437,7 @@ class OceanIndexScheduler:
             # when a new run is out (around the 8th-10th of each month).
             from app.services.ocean import nmme_outlook
 
-            nmme_outlook.update_nmme_outlook()
+            data_status.record("nmme_outlook", nmme_outlook.update_nmme_outlook())
         except Exception:  # noqa: BLE001 - each step records its own status; keep the thread alive
             logger.exception("Scheduled ocean / outlook update failed")
 

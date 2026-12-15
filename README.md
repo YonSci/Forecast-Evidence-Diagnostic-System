@@ -289,6 +289,17 @@ wait, for up to 20 s, then get `503` with `Retry-After`; the pages retry on thei
 cubes' tercile thresholds use a vectorized NaN-aware percentile (`app/services/rainfall/stats.py`,
 results identical to `np.nanpercentile`), which cut a full build from about 47 s to 6 s locally.
 
+**Data status** (Methodology & data; `GET /api/data-status`; `app/services/data_status.py`) — every
+source the API downloads while it runs, with the latest period it holds, its last and next check, its
+next release and whether that is late, and the last error in words a reader can act on (the raw text
+alongside). A source is *late* once its next release is past the date it usually appears by: a dekad's
+preliminary CHIRPS 5 days after it ends and NMME's run by the 12th (as the decision record uses them),
+NOAA's ENSO discussion on the date it announces, ERSSTv5 / CPC monthly indices by the 10th and the
+final monthly CHIRPS by the 25th of the next month. The scheduler records the outcome of the ENSO-event,
+ENSO-diagnostics and NMME checks (`runtime_data/oceanic/source_checks.json`); the others keep their own
+status. The Decisions, Season so far and Drought monitor tabs show a short warning when a source they
+use has failed or is late.
+
 **Threads, netCDF and memory** (`app/services/ncsafe.py`, `app/services/memory.py`) — the API reads
 netCDF from several threads (start-up prewarm, the update scheduler, SST-map requests and their
 background date check). netCDF-C and HDF5 are not thread-safe and netCDF4 1.7 releases the GIL, while

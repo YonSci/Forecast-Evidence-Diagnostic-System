@@ -16,6 +16,7 @@ import { renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { DRY_HEX, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, RAIN_PCT_SCALE, WET_HEX } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
+import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 
 type Layer = "pct" | "tercile" | "end";
 const TERCILE_SCALE: BinScale = { edges: [-0.5, 0.5], colors: [DRY_HEX, OUTLOOK_NEAR_HEX, WET_HEX], signed: true };
@@ -176,6 +177,8 @@ export function SeasonProgress() {
           Rainfall bulletin (print / PDF)
         </Link>
       </div>
+
+      <DataProblemsNote tab="Season so far" />
 
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
