@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 import urllib.error
 import urllib.request
 import warnings
@@ -53,6 +54,8 @@ MIN_TO_DATE_MM = 10.0
 N_ANALOGS = 5
 CHECK_EVERY = timedelta(hours=12)
 MAX_PRELIM_FETCH = 9
+PRELIM_RETRY_WAITS = (10, 30)  # seconds before the 2nd and 3rd try of one CHC file
+PRELIM_DOWNLOAD_DIR = drought.RAIN_DATA_DIR / "chc_download"
 
 SOURCE = "CHIRPS v2.0 dekadal (UCSB Climate Hazards Center), 0.25°; normal and terciles from 1991–2020"
 IRIDL_BASE = (
@@ -618,9 +621,32 @@ def block_mean(a: np.ndarray, src_lat: np.ndarray, src_lon: np.ndarray, lat: np.
         return np.nanmean(sub, axis=(1, 3))
 
 
+def _download(url: str, target: Path) -> None:
+    """Stream `url` to `target` (via a .part file), checking the length the
+    server announced, so a cut-off transfer is an error, not a bad file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".part")
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    n = 0
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as fh:
+            expected = resp.headers.get("Content-Length")
+            while chunk := resp.read(1 << 20):
+                fh.write(chunk)
+                n += len(chunk)
+        if expected is not None and n != int(expected):
+            raise OSError(f"incomplete download: {n} of {expected} bytes")
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def fetch_prelim(i: int, lat: np.ndarray, lon: np.ndarray) -> np.ndarray | None:
-    """One preliminary dekad from CHC on our grid, read by HTTP range
-    requests (~20 s for one 57 MB file); None if CHC does not have it yet."""
+    """One preliminary dekad from CHC on our grid; None if CHC does not have
+    it yet. The whole 57 MB file is downloaded to disk first and read there:
+    reading it over HTTP inside netCDF-C held the process-wide netCDF lock
+    for the whole transfer and turned a cut-off connection into "Unknown file
+    format"."""
     import netCDF4
     from xarray.backends.locks import HDF5_LOCK
 
@@ -633,19 +659,42 @@ def fetch_prelim(i: int, lat: np.ndarray, lon: np.ndarray) -> np.ndarray | None:
         if exc.code == 404:
             return None
         raise
-    with HDF5_LOCK, netCDF4.Dataset(url + "#mode=bytes") as ds:
-        slat = np.asarray(ds["latitude"][:], dtype="float64")
-        slon = np.asarray(ds["longitude"][:], dtype="float64")
-        if not (np.diff(slat) > 0).all():
-            raise ValueError("Unexpected latitude order in the prelim file.")
-        i0 = int(np.searchsorted(slat, lat[0] - 0.125))
-        i1 = int(np.searchsorted(slat, lat[-1] + 0.125))
-        j0 = int(np.searchsorted(slon, lon[0] - 0.125))
-        j1 = int(np.searchsorted(slon, lon[-1] + 0.125))
-        v = ds["precip"][0, i0:i1, j0:j1] if ds["precip"].ndim == 3 else ds["precip"][i0:i1, j0:j1]
-        a = np.ma.filled(v.astype("float64"), np.nan)
+    path = PRELIM_DOWNLOAD_DIR / f"chirps-v2.0.{y}.{m:02d}.{k}.nc"
+    try:
+        _download(url, path)
+        with HDF5_LOCK, netCDF4.Dataset(path) as ds:
+            slat = np.asarray(ds["latitude"][:], dtype="float64")
+            slon = np.asarray(ds["longitude"][:], dtype="float64")
+            if not (np.diff(slat) > 0).all():
+                raise ValueError("Unexpected latitude order in the prelim file.")
+            i0 = int(np.searchsorted(slat, lat[0] - 0.125))
+            i1 = int(np.searchsorted(slat, lat[-1] + 0.125))
+            j0 = int(np.searchsorted(slon, lon[0] - 0.125))
+            j1 = int(np.searchsorted(slon, lon[-1] + 0.125))
+            v = ds["precip"][0, i0:i1, j0:j1] if ds["precip"].ndim == 3 else ds["precip"][i0:i1, j0:j1]
+            a = np.ma.filled(v.astype("float64"), np.nan)
+    finally:
+        path.unlink(missing_ok=True)
     a[a < 0] = np.nan
     return block_mean(a, slat[i0:i1], slon[j0:j1], lat, lon)
+
+
+def _fetch_prelim_retrying(i: int, lat: np.ndarray, lon: np.ndarray) -> np.ndarray | None:
+    """fetch_prelim, tried again after a short wait when it fails (CHC's
+    server is at times slow or cuts a transfer off)."""
+    for attempt, wait in enumerate((*PRELIM_RETRY_WAITS, None)):
+        try:
+            return fetch_prelim(i, lat, lon)
+        except Exception as exc:
+            if wait is None:
+                raise
+            log.info("CHC dekad %s, attempt %d failed (%s); retrying in %d s", dekad_str(i), attempt + 1, exc, wait)
+            _sleep(wait)
+    return None  # pragma: no cover - the loop returns or raises
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
 
 
 def update_status() -> dict:
@@ -714,7 +763,14 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
         i = final_last + 1
         while i <= done and fetched < MAX_PRELIM_FETCH:
             if i not in have:
-                got = fetch_prelim(i, lat, lon)
+                try:
+                    got = _fetch_prelim_retrying(i, lat, lon)
+                except Exception as exc:
+                    # Keep the dekads fetched so far; the rest are tried again
+                    # at the next check (an hour after an error).
+                    log.warning("CHIRPS prelim dekad %s failed: %s", dekad_str(i), exc)
+                    errors.append(f"prelim {dekad_str(i)}: {exc}")
+                    break
                 fetched += 1
                 if got is None:
                     break

@@ -178,7 +178,8 @@ can be picked too. `scripts/36_build_chirps_dekads.py` writes
 `backend/app/static_data/rainfall/chirps_dekad_eth.nc` (every dekad since 1981, 0.1 mm int16).
 The scheduler adds newer final dekads from the IRI Data Library and, after those, CHIRPS
 *preliminary* dekads from the Climate Hazards Center (out about two days after a dekad ends),
-read by HTTP range requests from CHC's 0.05° netCDF files (~20 s each) and averaged in 5 × 5
+downloaded whole (57 MB, streamed to disk and deleted after) and read there — each file tried up
+to three times, and the dekads already fetched kept when a later one fails — then averaged in 5 × 5
 blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
 A failed download (IRIDL or CHC unreachable) keeps what is there and is tried again an hour
 later: the scheduler wakes for the rainfall step alone, without re-checking NOAA. On a fresh
