@@ -27,9 +27,16 @@ a met trigger is not an action authorised or delivered.
 from __future__ import annotations
 
 import calendar
+import hashlib
 import logging
-from datetime import date, timedelta
+import os
+import pickle
+import threading
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
+from app.config import OCEAN_DATA_DIR
 from app.services import exposure as expo
 from app.services.rainfall import bulletin, drought, regions, track_record
 from app.services.rainfall import season_progress as sp
@@ -555,9 +562,6 @@ def _actions(b: dict, sig: dict, lvl: dict, today: date) -> list[dict]:
 # Building the record
 
 
-_cache: dict = {}
-
-
 def data_key() -> tuple:
     return bulletin.data_key()
 
@@ -595,20 +599,188 @@ def _area_record(pcode: str, prev: dict, today: date) -> dict:
     return {"bulletin": b, "signals": signals, "level": lvl, "track": tr}
 
 
-def _build(today: date) -> dict:
+def _compute(today: date) -> dict:
+    season, year = sp.current()
+    prev = _prev_areas(season, year)
+    areas = {"ET": _area_record("ET", prev, today)}
+    for r in regions._regions()["regions"]:
+        try:
+            areas[r["pcode"]] = _area_record(r["pcode"], prev, today)
+        except Exception as exc:  # one region failing leaves the rest
+            log.warning("Decision record failed for %s: %s", r["pcode"], exc)
+    return {"areas": areas, "masks": _exposure_masks(season, year), "changes": _changes(list(areas)),
+            "facts": _data_facts()}
+
+
+def _changes(pcodes: list[str]) -> dict[str, list[dict]]:
+    """The latest alerts for every area, taken with the record so serving it
+    never waits on the alert feed and they describe the same data."""
+    from app.services import alerts as alerts_service
+
+    out: dict[str, list[dict]] = {}
+    for pcode in pcodes:
+        try:
+            out[pcode] = alerts_service.alerts(None if pcode == "ET" else pcode, limit=6)["entries"]
+        except Exception as exc:  # the record still stands without them
+            log.warning("Decision changes failed for %s: %s", pcode, exc)
+            out[pcode] = []
+    return out
+
+
+# --------------------------------------------------------------------------
+# Serving the record without making visitors wait
+#
+# A full build reads every area's bulletin, season and drought figures: about
+# 15 s of CPU here and several minutes on a small shared server. It is needed
+# whenever the data key or the date changes (a new dekad, a new ENSO or NMME
+# release, every midnight) and after a restart. So the last build is kept in
+# memory and on disk, the API serves it straight away and marks it as being
+# updated, and one background thread builds the new record. Only when there is
+# no build at all does a request wait, and then only briefly.
+
+SNAPSHOT_PATH = Path(os.environ.get("DECISION_CACHE_DIR", str(OCEAN_DATA_DIR.parent / "decision"))) / "record.pkl"
+WAIT_SECONDS = 20.0         # how long a request waits for a first build
+RETRY_FAILED_SECONDS = 600  # after a failed build, wait this long before trying again
+
+_lock = threading.Lock()        # guards _state
+_build_lock = threading.Lock()  # one build at a time
+_state: dict = {"entry": None, "loaded": False, "building": None, "failed": {}}
+
+
+class DecisionPreparing(Exception):
+    """No record has been built yet; one is being built."""
+
+
+def _code_version() -> str:
+    """Changes whenever the code that shapes the record changes, so a saved
+    record from older code is never served."""
+    h = hashlib.sha256()
+    root = Path(__file__).resolve().parent
+    for f in sorted(root.rglob("*.py")):
+        h.update(f.relative_to(root).as_posix().encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+CODE_VERSION = _code_version()
+
+
+def _save(entry: dict) -> None:
+    try:
+        SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = SNAPSHOT_PATH.with_suffix(".part")
+        with open(tmp, "wb") as fh:
+            pickle.dump({**entry, "code": CODE_VERSION}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, SNAPSHOT_PATH)
+    except Exception as exc:  # the record is still served from memory
+        log.warning("Decision record not saved: %s", exc)
+
+
+def _load() -> dict | None:
+    """The record saved by an earlier run of this code, or None. The file is
+    written only by this module, in the app's own runtime-data folder."""
+    try:
+        with open(SNAPSHOT_PATH, "rb") as fh:
+            entry = pickle.load(fh)  # noqa: S301 - our own file
+    except FileNotFoundError:
+        return None
+    except Exception as exc:
+        log.warning("Saved decision record not readable: %s", exc)
+        return None
+    if not isinstance(entry, dict) or entry.get("code") != CODE_VERSION or "value" not in entry:
+        return None
+    return entry
+
+
+def _run_build(key: tuple, today: date) -> dict | None:
+    """Build the record for `key`, store and save it. One at a time; a build
+    already finished for the same key is not repeated."""
+    with _build_lock:
+        with _lock:
+            cur = _state["entry"]
+            if cur and cur["key"] == key:
+                if _state["building"] == key:
+                    _state["building"] = None
+                return cur
+            _state["building"] = key
+        started = time.monotonic()
+        try:
+            value = _compute(today)
+        except Exception as exc:
+            log.warning("Decision record build failed: %s", exc)
+            with _lock:
+                _state["failed"][key] = time.monotonic()
+                _state["building"] = None
+            return None
+        entry = {
+            "key": key, "today": today, "value": value,
+            "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "seconds": round(time.monotonic() - started, 1),
+        }
+        with _lock:
+            _state["entry"] = entry
+            _state["building"] = None
+            _state["failed"].pop(key, None)
+        log.info("Decision record built in %.1f s", entry["seconds"])
+        _save(entry)
+        return entry
+
+
+def _start_rebuild(key: tuple, today: date) -> None:
+    with _lock:
+        if _state["building"] == key:
+            return
+        failed = _state["failed"].get(key)
+        if failed is not None and time.monotonic() - failed < RETRY_FAILED_SECONDS:
+            return
+        _state["building"] = key  # claimed here so concurrent requests start one thread
+    threading.Thread(target=_run_build, args=(key, today), name="decision-build", daemon=True).start()
+
+
+def _entry(today: date, stale_ok: bool) -> tuple[dict, bool]:
+    """(entry, updating). With stale_ok, the last build is returned at once
+    while a newer one is built in the background; without, this waits for a
+    build of exactly this data and date (tests, prewarm)."""
     key = (data_key(), today)
-    if key not in _cache:
-        _cache.clear()
-        season, year = sp.current()
-        prev = _prev_areas(season, year)
-        areas = {"ET": _area_record("ET", prev, today)}
-        for r in regions._regions()["regions"]:
-            try:
-                areas[r["pcode"]] = _area_record(r["pcode"], prev, today)
-            except Exception as exc:  # one region failing leaves the rest
-                log.warning("Decision record failed for %s: %s", r["pcode"], exc)
-        _cache[key] = {"areas": areas, "masks": _exposure_masks(season, year)}
-    return _cache[key]
+    with _lock:
+        if not _state["loaded"]:
+            _state["loaded"] = True
+            if _state["entry"] is None:
+                _state["entry"] = _load()
+        cur = _state["entry"]
+    if cur and cur["key"] == key:
+        return cur, False
+    if not stale_ok:
+        entry = _run_build(key, today)
+        if entry is None:
+            raise DecisionUnavailable("The decision record could not be built; see the server log.")
+        return entry, False
+    _start_rebuild(key, today)
+    if cur:
+        return cur, True
+    # Nothing to serve yet: wait a little for the build, then ask the caller to retry.
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        time.sleep(0.5)
+        with _lock:
+            cur = _state["entry"]
+            building = _state["building"]
+        if cur:
+            return cur, cur["key"] != key
+        if building is None:  # the build failed
+            raise DecisionUnavailable("The decision record could not be built; see the server log.")
+    raise DecisionPreparing("The decision record is being prepared; try again in a minute.")
+
+
+def _build(today: date, stale_ok: bool = False) -> dict:
+    return _entry(today, stale_ok)[0]["value"]
+
+
+def cache_token(today: date) -> tuple:
+    """Identifies the record the API is serving now: changes when a rebuild
+    starts or finishes, so response caches keyed on it never outlive it."""
+    entry, updating = _entry(today, True)
+    return entry["key"], entry["built_at"], updating
 
 
 def _exposure_masks(season: str, year: int) -> dict | None:
@@ -675,16 +847,24 @@ def _priorities(areas: dict, masks: dict | None = None) -> list[dict]:
     return rows
 
 
-def _assessment(b: dict, today: date) -> dict:
-    """The dates a reader needs to judge how current the record is."""
+def _data_facts() -> dict:
+    """The latest dekad and NMME run, taken with the record so a record served
+    while a newer one is built states the data it was built from."""
     from app.services.ocean import nmme_outlook
 
-    s = b["season"]
     d = sp._data()
-    last = int(d["dek"][-1])
+    return {"last_dekad": int(d["dek"][-1]), "preliminary": d["prelim_from"] is not None,
+            "nmme_run": (nmme_outlook.load_outlook() or {}).get("run")}
+
+
+def _assessment(b: dict, today: date, facts: dict | None = None) -> dict:
+    """The dates a reader needs to judge how current the record is."""
+    s = b["season"]
+    facts = facts or _data_facts()
+    last = facts["last_dekad"]
     next_dekad = last + 1
     dek_end = (sp.dekad_start(next_dekad + 1) - timedelta(days=1))
-    run = (nmme_outlook.load_outlook() or {}).get("run")
+    run = facts["nmme_run"]
     alert = (b["enso"] or {}).get("alert") or {}
     updates = [{"what": f"Rainfall for {sp.dekad_label(next_dekad)}", "date": (dek_end + timedelta(days=CHIRPS_LATENCY_DAYS)).isoformat()}]
     if run:
@@ -705,7 +885,7 @@ def _assessment(b: dict, today: date) -> dict:
         "observed_through": s["last_dekad"],
         "observed_through_label": sp.dekad_label(last),
         "final_through_label": sp.dekad_label(sp.dekad_index(*map(int, s["last_final_dekad"].split("-")))),
-        "preliminary": d["prelim_from"] is not None,
+        "preliminary": facts["preliminary"],
         "drought_month": b["drought"]["month"],
         "drought_month_label": bulletin._month(b["drought"]["month"]),
         "oni": (b["enso"] or {}).get("oni"),
@@ -1017,18 +1197,22 @@ def _policy(b: dict, asm: dict, actions: list[dict], exposure: dict | None = Non
     }
 
 
-def decision(pcode: str = "ET", today: date | None = None) -> dict:
-    """The decision record for Ethiopia ('ET') or a region."""
+def decision(pcode: str = "ET", today: date | None = None, stale_ok: bool = False,
+             served: tuple[dict, bool] | None = None) -> dict:
+    """The decision record for Ethiopia ('ET') or a region. With stale_ok
+    (the API), the last record is served while a newer one is built;
+    `served` is an (entry, updating) pair already taken from _entry."""
     today = today or date.today()
     if pcode != "ET" and not any(r["pcode"] == pcode for r in regions._regions()["regions"]):
         raise DecisionUnavailable(f"Unknown region '{pcode}'.")
-    built = _build(today)
+    entry, updating = served or _entry(today, stale_ok)
+    built = entry["value"]
     a = built["areas"].get(pcode)
     if a is None:
         raise DecisionUnavailable(f"No decision record for '{pcode}'.")
     b, signals, lvl, tr = a["bulletin"], a["signals"], a["level"], a["track"]
     sig = {x["key"]: x for x in signals}
-    asm = _assessment(b, today)
+    asm = _assessment(b, today, built.get("facts"))
     actions = _actions(b, sig, lvl, today)
     if pcode == "ET":  # where else each action's trigger is met, in priority order
         met_in: dict[str, list[str]] = {}
@@ -1058,13 +1242,7 @@ def decision(pcode: str = "ET", today: date | None = None) -> dict:
             "message": usefulness_message(r, use, b["name"]),
         })
 
-    try:
-        from app.services import alerts as alerts_service
-
-        changes = alerts_service.alerts(None if pcode == "ET" else pcode, limit=6)["entries"]
-    except Exception as exc:  # the record still stands without it
-        log.warning("Decision changes failed: %s", exc)
-        changes = []
+    changes = built.get("changes", {}).get(pcode, [])
 
     s = b["season"]
     st = s["stats"]
@@ -1105,6 +1283,12 @@ def decision(pcode: str = "ET", today: date | None = None) -> dict:
         "source_types": SOURCE_TYPES,
         "regions": b["regions"],
         "enso": b["enso"],
+        "freshness": {
+            "updating": updating,
+            "built_at": entry["built_at"],
+            "built_for": entry["today"].isoformat(),
+            "build_seconds": entry.get("seconds"),
+        },
     }
 
 
@@ -1121,8 +1305,8 @@ def _headline(name: str, lvl: dict, signals: list[dict]) -> str:
 
 
 def prewarm() -> None:
-    """Build every area's record once. Never raises."""
+    """Serve the saved record (if any) and build the current one. Never raises."""
     try:
-        decision("ET")
+        _build(date.today())
     except Exception as exc:  # pragma: no cover - logged, computed on demand
         log.warning("Decision prewarm failed: %s", exc)

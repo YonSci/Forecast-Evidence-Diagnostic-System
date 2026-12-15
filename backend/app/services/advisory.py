@@ -218,11 +218,13 @@ def _headline(name: str, sector: dict, status: str, meaning: list[dict]) -> str:
     return f"{sector['title']}, {name}: {STATUS[status].lower()}{tail}"
 
 
-def advisory(pcode: str = "ET", today: date | None = None) -> dict:
-    """Every sector's advisory for Ethiopia ('ET') or a region."""
+def advisory(pcode: str = "ET", today: date | None = None, stale_ok: bool = False) -> dict:
+    """Every sector's advisory for Ethiopia ('ET') or a region. With stale_ok
+    (the API), built from the last decision record while a newer one is built."""
     today = today or date.today()
-    rec = dec.decision(pcode, today)
-    built = dec._build(today)
+    served = dec._entry(today, stale_ok)
+    rec = dec.decision(pcode, today, served=served)
+    built = served[0]["value"]
     asm = rec["assessment"]
     ex = rec["exposure"]
     ex_rows = {r["key"]: r for r in ex.get("rows", [])}
@@ -289,4 +291,5 @@ def advisory(pcode: str = "ET", today: date | None = None) -> dict:
         "regions": rec["regions"],
         "resolution_note": rec["resolution_note"],
         "sources": rec["policy"]["sources"] + (ex.get("sources") or []),
+        "freshness": rec["freshness"],
     }

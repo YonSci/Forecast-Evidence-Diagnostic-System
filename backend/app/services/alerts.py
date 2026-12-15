@@ -36,7 +36,7 @@ from xml.etree import ElementTree as ET
 
 import numpy as np
 
-from app.services.rainfall import dry_spells, enso_rain, onset, regions
+from app.services.rainfall import dry_spells, enso_rain, onset, regions, stats
 from app.services.rainfall import season_progress as sp
 
 log = logging.getLogger(__name__)
@@ -288,7 +288,7 @@ def dry_entries(season: str, last_year: int, prelim_from: int | None) -> list[di
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         normal = np.nanmean(x[base], axis=0)  # (L, area)
-        t1 = np.nanpercentile(x[base], 100 / 3, axis=0)
+        t1 = stats.nanpercentile(x[base], 100 / 3, axis=0)
     label = sp.SEASON_LABELS[season]
     out = []
     for y in _rain_years(c, last_year):

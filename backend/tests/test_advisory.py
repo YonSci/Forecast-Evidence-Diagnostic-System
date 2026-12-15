@@ -3,6 +3,11 @@ from datetime import date
 import pytest
 
 from app.services import advisory
+from app.services import decision as dec
+from app.services.rainfall import drought
+from app.services.rainfall import season_progress as sp
+
+NO_DATA = (dec.DecisionUnavailable, sp.ProgressUnavailable, drought.DroughtUnavailable)
 
 
 def _sig(key, kind="dry", met=True, group="observed"):
@@ -38,7 +43,7 @@ def test_advisory_ethiopia_and_region():
     today = date(2026, 12, 15)
     try:
         a = advisory.advisory("ET", today)
-    except Exception as exc:  # pragma: no cover - data not available
+    except NO_DATA as exc:  # pragma: no cover - data not available
         pytest.skip(f"No data: {exc}")
     assert [s["key"] for s in a["sectors"]] == list(advisory.SECTOR_KEYS)
     for s in a["sectors"]:

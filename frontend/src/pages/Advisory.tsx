@@ -7,6 +7,8 @@ import type { PillTone } from "../components/ui/Pill";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { LEVEL_HEX } from "../lib/rainScales";
 import { areaText, peopleText } from "../lib/exposure";
+import { FreshnessNote } from "../components/decision/FreshnessNote";
+import { preparingText } from "../lib/freshness";
 
 const SECTORS: SectorKey[] = ["agriculture", "livestock", "water", "health"];
 
@@ -16,6 +18,9 @@ const STATUS_TONE: Record<SectorStatus, PillTone> = {
   opportunity: "wet",
   none: "outline",
 };
+
+// Refresh while the server rebuilds the record; wait out a restart.
+const FETCH_OPTS = { refreshWhile: (r: Advisories) => r.freshness?.updating, retryUnavailable: true };
 
 function amount(s: SectorAdvisory, v: number | null | undefined): string {
   if (v == null) return "—";
@@ -240,7 +245,7 @@ export function Advisory() {
   const pcode = raw && /^ETH\.\d{3}$/.test(raw) ? raw : "ET";
   const sp = params.get("sector") as SectorKey | null;
   const sector: SectorKey = sp && SECTORS.includes(sp) ? sp : "agriculture";
-  const res = useFetch<Advisories>("/api/advisory", { region: pcode });
+  const res = useFetch<Advisories>("/api/advisory", { region: pcode }, FETCH_OPTS);
   const a = res.data && res.data.pcode === pcode ? res.data : null;
   const s = a?.sectors.find((x) => x.key === sector);
 
@@ -279,9 +284,12 @@ export function Advisory() {
       {res.error ? (
         <p className="hint">{res.error.includes("404") ? "No advisory for that area." : `Could not load the advisories (${res.error}).`}</p>
       ) : !a || !s ? (
-        <p className="hint">Putting the advisories together…</p>
+        <p className="hint">{preparingText("the advisories", res.waiting)}</p>
       ) : (
-        <SectorBody key={`${a.pcode}:${s.key}`} a={a} s={s} />
+        <>
+          <FreshnessNote freshness={a.freshness} />
+          <SectorBody key={`${a.pcode}:${s.key}`} a={a} s={s} />
+        </>
       )}
     </div>
   );

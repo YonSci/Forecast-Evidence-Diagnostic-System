@@ -263,6 +263,17 @@ escalation and stand-down rules, what to watch, opportunities and their conditio
 (a rainfall deficit does not establish crop failure; climate is not a forecast of cases), the
 evidence the sector would need that is not loaded, and the next review.
 
+**Serving the record without waits** (`app/services/decision.py`) — the decision record, the policy
+brief and the advisories all come from one build over every area. A build is needed whenever the
+data key or the date changes (a new dekad, ENSO or NMME release, every midnight) and after a restart.
+The last build is kept in memory and saved to `runtime_data/decision/record.pkl` (tagged with a hash
+of the service code, so a record from older code is never served). The API serves it at once with
+`freshness.updating` set while one background thread builds the new one, and the pages show a short
+notice and refresh themselves. Only when no record exists at all (a fresh deploy) does a request
+wait, for up to 20 s, then get `503` with `Retry-After`; the pages retry on their own. The season
+cubes' tercile thresholds use a vectorized NaN-aware percentile (`app/services/rainfall/stats.py`,
+results identical to `np.nanpercentile`), which cut a full build from about 47 s to 6 s locally.
+
 **Dry spells** (Dry spells tab; `GET /api/rainfall/dry-spells`, `/dry-spells/series`;
 `app/services/rainfall/dry_spells.py`) — breaks in the rains after they have started (the onset
 rule; from the season's first dekad where the rains are usually already under way). A dekad is dry

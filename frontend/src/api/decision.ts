@@ -191,6 +191,15 @@ export interface DecisionRecord {
   resolution_note: string;
   source_types: Record<SourceType, string>;
   regions: { pcode: string; name: string }[];
+  freshness: Freshness;
+}
+
+/** What the served record was built from; `updating` while a newer one is being built. */
+export interface Freshness {
+  updating: boolean;
+  built_at: string;
+  built_for: string;
+  build_seconds: number | null;
 }
 
 /** Progress an action can be recorded at, after its trigger (kept in the browser only). */

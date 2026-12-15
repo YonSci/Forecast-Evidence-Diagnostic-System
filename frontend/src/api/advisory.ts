@@ -1,4 +1,4 @@
-import type { Assessment, ConfidenceRow, DecisionAction, DecisionRecord, LevelKey } from "./decision";
+import type { Assessment, ConfidenceRow, DecisionAction, DecisionRecord, Freshness, LevelKey } from "./decision";
 
 export type SectorKey = "agriculture" | "livestock" | "water" | "health";
 export type SectorStatus = "action" | "watch" | "opportunity" | "none";
@@ -59,4 +59,5 @@ export interface Advisories {
   regions: { pcode: string; name: string }[];
   resolution_note: string;
   sources: string[];
+  freshness: Freshness;
 }

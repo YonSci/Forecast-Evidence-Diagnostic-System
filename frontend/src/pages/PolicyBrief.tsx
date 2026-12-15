@@ -8,10 +8,15 @@ import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { LEVEL_HEX } from "../lib/rainScales";
 import { areaText, peopleText } from "../lib/exposure";
 import { ExposureTable } from "../components/decision/ExposureTable";
+import { FreshnessNote } from "../components/decision/FreshnessNote";
+import { preparingText } from "../lib/freshness";
 
 const FIELDS_KEY = "policy-brief-v1";
 
 type Fields = Record<string, Record<string, string>>;
+
+// Refresh while the server rebuilds the record; wait out a restart.
+const FETCH_OPTS = { refreshWhile: (r: DecisionRecord) => r.freshness?.updating, retryUnavailable: true };
 
 function readFields(): Fields {
   try {
@@ -55,7 +60,7 @@ export function PolicyBrief() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("region");
   const pcode = raw && /^ETH\.\d{3}$/.test(raw) ? raw : "ET";
-  const res = useFetch<DecisionRecord>("/api/decision", { region: pcode });
+  const res = useFetch<DecisionRecord>("/api/decision", { region: pcode }, FETCH_OPTS);
   const d = res.data && res.data.pcode === pcode ? res.data : null;
   const [all, setAll] = useState<Fields>(readFields);
 
@@ -109,9 +114,10 @@ export function PolicyBrief() {
       {res.error ? (
         <p className="hint">{res.error.includes("404") ? "No decision record for that area." : `Could not load the decision record (${res.error}).`}</p>
       ) : !d || !p || !asm ? (
-        <p className="hint">Putting the policy brief together…</p>
+        <p className="hint">{preparingText("the policy brief", res.waiting)}</p>
       ) : (
         <>
+          <FreshnessNote freshness={d.freshness} />
           <header className="briefing-head">
             <div className="briefing-kicker">
               Policy brief · {d.name} · {asm.season_label.split(" ")[0]} {asm.year}{" "}

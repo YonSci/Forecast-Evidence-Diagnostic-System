@@ -56,6 +56,7 @@ button, select, input { font-family: inherit; }
 .back-link:hover { color: var(--ink); }
 
 /* ---- topbar / tabs ---- */
+html:has(.tabs) { scroll-padding-top: 170px; }
 .topbar { position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--hairline); }
 .topbar-inner { display: flex; align-items: center; gap: 18px; padding: 14px 0; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 600; font-size: 1.05rem; text-decoration: none; color: var(--ink); }
@@ -63,16 +64,34 @@ button, select, input { font-family: inherit; }
 .topbar-meta { margin-left: auto; display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 0.76rem; color: var(--muted); }
 
 .tabs { background: var(--surface); border-bottom: 1px solid var(--hairline); position: sticky; top: 64px; z-index: 39; }
-.tabs-inner { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.tabs-inner::-webkit-scrollbar { display: none; }
+.tab-groups { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; }
+.tab-group {
+  display: flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; border: 1px solid transparent;
+  font-family: var(--sans); font-size: 0.8rem; font-weight: 600; color: var(--muted); text-decoration: none; white-space: nowrap;
+}
+.tab-group:hover { color: var(--ink); background: var(--surface-2); }
+.tab-group.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+.tab-group-count {
+  font-family: var(--mono); font-size: 0.68rem; font-weight: 500; color: var(--muted); background: var(--surface-2);
+  border-radius: 999px; padding: 1px 6px; line-height: 1.4;
+}
+.tab-group.active .tab-group-count { color: var(--accent); background: var(--surface); }
+/* Both rows wrap rather than scroll, so no tab is ever out of sight. */
+.tabs-inner { display: flex; flex-wrap: wrap; column-gap: 2px; }
 .tab-btn {
-  appearance: none; border: none; background: none; cursor: pointer; padding: 15px 18px; font-family: var(--sans);
+  appearance: none; border: none; background: none; cursor: pointer; padding: 12px 14px; font-family: var(--sans);
   font-size: 0.87rem; font-weight: 600; color: var(--muted); white-space: nowrap; border-bottom: 2px solid transparent;
   display: flex; align-items: center; gap: 8px; text-decoration: none;
 }
 .tab-btn svg { width: 15px; height: 15px; }
 .tab-btn:hover { color: var(--ink); }
 .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+/* Below this width the largest group (8 tabs) fits on one row only without icons. */
+@media (max-width: 1180px) { .tab-btn > span:first-child { display: none; } }
+@media (max-width: 720px) {
+  .tabs { position: static; }
+  .tab-btn { padding: 9px 10px; font-size: 0.84rem; }
+}
 
 /* ---- panel layout ---- */
 .tabpanel { padding: 36px 0 80px; }
@@ -502,7 +521,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .outlook-toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; margin: -10px 0 22px; }
 .outlook-toc a { color: var(--accent); text-decoration: none; }
 .outlook-toc a:hover { text-decoration: underline; }
-.outlook-section { margin-bottom: 34px; scroll-margin-top: 150px; }
+.outlook-section { margin-bottom: 34px; scroll-margin-top: 190px; }
 .outlook-section > .card-head h3 { font-size: 1.12rem; }
 .outlook-section .hint, .briefing .hint, .sst-anim .hint { font-size: 0.8rem; color: var(--muted); }
 .outlook-section p.hint { line-height: 1.5; }
@@ -928,3 +947,4 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 @media (max-width: 1100px) { .timeline-grid { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .decision-grid { grid-template-columns: 1fr; } }
 .decision-table .link-btn { text-align: left; }
+.freshness-note { margin-bottom: 16px; }

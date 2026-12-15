@@ -3,6 +3,10 @@ from datetime import date
 import pytest
 
 from app.services import decision
+from app.services.rainfall import drought
+from app.services.rainfall import season_progress as sp
+
+NO_DATA = (decision.DecisionUnavailable, sp.ProgressUnavailable, drought.DroughtUnavailable)
 
 
 def test_calendar():
@@ -108,7 +112,7 @@ def test_record_ethiopia_and_region():
     today = date(2026, 12, 12)
     try:
         d = decision.decision("ET", today)
-    except Exception as exc:  # pragma: no cover - data not available
+    except NO_DATA as exc:  # pragma: no cover - data not available
         pytest.skip(f"No data: {exc}")
     assert d["level"]["key"] in {k for _, k, _ in decision.LEVELS}
     assert [t["key"] for t in d["timelines"]] == ["observed", "current", "next"]
@@ -143,3 +147,106 @@ def test_record_ethiopia_and_region():
     assert all(top == "ET" or "with " in a["lead"] for a in r["actions"])
     with pytest.raises(decision.DecisionUnavailable):
         decision.decision("ETH.999", today)
+
+
+# --------------------------------------------------------------------------
+# Serving the record: stale while rebuilding, saved to disk, 503 before any
+
+
+def _fresh_state(monkeypatch, tmp_path, compute):
+    import threading
+
+    monkeypatch.setattr(decision, "_state", {"entry": None, "loaded": False, "building": None, "failed": {}})
+    monkeypatch.setattr(decision, "_build_lock", threading.Lock())
+    monkeypatch.setattr(decision, "SNAPSHOT_PATH", tmp_path / "record.pkl")
+    monkeypatch.setattr(decision, "data_key", lambda: ("k",))
+    monkeypatch.setattr(decision, "_compute", compute)
+
+
+def _wait_idle(timeout=10.0):
+    import time
+
+    end = time.monotonic() + timeout
+    while decision._state["building"] is not None and time.monotonic() < end:
+        time.sleep(0.02)
+    assert decision._state["building"] is None
+
+
+def test_record_served_stale_while_rebuilding(monkeypatch, tmp_path):
+    import threading
+
+    gate = threading.Event()
+    calls = []
+
+    def compute(today):
+        calls.append(today)
+        if len(calls) > 1:
+            gate.wait(5)
+        return {"areas": {}, "built": today}
+
+    _fresh_state(monkeypatch, tmp_path, compute)
+    d1, d2 = date(2026, 12, 14), date(2026, 12, 15)
+    entry, updating = decision._entry(d1, stale_ok=False)
+    assert not updating and entry["value"]["built"] == d1
+    # A new day: yesterday's record at once, one rebuild however many ask.
+    for _ in range(3):
+        entry, updating = decision._entry(d2, stale_ok=True)
+        assert updating and entry["value"]["built"] == d1
+    gate.set()
+    _wait_idle()
+    entry, updating = decision._entry(d2, stale_ok=True)
+    assert not updating and entry["value"]["built"] == d2
+    assert calls == [d1, d2]
+    # The token changes with what is served, so response caches follow it.
+    assert decision.cache_token(d2) == ((("k",), d2), entry["built_at"], False)
+
+
+def test_record_saved_and_reloaded(monkeypatch, tmp_path):
+    _fresh_state(monkeypatch, tmp_path, lambda today: {"areas": {}, "built": today})
+    d1 = date(2026, 12, 14)
+    decision._entry(d1, stale_ok=False)
+    assert (tmp_path / "record.pkl").exists()
+    # A restart: nothing in memory, the saved record is served at once.
+    monkeypatch.setattr(decision, "_state", {"entry": None, "loaded": False, "building": None, "failed": {}})
+    monkeypatch.setattr(decision, "_compute", lambda today: pytest.fail("should not rebuild"))
+    entry, updating = decision._entry(d1, stale_ok=True)
+    assert not updating and entry["value"]["built"] == d1
+    # A record saved by other code is never served.
+    monkeypatch.setattr(decision, "CODE_VERSION", "other")
+    assert decision._load() is None
+
+
+def test_record_preparing_then_ready(monkeypatch, tmp_path):
+    import threading
+
+    gate = threading.Event()
+
+    def compute(today):
+        gate.wait(5)
+        return {"areas": {}, "built": today}
+
+    _fresh_state(monkeypatch, tmp_path, compute)
+    monkeypatch.setattr(decision, "WAIT_SECONDS", 0.3)
+    with pytest.raises(decision.DecisionPreparing):
+        decision._entry(date(2026, 12, 15), stale_ok=True)
+    gate.set()
+    _wait_idle()
+    entry, updating = decision._entry(date(2026, 12, 15), stale_ok=True)
+    assert not updating
+
+
+def test_record_build_failure_is_not_retried_at_once(monkeypatch, tmp_path):
+    calls = []
+
+    def compute(today):
+        calls.append(today)
+        raise RuntimeError("no data")
+
+    _fresh_state(monkeypatch, tmp_path, compute)
+    monkeypatch.setattr(decision, "WAIT_SECONDS", 2.0)
+    with pytest.raises(decision.DecisionUnavailable):
+        decision._entry(date(2026, 12, 15), stale_ok=True)
+    _wait_idle()
+    with pytest.raises(decision.DecisionUnavailable):
+        decision._entry(date(2026, 12, 15), stale_ok=True)
+    assert len(calls) == 1

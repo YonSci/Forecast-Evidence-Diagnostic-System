@@ -23,7 +23,7 @@ from functools import lru_cache
 import numpy as np
 
 from app.config import STATIC_DATA
-from app.services.rainfall import drought, enso_rain, outlook
+from app.services.rainfall import drought, enso_rain, outlook, stats
 
 WEIGHTS_PATH = STATIC_DATA / "rainfall" / "eth_regions.json"
 # Under this many cell-equivalents a region is flagged as "small": its
@@ -90,7 +90,7 @@ def _season_series(season: str) -> dict:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         normal = np.nanmean(series[base], axis=0)
-        t1, t2 = np.nanpercentile(series[base], [100 / 3, 200 / 3], axis=0)
+        t1, t2 = stats.nanpercentile(series[base], [100 / 3, 200 / 3], axis=0)
     return {"years": years, "done": done, "series": series, "normal": normal, "t1": t1, "t2": t2, "wet_share": wet_share}
 
 

@@ -10,6 +10,8 @@ import type { PillTone } from "../../components/ui/Pill";
 import { LEVEL_HEX } from "../../lib/rainScales";
 import { peopleText } from "../../lib/exposure";
 import { ExposureTable } from "../../components/decision/ExposureTable";
+import { FreshnessNote } from "../../components/decision/FreshnessNote";
+import { preparingText } from "../../lib/freshness";
 
 const STAGE_KEY = "decision-actions-v1";
 
@@ -20,6 +22,9 @@ const CONF_TONE: Record<ConfidenceRow["status"], PillTone> = {
   weak: "dry",
   missing: "dry",
 };
+
+// Refresh while the server rebuilds the record; wait out a restart.
+const FETCH_OPTS = { refreshWhile: (r: DecisionRecord) => r.freshness?.updating, retryUnavailable: true };
 
 function readStages(): Record<string, ActionStage> {
   try {
@@ -160,7 +165,7 @@ export function Decisions() {
   const [params, setParams] = useSearchParams();
   const regionParam = params.get("region");
   const region = regionParam && /^ETH\.\d{3}$/.test(regionParam) ? regionParam : "ET";
-  const res = useFetch<DecisionRecord>("/api/decision", { region });
+  const res = useFetch<DecisionRecord>("/api/decision", { region }, FETCH_OPTS);
   const d = res.data && res.data.pcode === region ? res.data : null;
   const [stages, setStages] = useState<Record<string, ActionStage>>(readStages);
   const [copied, setCopied] = useState(false);
@@ -243,9 +248,10 @@ export function Decisions() {
       {res.error ? (
         <div className="card map-empty-card"><p>Could not load the decision record ({res.error}).</p></div>
       ) : !d || !asm ? (
-        <div className="card map-empty-card"><p>Putting the decision record together…</p></div>
+        <div className="card map-empty-card"><p>{preparingText("the decision record", res.waiting)}</p></div>
       ) : (
         <div aria-busy={res.loading}>
+          <FreshnessNote freshness={d.freshness} />
           <dl className="card decision-dates">
             <div><dt>Assessment</dt><dd>{asm.generated_label}</dd></div>
             <div>

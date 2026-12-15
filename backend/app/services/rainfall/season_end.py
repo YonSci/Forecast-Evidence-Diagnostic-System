@@ -23,7 +23,7 @@ import warnings
 
 import numpy as np
 
-from app.services.rainfall import drought, enso_rain
+from app.services.rainfall import drought, enso_rain, stats
 from app.services.rainfall import season_progress as sp
 from app.services.rainfall.outlook import PRIOR_YEARS, _rps
 
@@ -152,7 +152,7 @@ def _compute(season: str, year: int) -> dict | None:
     def run(cum: np.ndarray) -> dict:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
-            e1, e2 = np.nanpercentile(cum[base, L - 1], [100 / 3, 200 / 3], axis=0)
+            e1, e2 = stats.nanpercentile(cum[base, L - 1], [100 / 3, 200 / 3], axis=0)
             normal = np.nanmean(cum[base, L - 1], axis=0)
         o = outlook_at(cum, past, phases, cum[yi, K - 1], K, current, e1, e2)
         o.update(normal=normal, rpss=hindcast_rpss(cum, complete, phases, K, e1, e2))

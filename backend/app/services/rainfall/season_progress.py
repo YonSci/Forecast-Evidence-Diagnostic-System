@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from app.config import STATIC_DATA
-from app.services.rainfall import drought, enso_rain, regions
+from app.services.rainfall import drought, enso_rain, regions, stats
 
 log = logging.getLogger(__name__)
 
@@ -232,7 +232,7 @@ def _cube(season: str) -> dict:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         normal = np.nanmean(cum[base], axis=0)  # (L, lat, lon)
-        t1, t2 = np.nanpercentile(cum[base], [100 / 3, 200 / 3], axis=0)
+        t1, t2 = stats.nanpercentile(cum[base], [100 / 3, 200 / 3], axis=0)
     wet = np.nan_to_num(normal[-1], nan=0.0) >= enso_rain.MIN_CLIM_MM
 
     # Area means over the rainy-season cells: Ethiopia, then each region.
