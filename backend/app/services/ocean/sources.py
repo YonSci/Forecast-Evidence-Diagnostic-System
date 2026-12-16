@@ -113,7 +113,8 @@ def _download_ersst_file(last_modified: str | None) -> Path:  # pragma: no cover
 
     def _do():
         tmp = target.with_suffix(".part")
-        with urllib.request.urlopen(_request(ERSST_FILE_URL), timeout=600) as resp, tmp.open("wb") as fh:
+        # 60 s without a byte is a stalled server, not a slow one (~165 MB in all).
+        with urllib.request.urlopen(_request(ERSST_FILE_URL), timeout=60) as resp, tmp.open("wb") as fh:
             while chunk := resp.read(1 << 20):
                 fh.write(chunk)
         tmp.replace(target)

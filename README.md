@@ -89,7 +89,9 @@ than all thirty years.
 itself. It serves NOAA's observed ENSO/IOD indices: CPC monthly Niño indices, IOD West/East
 and DMI computed from ERSSTv5, and an OISST month-to-date provisional value. A background
 thread started with the API re-checks NOAA every 6 hours (`OCEAN_REFRESH_HOURS`, `0` turns it
-off). The dashboard's **Check for updates** button calls `POST /api/drivers/refresh`, which
+off, along with the rainfall downloads). The CHIRPS downloads run in a second thread, so a slow or
+stalled NOAA server never holds up new rainfall; it starts once the start-up build is done and is
+woken after each NOAA check to rebuild the alerts. The dashboard's **Check for updates** button calls `POST /api/drivers/refresh`, which
 is refused within 60 s of the previous check (`OCEAN_MANUAL_COOLDOWN_S`). The same tab's **SST maps** show absolute SST or SST anomaly from NOAA OISST v2.1 for
 any week (Sunday–Saturday, CPC's convention) or month since September 1981, and stack up
 to three years on one colour scale (defaults: this year, 1997, 2015). A period nobody has
@@ -182,7 +184,8 @@ downloaded whole (57 MB, streamed to disk and deleted after) and read there — 
 to three times, and the dekads already fetched kept when a later one fails — then averaged in 5 × 5
 blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
 A failed download (IRIDL or CHC unreachable) keeps what is there and is tried again an hour
-later: the scheduler wakes for the rainfall step alone, without re-checking NOAA. On a fresh
+later: the rainfall thread sleeps until the sooner of the two sources' next checks (12 h for
+dekads, 20 h for months, an hour after a failure), apart from NOAA's 6-hour cycle. On a fresh
 disk (each Render deploy or restart) the record shows the committed dekads until this first
 download finishes, a few minutes after start-up. `GET /api/drivers/status` reports both
 downloads under `rainfall` (`months`, `dekads`): status, error, last and next check, and the
@@ -307,7 +310,10 @@ background date check). netCDF-C and HDF5 are not thread-safe and netCDF4 1.7 re
 xarray locks only reads and opens each file under a lock of its own: two OPeNDAP opens at once
 crashed the process with a segmentation fault, which on Render is a restart onto a fresh disk.
 `ncsafe` (imported by every module that reads netCDF) gives xarray's read locks, every netCDF4 file
-manager and our own `with HDF5_LOCK, netCDF4.Dataset(...)` reads one re-entrant lock. On the free
+manager and our own `with HDF5_LOCK, netCDF4.Dataset(...)` reads one re-entrant lock. It also gives
+netCDF-C's OPeNDAP requests the time limits they otherwise lack (180 s a request, 30 s to connect;
+an `.ncrc` setting wins): a NOAA server that took the connection and never answered used to block
+the calling thread, and through the lock every other netCDF read, for good. On the free
 plan's 512 MB the API also caps glibc's malloc arenas at two and trims the heap after large rebuilds,
 unpacks the committed int16 rain files a block at a time (`rainfall/ncread.py`, values identical to
 netCDF4's own unpacking), reads only coordinates where an update just checks the grid, computes area

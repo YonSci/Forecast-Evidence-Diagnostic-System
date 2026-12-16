@@ -15,10 +15,23 @@ own `with HDF5_LOCK, netCDF4.Dataset(...)` blocks all take turns. Re-entrant,
 because xarray reads coordinates while a file is being opened, and our code
 may open a file while it holds the lock. The cost: a slow OPeNDAP read holds
 up other netCDF work for its duration (requests are served from caches).
+
+netCDF-C's OPeNDAP requests have no time limit of their own: a NOAA server
+that takes the connection and never answers would block the calling thread
+-- and, through the lock, every other netCDF read -- for good. So each HTTP
+request gets HTTP_TIMEOUT_S (and HTTP_CONNECT_TIMEOUT_S to connect), after
+which the open or read fails with "NetCDF: I/O failure" and the callers'
+retries and error reporting take over. An .ncrc file that sets either key
+wins over these values.
 """
 from __future__ import annotations
 
 import threading
+
+# One OPeNDAP request is a few MB at most (the ERSSTv5 tropics subset), seconds
+# from PSL normally; these limits only end requests that have stalled.
+HTTP_TIMEOUT_S = 180
+HTTP_CONNECT_TIMEOUT_S = 30
 
 
 class _NCLock:
@@ -76,4 +89,13 @@ def _install() -> None:
     nc4_backend.CachingFileManager = LockedFileManager
 
 
+def _set_http_timeouts() -> None:
+    import netCDF4
+
+    for key, seconds in (("HTTP.TIMEOUT", HTTP_TIMEOUT_S), ("HTTP.CONNECTTIMEOUT", HTTP_CONNECT_TIMEOUT_S)):
+        if not netCDF4.rc_get(key):
+            netCDF4.rc_set(key, str(seconds))
+
+
 _install()
+_set_http_timeouts()

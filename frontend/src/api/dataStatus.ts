@@ -39,6 +39,8 @@ export interface DataStatus {
   worst: SourceStatus;
   /** The scheduler's NOAA / NMME check is running at this moment. */
   checking_now?: boolean;
+  /** The CHIRPS check (a thread of its own) is running at this moment. */
+  rain_checking_now?: boolean;
   /** Keys of the sources whose status is error or late. */
   problems: DataSource["key"][];
 }

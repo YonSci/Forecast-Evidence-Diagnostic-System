@@ -102,4 +102,4 @@ def test_endpoint():
     assert r.status_code == 200
     body = r.json()
     assert [s["key"] for s in body["sources"]] == KEYS and "record" in body and "problems" in body
-    assert body["checking_now"] is False  # no scheduler in tests
+    assert body["checking_now"] is False and body["rain_checking_now"] is False  # no scheduler in tests

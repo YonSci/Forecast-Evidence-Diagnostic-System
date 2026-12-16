@@ -1,18 +1,26 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import type { DataStatus, SourceStatus } from "../../api/dataStatus";
+import type { DataSource, DataStatus, SourceStatus } from "../../api/dataStatus";
 import { useFetch } from "../../hooks/useFetch";
 import { localDateTime, timeAgo } from "../../lib/oceanFormat";
 import { StatusBadge } from "./StatusBadge";
 
 const OPTS = {
-  // Re-read while the server is still starting up or rebuilding the record.
-  refreshWhile: (d: DataStatus) => d.worst === "waiting" || d.record.updating,
+  // Re-read while the server is starting up, checking, or rebuilding the record.
+  refreshWhile: (d: DataStatus) => d.worst === "waiting" || d.record.updating || !!d.checking_now || !!d.rain_checking_now,
 };
 
 function nextCheck(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).getTime() <= Date.now() ? "due now" : localDateTime(iso);
+}
+
+// NOAA's sources are checked together, CHIRPS in a thread of its own; a
+// rainfall row says "checking now" only when its own download was due.
+function checkingNow(s: DataSource, d: DataStatus): boolean {
+  if (s.status === "off") return false;
+  if (s.key.startsWith("rain_")) return !!d.rain_checking_now && (!s.next_check || new Date(s.next_check).getTime() <= Date.now());
+  return !s.next_check && !!d.checking_now;
 }
 
 function overall(d: DataStatus): SourceStatus {
@@ -81,7 +89,7 @@ export function DataStatusPanel() {
                   </div>
                   <div>
                     <dt>Next check</dt>
-                    <dd>{!s.next_check && d.checking_now && s.status !== "off" && !s.key.startsWith("rain_") ? "checking now" : nextCheck(s.next_check)}</dd>
+                    <dd>{checkingNow(s, d) ? "checking now" : nextCheck(s.next_check)}</dd>
                   </div>
                   <div>
                     <dt>Next release</dt>

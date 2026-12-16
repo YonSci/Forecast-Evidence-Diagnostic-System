@@ -356,21 +356,30 @@ def update_ocean_indices(force: bool = False, include_provisional: bool = True) 
 # --------------------------------------------------------------------------
 
 class OceanIndexScheduler:
-    """Daemon thread that calls update_ocean_indices() every
+    """Daemon thread that runs the NOAA / outlook checks every
     `interval_hours`. The first check runs shortly after start-up if the
     last check is older than the interval (or never happened), so restarting
-    the API doesn't hammer NOAA but a stale cache is refreshed promptly."""
+    the API doesn't hammer NOAA but a stale cache is refreshed promptly.
 
-    def __init__(self, interval_hours: float, include_provisional: bool = True, startup_delay_s: float = 5.0):
+    The rainfall downloads run in a thread of their own (`rain`, started and
+    stopped with this one), so a slow or stalled NOAA server never holds up
+    new rainfall; after each NOAA check that thread is woken to rebuild what
+    a new ENSO month or NMME run changes (the alerts)."""
+
+    def __init__(self, interval_hours: float, include_provisional: bool = True, startup_delay_s: float = 5.0,
+                 rain: RainfallScheduler | None = None):
         self.interval = timedelta(hours=interval_hours)
         self.include_provisional = include_provisional
         self.startup_delay_s = startup_delay_s
+        self.rain = rain
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
         self.next_check: datetime | None = None
 
     def start(self) -> None:
+        if self.rain is not None:
+            self.rain.start()
         if self._thread and self._thread.is_alive():
             return
         self._thread = threading.Thread(target=self._run, name="ocean-index-scheduler", daemon=True)
@@ -379,6 +388,8 @@ class OceanIndexScheduler:
     def stop(self) -> None:
         self._stop.set()
         self._wake.set()
+        if self.rain is not None:
+            self.rain.stop()
 
     def trigger_now(self) -> None:
         """Ask the scheduler thread to run a check immediately."""
@@ -396,23 +407,17 @@ class OceanIndexScheduler:
 
     def _run(self) -> None:
         delay = self._first_delay()
-        full_due = datetime.now(timezone.utc) + timedelta(seconds=delay)
         while not self._stop.is_set():
-            self.next_check = full_due  # NOAA's; a rainfall retry may wake sooner
-            asked = self._wake.wait(timeout=delay)
+            self.next_check = datetime.now(timezone.utc) + timedelta(seconds=delay)
+            self._wake.wait(timeout=delay)
             self._wake.clear()
             if self._stop.is_set():
                 break
             self.next_check = None
-            now = datetime.now(timezone.utc)
-            if asked or now >= full_due - timedelta(seconds=30):
-                self._full_check()
-                full_due = datetime.now(timezone.utc) + self.interval
-            # A failed rainfall download is retried within the hour (rainfall
-            # steps only, NOAA keeps its own interval), not left for a day.
-            retry = update_rainfall()
-            until_full = (full_due - datetime.now(timezone.utc)).total_seconds()
-            delay = max(self.startup_delay_s, min(until_full, retry) if retry is not None else until_full)
+            self._full_check()
+            if self.rain is not None:
+                self.rain.trigger_now()
+            delay = self.interval.total_seconds()
 
     def _full_check(self) -> None:
         """NOAA indices and the other ocean / outlook sources."""
@@ -442,11 +447,68 @@ class OceanIndexScheduler:
             logger.exception("Scheduled ocean / outlook update failed")
 
 
+class RainfallScheduler:
+    """Daemon thread for the CHIRPS downloads and everything rebuilt from
+    them, apart from the NOAA checks. It waits for the start-up build
+    (`ready`, so the two don't build the same caches side by side), runs
+    `update_rainfall()`, then sleeps until the sooner of the two sources'
+    next checks: 12 h for dekads, 20 h for months, an hour after a failed
+    download. `trigger_now()` (called after every NOAA check) wakes it early;
+    the downloads then still wait for their own times, and only the rebuilds
+    run."""
+
+    MIN_WAIT_S = 60.0  # never spin, even if a check reports itself overdue
+    IDLE_WAIT_S = 3600.0  # when neither source has a next check yet
+
+    def __init__(self, startup_delay_s: float = 5.0, ready: threading.Event | None = None):
+        self.startup_delay_s = startup_delay_s
+        self.ready = ready
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.next_check: datetime | None = None
+        self.running = False  # True while update_rainfall() runs
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(target=self._run, name="rainfall-scheduler", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+
+    def trigger_now(self) -> None:
+        self._wake.set()
+
+    def _run(self) -> None:
+        if self.ready is not None:
+            while not self.ready.wait(timeout=1.0):
+                if self._stop.is_set():
+                    return
+        delay = self.startup_delay_s
+        while not self._stop.is_set():
+            self.next_check = datetime.now(timezone.utc) + timedelta(seconds=delay)
+            self._wake.wait(timeout=delay)
+            self._wake.clear()
+            if self._stop.is_set():
+                break
+            self.next_check = None
+            self.running = True
+            try:
+                wait = update_rainfall()
+            finally:
+                self.running = False
+            delay = self.IDLE_WAIT_S if wait is None else max(self.MIN_WAIT_S, wait)
+
+
 def update_rainfall() -> float | None:
     """Fetch new CHIRPS months and dekads (each at most every 20 / 12 hours,
     or an hour after a failed attempt) and recompute what depends on them.
-    Returns seconds until a failed download is due again, else None."""
-    from app.services import alerts
+    Returns seconds until the sooner of the two sources' next checks (0 if
+    one is overdue), or None if neither has one."""
+    from app.services import alerts, decision
     from app.services.rainfall import drought, dry_spells, onset, season_end, season_progress
 
     try:
@@ -463,6 +525,9 @@ def update_rainfall() -> float | None:
         dry_spells.prewarm()
         season_end.prewarm()
         alerts.prewarm()  # new dekads, ENSO month or NMME run
+        # The decision record too, so the first visitor after new data does
+        # not get the last record while it rebuilds (instant if nothing changed).
+        decision.prewarm()
     except Exception:  # noqa: BLE001 - keep the scheduler thread alive
         logger.exception("Scheduled rainfall update failed")
     from app.services import memory
@@ -472,7 +537,7 @@ def update_rainfall() -> float | None:
     waits = [
         (due - now).total_seconds()
         for st in (drought.update_status(), season_progress.update_status())
-        if st.get("status") == "error" and (due := _parse_time(st.get("next_check")))
+        if (due := _parse_time(st.get("next_check")))
     ]
     return max(0.0, min(waits)) if waits else None
 

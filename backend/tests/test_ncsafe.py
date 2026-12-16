@@ -34,7 +34,7 @@ def test_open_waits_for_the_lock():
         t.start()
         time.sleep(0.5)
         assert not opened.is_set()
-    t.join(10)
+    t.join(60)  # the first open in a process loads xarray's backends: seconds
     assert opened.is_set()
 
 
@@ -66,3 +66,49 @@ def test_concurrent_opens_and_reads():
         t.join(60)
     assert not errors
     assert not NC_LOCK.locked()
+
+
+def test_opendap_requests_have_time_limits():
+    import netCDF4
+
+    from app.services import ncsafe
+
+    assert netCDF4.rc_get("HTTP.TIMEOUT") == str(ncsafe.HTTP_TIMEOUT_S)
+    assert netCDF4.rc_get("HTTP.CONNECTTIMEOUT") == str(ncsafe.HTTP_CONNECT_TIMEOUT_S)
+
+
+def test_a_server_that_never_answers_times_out():
+    """Without a limit netCDF-C waits for ever on a server that takes the
+    connection and sends nothing (seen with NOAA PSL), holding NC_LOCK."""
+    import socket
+
+    import netCDF4
+    import pytest
+
+    from app.services import ncsafe
+
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(4)
+    held = []
+
+    def accept():
+        try:
+            while True:
+                held.append(srv.accept()[0])  # never answer
+        except OSError:
+            pass
+
+    threading.Thread(target=accept, daemon=True).start()
+    netCDF4.rc_set("HTTP.TIMEOUT", "2")
+    t = time.time()
+    try:
+        with pytest.raises(OSError), NC_LOCK:
+            netCDF4.Dataset(f"http://127.0.0.1:{srv.getsockname()[1]}/thredds/dodsC/sst.nc")
+        assert time.time() - t < 15
+        assert held  # it did connect, then gave up waiting
+    finally:
+        netCDF4.rc_set("HTTP.TIMEOUT", str(ncsafe.HTTP_TIMEOUT_S))
+        srv.close()
+        for c in held:
+            c.close()

@@ -32,33 +32,39 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI):
     # Observed ENSO/IOD indices re-check NOAA in a daemon thread. Note: with
     # several uvicorn workers each would run its own scheduler -- this app is
-    # deployed as a single worker (render.yaml).
+    # deployed as a single worker (render.yaml). New rainfall is fetched in a
+    # thread of its own, once the start-up build below is done.
+    import threading
+
+    prewarmed = threading.Event()
     if OCEAN_REFRESH_HOURS > 0:
         drivers.scheduler = ocean_updater.OceanIndexScheduler(
             interval_hours=OCEAN_REFRESH_HOURS,
             include_provisional=OCEAN_INCLUDE_PROVISIONAL,
+            rain=ocean_updater.RainfallScheduler(ready=prewarmed),
         )
         drivers.scheduler.start()
         logger.info("Observed ocean indices: auto-update every %.1f h", OCEAN_REFRESH_HOURS)
     # The Drought Monitor's SPI takes seconds to compute on a small server:
     # do it in the background now rather than on the first visitor's request.
-    import threading
-
     from app.services import alerts as alerts_service
     from app.services import decision as decision_service
     from app.services.rainfall import bulletin, drought, dry_spells, onset, season_end, season_progress, track_record
 
     def _prewarm() -> None:
-        drought.prewarm()
-        season_progress.prewarm()
-        onset.prewarm()
-        dry_spells.prewarm()
-        season_end.prewarm()
-        bulletin.prewarm()
-        track_record.prewarm()
-        alerts_service.prewarm()
-        decision_service.prewarm()
-        _memory.trim()
+        try:
+            drought.prewarm()
+            season_progress.prewarm()
+            onset.prewarm()
+            dry_spells.prewarm()
+            season_end.prewarm()
+            bulletin.prewarm()
+            track_record.prewarm()
+            alerts_service.prewarm()
+            decision_service.prewarm()
+            _memory.trim()
+        finally:
+            prewarmed.set()
 
     threading.Thread(target=_prewarm, name="rain-prewarm", daemon=True).start()
     yield
