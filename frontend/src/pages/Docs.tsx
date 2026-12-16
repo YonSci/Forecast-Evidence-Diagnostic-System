@@ -75,6 +75,19 @@ const ENDPOINTS: { group: string; items: EndpointDoc[] }[] = [
     ],
   },
   {
+    group: "Downloads (CSV)",
+    items: [
+      { method: "GET", path: "/api/downloads", desc: "The CSV files on offer: name, title, what each holds, the page it comes from, its query parameters and its path. Each file starts with lines beginning with # (what it holds, source and baseline, the latest period, when it was downloaded), then a header row; UTF-8 with a byte-order mark. In pandas: read_csv(url, comment=\"#\")." },
+      { method: "GET", path: "/api/downloads/ocean-indices.csv", desc: "Monthly Niño 1+2, 3, 3.4, 4, IOD West, IOD East and DMI anomalies (1991–2020 base) and SSTs since 1982, plus this month's provisional OISST row." },
+      { method: "GET", path: "/api/downloads/spi.csv?scale=1|3|4|6|12", desc: "Ethiopia's area-mean SPI every month since 1981, the share of the rainy-season area in each SPI class, and the ENSO phase." },
+      { method: "GET", path: "/api/downloads/regions.csv?season=belg|kiremt|ond", desc: "Each region: SPI-3 and SPI-12 now, the season's normal, its record by ENSO phase, the outlook's chances and its past skill." },
+      { method: "GET", path: "/api/downloads/season-so-far.csv?season=&year=&region=&lat=&lon=", desc: "Running season totals dekad by dekad for Ethiopia, a region or a point: this year (final, preliminary or to come), the normal, the near-normal band, the record low and high, and the closest past seasons." },
+      { method: "GET", path: "/api/downloads/season-regions.csv?season=&year=", desc: "Ethiopia and each region at the latest dekad: rain so far, the normal to date, % of normal, tercile, rank and the projected season." },
+      { method: "GET", path: "/api/downloads/track-record.csv?season=&region=", desc: "One area's outlook record, season by season since 1981: the ENSO odds a month before, the outlook's chances (both versions), the favoured category and what fell." },
+      { method: "GET", path: "/api/downloads/alerts.csv?region=&kinds=", desc: "The alerts, newest first, with absolute links." },
+    ],
+  },
+  {
     group: "Methodology & assets",
     items: [
       { method: "GET", path: "/api/methodology/domains", desc: "Named bounding boxes used throughout the pipeline." },

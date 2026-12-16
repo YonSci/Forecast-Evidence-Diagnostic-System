@@ -2,6 +2,7 @@ import { useFetch } from "../../hooks/useFetch";
 import type { DomainBox, WeightRow } from "../../api/types";
 import { titleCase } from "../../lib/format";
 import { DataStatusPanel } from "../../components/status/DataStatusPanel";
+import { DownloadsPanel } from "../../components/status/DownloadsPanel";
 
 export function Methodology() {
   const { data: domains } = useFetch<DomainBox[]>("/api/methodology/domains");
@@ -16,6 +17,8 @@ export function Methodology() {
       </div>
 
       <DataStatusPanel />
+
+      <DownloadsPanel />
 
       <div className="methodology-body">
         <h3>Forecast anomaly product</h3>

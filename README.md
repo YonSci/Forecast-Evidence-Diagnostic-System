@@ -293,6 +293,15 @@ wait, for up to 20 s, then get `503` with `Retry-After`; the pages retry on thei
 cubes' tercile thresholds use a vectorized NaN-aware percentile (`app/services/rainfall/stats.py`,
 results identical to `np.nanpercentile`), which cut a full build from about 47 s to 6 s locally.
 
+**Data downloads** (`GET /api/downloads`, `app/routers/downloads.py`, `app/services/csvout.py`) — the
+main tables as CSV files: monthly ENSO/IOD indices, Ethiopia's SPI, the regions table, the season so far
+dekad by dekad (Ethiopia, a region or a point) and by region, an area's outlook track record, and the
+alerts. Each is built by calling the endpoint the page itself reads, so a file holds what the page
+showed. A file starts with `# ` note lines (what it holds, source and baseline, the latest period, what
+blank cells mean, when it was downloaded), then a header row; UTF-8 with a byte-order mark so Excel
+opens names such as "Niño 3.4" correctly. In pandas: `pd.read_csv(url, comment="#")`. Each page has a
+download button for the season, region or scale picked there; Methodology & data lists them all.
+
 **Data status** (Methodology & data; `GET /api/data-status`; `app/services/data_status.py`) — every
 source the API downloads while it runs, with the latest period it holds, its last and next check, its
 next release and whether that is late, and the last error in words a reader can act on (the raw text

@@ -11,6 +11,7 @@ import { renderRaster } from "../../lib/sstRaster";
 import { SPI_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { DataProblemsNote } from "../../components/status/DataProblemsNote";
+import { DownloadCsv } from "../../components/ui/DownloadCsv";
 
 const SCALE_HELP: Record<SpiScale, string> = {
   1: "one month: short dry spells",
@@ -103,13 +104,16 @@ export function DroughtMonitor() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Drought monitor</h2>
-        <p className="sub">
-          Where Ethiopia is drier or wetter than normal, measured by the Standardized Precipitation Index (SPI) from CHIRPS satellite
-          rainfall. An SPI of −1 means about a 1-in-6 dry spell for that place and time of year; −2 about 1-in-40. Pick a timescale
-          and any month since 1981, compare it with past droughts, and click the map for a location&apos;s history.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Drought monitor</h2>
+          <p className="sub">
+            Where Ethiopia is drier or wetter than normal, measured by the Standardized Precipitation Index (SPI) from CHIRPS satellite
+            rainfall. An SPI of −1 means about a 1-in-6 dry spell for that place and time of year; −2 about 1-in-40. Pick a timescale
+            and any month since 1981, compare it with past droughts, and click the map for a location&apos;s history.
+          </p>
+        </div>
+        <DownloadCsv name="spi" params={{ scale }} label={`Download SPI-${scale} (CSV)`} what={`Ethiopia's monthly SPI-${scale} since 1981`} />
       </div>
 
       <DataProblemsNote tab="Drought monitor" />

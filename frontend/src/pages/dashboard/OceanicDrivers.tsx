@@ -15,6 +15,7 @@ import { EnsoAfterEvents } from "../../components/drivers/EnsoAfterEvents";
 import { useFetch } from "../../hooks/useFetch";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
+import { DownloadCsv } from "../../components/ui/DownloadCsv";
 
 // Re-read the cached indices this often while the page is open, so a month
 // published by the API's background updater appears without a reload.
@@ -386,13 +387,16 @@ export function OceanicDrivers() {
   }, [status, load]);
 
   const head = (
-    <div className="panel-head">
-      <h2>Oceanic drivers (observed)</h2>
-      <p className="sub">
-        The current, observed state of ENSO and the Indian Ocean Dipole from NOAA, as context for the NMME forecast on the
-        other tabs. Unlike the Oceanic Evidence tab (model proxies from the NMME tmpsfc field), these are measured index
-        values, and the API re-checks NOAA for new data by itself.
-      </p>
+    <div className="panel-head outlook-head">
+      <div>
+        <h2>Oceanic drivers (observed)</h2>
+        <p className="sub">
+          The current, observed state of ENSO and the Indian Ocean Dipole from NOAA, as context for the NMME forecast on the
+          other tabs. Unlike the Oceanic Evidence tab (model proxies from the NMME tmpsfc field), these are measured index
+          values, and the API re-checks NOAA for new data by itself.
+        </p>
+      </div>
+      <DownloadCsv name="ocean-indices" label="Download indices (CSV)" what="every monthly index value since 1982" />
     </div>
   );
 

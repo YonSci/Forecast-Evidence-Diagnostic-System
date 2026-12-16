@@ -19,6 +19,7 @@ import type { BinScale } from "../../lib/sstRaster";
 import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } from "../../lib/rainScales";
 import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
 import { signed } from "../../lib/oceanFormat";
+import { DownloadCsv } from "../../components/ui/DownloadCsv";
 
 type Metric = "drought" | "outlook" | "el_nino" | "la_nina" | "skill";
 const METRICS: { key: Metric; label: string }[] = [
@@ -151,12 +152,15 @@ export function Regions() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Regions</h2>
-        <p className="sub">
-          Ethiopia region by region: how dry it is now, what El Niño and La Niña have meant for each region&apos;s Belg, Kiremt and
-          Bega rains, and the odds for the coming season. Click a region on the map or in the table for its year-by-year record.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Regions</h2>
+          <p className="sub">
+            Ethiopia region by region: how dry it is now, what El Niño and La Niña have meant for each region&apos;s Belg, Kiremt and
+            Bega rains, and the odds for the coming season. Click a region on the map or in the table for its year-by-year record.
+          </p>
+        </div>
+        <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season" />
       </div>
 
       <div className="control-bar sst-controls">

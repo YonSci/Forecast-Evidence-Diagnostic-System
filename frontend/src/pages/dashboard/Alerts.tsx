@@ -7,6 +7,7 @@ import { dekadText } from "../../api/seasonProgress";
 import { Callout } from "../../components/ui/Callout";
 import { Pill } from "../../components/ui/Pill";
 import type { PillTone } from "../../components/ui/Pill";
+import { DownloadCsv } from "../../components/ui/DownloadCsv";
 
 const TONE: Record<AlertKind, PillTone> = {
   enso_start: "outline",
@@ -144,6 +145,7 @@ export function Alerts() {
         <div className="alerts-subscribe-actions">
           <button className="btn btn-ghost" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
           <a className="btn btn-ghost" href={url} target="_blank" rel="noopener noreferrer">Open feed</a>
+          <DownloadCsv name="alerts" params={{ region, kinds: kinds.join(",") }} what="these alerts" ghost />
         </div>
       </div>
 

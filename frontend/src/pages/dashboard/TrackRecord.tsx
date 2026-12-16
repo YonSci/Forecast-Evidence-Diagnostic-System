@@ -14,6 +14,7 @@ import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { SKILL_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
+import { DownloadCsv } from "../../components/ui/DownloadCsv";
 
 const VERSIONS: TrackVersion[] = ["beforehand", "knowing"];
 const PHRASE: Record<TrackVersion, string> = { beforehand: "with the ENSO odds a month before", knowing: "knowing the ENSO phase" };
@@ -81,7 +82,10 @@ export function TrackRecord() {
             known a month before the season, and knowing the ENSO phase the season had.
           </p>
         </div>
-        <Link to={`/dashboard/enso-rainfall?season=${season}`} className="btn">This season&apos;s outlook</Link>
+        <div className="head-actions">
+          <Link to={`/dashboard/enso-rainfall?season=${season}`} className="btn">This season&apos;s outlook</Link>
+          <DownloadCsv name="track-record" params={{ season, region }} label="Download record (CSV)" what="this area's season-by-season record" />
+        </div>
       </div>
 
       <div className="control-bar sst-controls">
