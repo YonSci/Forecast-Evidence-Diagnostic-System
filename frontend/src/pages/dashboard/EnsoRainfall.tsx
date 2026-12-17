@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useMemo, useRef } from "react";
 import { useFetch } from "../../hooks/useFetch";
+import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
+import { intOrNull, oneOf, useUrlPatch, useUrlPoint, useUrlState, yearsOrNull } from "../../hooks/useUrlState";
+import { ShareLink } from "../../components/ui/ShareLink";
 import type { EnsoPhase, EnsoStrength } from "../../api/drivers";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { IodPhase, RainComposite, RainHistory, RainSeason } from "../../api/rainfall";
@@ -43,25 +45,33 @@ function StatTile({ value, label }: { value: string; label: string }) {
  * La Niña / neutral seasons, by IOD phase too; each location's year-by-year
  * record and odds; and the past years that best match this year's ENSO path.
  */
-const SEASON_KEYS: RainSeason[] = RAIN_SEASONS.map((s) => s.key);
 const ENSO_CHOICES: EnsoChoice[] = ["El Niño", "La Niña", "Neutral", "any"];
 const STRENGTH_KEYS: EnsoStrength[] = ["weak", "moderate", "strong"];
+const ENSO = oneOf(ENSO_CHOICES, "El Niño");
+const STRENGTH = oneOf(STRENGTH_KEYS, "weak");
+const IOD = oneOf<IodChoice>(["any", "Positive", "Neutral", "Negative"], "any");
+const METRIC = oneOf<Metric>(["pct", "below", "above"], "pct");
+const MATCH_YEAR = intOrNull(1950, 2200);
 
 export function EnsoRainfall() {
-  // Optional starting choice from the URL (?season=&enso=&min_strength=),
-  // e.g. from the ENSO Outlook tab's season cards.
-  const [search] = useSearchParams();
-  const pick = <T extends string>(key: string, allowed: T[], fallback: T): T => {
-    const v = search.get(key) as T | null;
-    return v && allowed.includes(v) ? v : fallback;
-  };
-  const [season, setSeason] = useState<RainSeason>(() => pick("season", SEASON_KEYS, "kiremt"));
-  const [enso, setEnso] = useState<EnsoChoice>(() => pick("enso", ENSO_CHOICES, "El Niño"));
-  const [minStrength, setMinStrength] = useState<EnsoStrength>(() => pick("min_strength", STRENGTH_KEYS, "weak"));
-  const [iod, setIod] = useState<IodChoice>("any");
-  const [explicit, setExplicit] = useState<{ years: number[]; label: string } | null>(null);
-  const [metric, setMetric] = useState<Metric>("pct");
-  const [point, setPoint] = useState<[number, number] | null>(null);
+  // All kept in the address (?season=&enso=&min_strength=&iod=…), so links
+  // such as the ENSO Outlook tab's season cards, and shared links, open this view.
+  const [season, setSeason] = useUrlState("season", SEASON_KIREMT);
+  const [enso, setEnso] = useUrlState("enso", ENSO);
+  const [minStrength, setMinStrength] = useUrlState("min_strength", STRENGTH);
+  const [iod, setIod] = useUrlState("iod", IOD);
+  const [years] = useUrlState("years", yearsOrNull);
+  const [matchYear] = useUrlState("match", MATCH_YEAR);
+  const [metric, setMetric] = useUrlState("layer", METRIC);
+  const [point, setPoint] = useUrlPoint();
+  const patch = useUrlPatch();
+  // Chosen years instead of a phase: the ENSO analogs of matchYear.
+  const explicit = useMemo(() => {
+    if (!years) return null;
+    const short = RAIN_SEASONS.find((x) => x.key === season)!.short;
+    const label = matchYear ? `${short} after the ${years.length} closest matches to ${matchYear}` : `${short} in the chosen years`;
+    return { years, label };
+  }, [years, matchYear, season]);
   const mapRef = useRef<HTMLDivElement | null>(null);
 
   const params = explicit
@@ -79,20 +89,20 @@ export function EnsoRainfall() {
   );
   const grid: GridResponse | null = useMemo(() => (c && values ? { lats: c.lats, lons: c.lons, values, unit: "%" } : null), [c, values]);
 
-  const clearExplicit = () => setExplicit(null);
+  const clearExplicit = () => patch({ years: null, match: null });
   const pickCell = useCallback((e: EnsoChoice, i: IodChoice) => {
-    setExplicit(null);
+    patch({ years: null, match: null });
     setEnso(e);
     setIod(i);
     setMinStrength("weak");
     mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
-  const mapAnalogs = useCallback((s: RainSeason, years: number[], label: string) => {
+  }, [patch, setEnso, setIod, setMinStrength]);
+  const mapAnalogs = useCallback((s: RainSeason, ys: number[], match: number) => {
     setSeason(s);
-    setExplicit({ years, label });
+    patch({ years: yearsOrNull.format(ys), match: String(match) });
     setMetric("pct");
     mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+  }, [patch, setSeason, setMetric]);
 
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   const filterText = explicit
@@ -105,13 +115,18 @@ export function EnsoRainfall() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>ENSO &amp; rainfall (observed)</h2>
-        <p className="sub">
-          What El Niño, La Niña and the Indian Ocean Dipole have meant for Ethiopia&apos;s rains in the past: observed CHIRPS rainfall
-          for every Belg, Kiremt and Bega season since 1981, grouped by that season&apos;s ENSO and IOD phase. Use it to see where and
-          how often a phase has brought a dry or wet season, then compare with the forecast tabs.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>ENSO &amp; rainfall (observed)</h2>
+          <p className="sub">
+            What El Niño, La Niña and the Indian Ocean Dipole have meant for Ethiopia&apos;s rains in the past: observed CHIRPS rainfall
+            for every Belg, Kiremt and Bega season since 1981, grouped by that season&apos;s ENSO and IOD phase. Use it to see where and
+            how often a phase has brought a dry or wet season, then compare with the forecast tabs.
+          </p>
+        </div>
+        <div className="head-actions">
+          <ShareLink />
+        </div>
       </div>
 
       <div className="control-bar sst-controls">
@@ -119,7 +134,7 @@ export function EnsoRainfall() {
           <label>Season</label>
           <div className="scope-toggle">
             {RAIN_SEASONS.map((s) => (
-              <button key={s.key} className={season === s.key ? "active" : ""} aria-pressed={season === s.key} onClick={() => { setSeason(s.key); setExplicit(null); }}>
+              <button key={s.key} className={season === s.key ? "active" : ""} aria-pressed={season === s.key} onClick={() => { setSeason(s.key); clearExplicit(); }}>
                 {s.label}
               </button>
             ))}

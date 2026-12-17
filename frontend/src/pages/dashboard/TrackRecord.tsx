@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
-import { useSeasonParams } from "../../hooks/useSeasonParams";
+import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
+import { oneOf, regionCode, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { RainSeason } from "../../api/rainfall";
 import type { TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
 import { VERSION_LABEL } from "../../api/trackRecord";
 import type { GridResponse, OverlayInfo } from "../../api/types";
@@ -15,8 +15,10 @@ import { renderRaster } from "../../lib/sstRaster";
 import { SKILL_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { ShareLink } from "../../components/ui/ShareLink";
 
 const VERSIONS: TrackVersion[] = ["beforehand", "knowing"];
+const VERSION = oneOf(VERSIONS, "beforehand");
 const PHRASE: Record<TrackVersion, string> = { beforehand: "with the ENSO odds a month before", knowing: "knowing the ENSO phase" };
 
 function rpssText(v: number | null | undefined): string {
@@ -48,10 +50,9 @@ function Tile({ value, label }: { value: string; label: string }) {
  * each cell.
  */
 export function TrackRecord() {
-  const linked = useSeasonParams();
-  const [season, setSeason] = useState<RainSeason>(linked.season ?? "kiremt");
-  const [region, setRegion] = useState<string>(linked.region ?? "ET");
-  const [version, setVersion] = useState<TrackVersion>("beforehand");
+  const [season, setSeason] = useUrlState("season", SEASON_KIREMT);
+  const [region, setRegion] = useUrlState("region", regionCode);
+  const [version, setVersion] = useUrlState("known", VERSION);
 
   const ov = useFetch<TrackOverview>("/api/rainfall/track-record", { season });
   const o = ov.data && ov.data.season === season ? ov.data : null;
@@ -83,6 +84,7 @@ export function TrackRecord() {
           </p>
         </div>
         <div className="head-actions">
+          <ShareLink />
           <Link to={`/dashboard/enso-rainfall?season=${season}`} className="btn">This season&apos;s outlook</Link>
           <DownloadCsv name="track-record" params={{ season, region }} label="Download record (CSV)" what="this area's season-by-season record" />
         </div>

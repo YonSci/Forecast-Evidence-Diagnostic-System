@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
-import { useSeasonParams } from "../../hooks/useSeasonParams";
+import { SEASON_OR_NULL, YEAR_OR_NULL } from "../../hooks/useSeasonParams";
+import { oneOf, useUrlPlace, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { RainSeason } from "../../api/rainfall";
 import type { OnsetArea, OnsetAreaStats, OnsetOverview, OnsetPointSeries, OnsetSeries, OnsetStatus } from "../../api/onset";
 import { isPointSeries, ONSET_STATUSES, posLabel } from "../../api/onset";
 import type { GridResponse, OverlayInfo } from "../../api/types";
@@ -14,8 +14,10 @@ import { ramp, renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { ONSET_HEX } from "../../lib/rainScales";
 import { dekadText } from "../../api/seasonProgress";
+import { ShareLink } from "../../components/ui/ShareLink";
 
 type Layer = "status" | "date" | "usual";
+const LAYER = oneOf<Layer>(["status", "date", "usual"], "status");
 
 const STATUS_NAME: Record<OnsetStatus, string> = {
   early: "Early (more than a dekad)",
@@ -78,11 +80,11 @@ function Tile({ value, label }: { value: string; label: string }) {
  * one place's dekads, and the onset in every year by ENSO phase.
  */
 export function Onset() {
-  const linked = useSeasonParams(); // e.g. from an alerts-feed entry
-  const [season, setSeason] = useState<RainSeason | null>(linked.season);
-  const [year, setYear] = useState<number | null>(linked.year);
-  const [layer, setLayer] = useState<Layer>("status");
-  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>(linked.region ? { region: linked.region } : {});
+  // All kept in the address, so a link (e.g. from an alerts-feed entry) opens this view.
+  const [season, setSeason] = useUrlState("season", SEASON_OR_NULL); // null = the current one
+  const [year, setYear] = useUrlState("year", YEAR_OR_NULL); // null = the latest
+  const [layer, setLayer] = useUrlState("layer", LAYER);
+  const [place, setPlace] = useUrlPlace();
 
   const ov = useFetch<OnsetOverview>("/api/rainfall/onset", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
@@ -160,9 +162,12 @@ export function Onset() {
             seasons. From CHIRPS 10-day rainfall, updated every dekad.
           </p>
         </div>
-        <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
-          Rainfall bulletin (print / PDF)
-        </Link>
+        <div className="head-actions">
+          <ShareLink />
+          <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
+            Rainfall bulletin (print / PDF)
+          </Link>
+        </div>
       </div>
 
       <div className="control-bar sst-controls">

@@ -14,6 +14,8 @@ import { MultiLineChart } from "../../components/charts/MultiLineChart";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import type { IndexBox } from "../../components/maps/AnomalyLeafletMap";
 import { fmt, sign, titleCase } from "../../lib/format";
+import { ShareLink } from "../../components/ui/ShareLink";
+import { useUrlState, word } from "../../hooks/useUrlState";
 
 // Standard NOAA CPC Nino boxes + the IOD boxes already used elsewhere in
 // this project -- matches scripts/25_compute_expanded_sst_indices.py.
@@ -81,12 +83,15 @@ function NumCell({ value, cls, tone }: { value: number | null; cls: string | nul
   );
 }
 
+const PERIOD = word("JJAS");
+
 export function OceanicEvidence() {
   const { data: meta } = useFetch<MetaResponse>("/api/meta");
   const { data: sst } = useFetch<SstProxyRow[]>("/api/oceanic/sst-proxy");
 
   const initMeta = meta?.initializations.find((i) => i.key === SST_INIT);
-  const [period, setPeriod] = useState("JJAS");
+  const [periodPick, setPeriod] = useUrlState("period", PERIOD); // kept in the address
+  const period = initMeta && !initMeta.periods.includes(periodPick) ? "JJAS" : periodPick;
   const [overlay, setOverlay] = useState<OverlayInfo | null>(null);
   const [grid, setGrid] = useState<GridResponse | null>(null);
 
@@ -135,13 +140,18 @@ export function OceanicEvidence() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Oceanic evidence</h2>
-        <p className="sub" style={{ maxWidth: "none" }}>
-          Model-based ocean-driver proxies built from the NMME tmpsfc anomaly field over standard index boxes. These are
-          not official observed ENSO or IOD indices &mdash; treat them as an approximate read on the forecast ocean
-          pattern, not a replacement for NOAA/BOM/JMA official product monitoring.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Oceanic evidence</h2>
+          <p className="sub" style={{ maxWidth: "none" }}>
+            Model-based ocean-driver proxies built from the NMME tmpsfc anomaly field over standard index boxes. These are
+            not official observed ENSO or IOD indices &mdash; treat them as an approximate read on the forecast ocean
+            pattern, not a replacement for NOAA/BOM/JMA official product monitoring.
+          </p>
+        </div>
+        <div className="head-actions">
+          <ShareLink />
+        </div>
       </div>
 
       <Callout tone="warn" title="Proxy, not an official index.">

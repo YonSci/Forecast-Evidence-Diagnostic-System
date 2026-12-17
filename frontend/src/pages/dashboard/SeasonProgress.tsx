@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
-import { useSeasonParams } from "../../hooks/useSeasonParams";
+import { SEASON_OR_NULL, YEAR_OR_NULL } from "../../hooks/useSeasonParams";
+import { oneOf, useUrlPlace, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { RainSeason } from "../../api/rainfall";
 import type { EndOutlook, ProgressArea, ProgressSeries, ProgressStats, SeasonProgress as Progress } from "../../api/seasonProgress";
 import { dekadText, TERCILE_NAME } from "../../api/seasonProgress";
 import type { GridResponse, OverlayInfo } from "../../api/types";
@@ -18,8 +18,10 @@ import { DRY_HEX, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, RAIN_PCT_SCALE, WET_HEX } fro
 import { signed } from "../../lib/oceanFormat";
 import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { ShareLink } from "../../components/ui/ShareLink";
 
 type Layer = "pct" | "tercile" | "end";
+const LAYER = oneOf<Layer>(["pct", "tercile", "end"], "pct");
 const TERCILE_SCALE: BinScale = { edges: [-0.5, 0.5], colors: [DRY_HEX, OUTLOOK_NEAR_HEX, WET_HEX], signed: true };
 const TERCILE_HEX: Record<string, string> = { "-1": DRY_HEX, "0": OUTLOOK_NEAR_HEX, "1": WET_HEX };
 
@@ -109,11 +111,11 @@ function CatCell({ c }: { c: number | null | undefined }) {
  * and how seasons that started the same way ended.
  */
 export function SeasonProgress() {
-  const linked = useSeasonParams(); // e.g. from an alerts-feed entry
-  const [season, setSeason] = useState<RainSeason | null>(linked.season); // null = the current one
-  const [year, setYear] = useState<number | null>(linked.year); // null = the latest
-  const [layerPick, setLayer] = useState<Layer>("pct");
-  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>(linked.region ? { region: linked.region } : {});
+  // All kept in the address, so a link (e.g. from an alerts-feed entry) opens this view.
+  const [season, setSeason] = useUrlState("season", SEASON_OR_NULL); // null = the current one
+  const [year, setYear] = useUrlState("year", YEAR_OR_NULL); // null = the latest
+  const [layerPick, setLayer] = useUrlState("layer", LAYER);
+  const [place, setPlace] = useUrlPlace();
 
   const ov = useFetch<Progress>("/api/rainfall/season-progress", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
@@ -175,6 +177,7 @@ export function SeasonProgress() {
           </p>
         </div>
         <div className="head-actions">
+          <ShareLink />
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             Rainfall bulletin (print / PDF)
           </Link>

@@ -16,6 +16,9 @@ import { useFetch } from "../../hooks/useFetch";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { ShareLink } from "../../components/ui/ShareLink";
+import type { Codec } from "../../hooks/useUrlState";
+import { oneOf, useUrlState } from "../../hooks/useUrlState";
 
 // Re-read the cached indices this often while the page is open, so a month
 // published by the API's background updater appears without a reload.
@@ -47,6 +50,13 @@ const RANGES = [
   { label: "10 yr", months: 120 },
   { label: "All", months: Infinity },
 ];
+// The chart range in the address: ?range=12m, 5y, all (24 months when absent).
+const RANGE_KEYS: Record<string, number> = { "12m": 12, "24m": 24, "5y": 60, "10y": 120, all: Infinity };
+const RANGE: Codec<number> = {
+  parse: (raw) => (raw !== null && raw in RANGE_KEYS ? RANGE_KEYS[raw] : 24),
+  format: (v) => (v === 24 ? null : Object.keys(RANGE_KEYS).find((k) => RANGE_KEYS[k] === v) ?? null),
+};
+const ENSO_SEASON = oneOf<EnsoSeasonKey>(["kiremt", "belg"], "kiremt");
 
 // Diverging SST-anomaly fill for the 12-month grid: cool blue <- neutral -> warm red.
 // The neutral midpoint is the theme's own soft gray, so it works in dark mode too.
@@ -304,12 +314,13 @@ export function OceanicDrivers() {
   const [data, setData] = useState<OceanIndices | null>(null);
   const [status, setStatus] = useState<OceanStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [range, setRange] = useState(24);
+  // Kept in the address, so a shared link opens this view.
+  const [range, setRange] = useUrlState("range", RANGE);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
   const events = useFetch<EnsoEvents>("/api/drivers/enso-events");
-  const [ensoSeason, setEnsoSeason] = useState<EnsoSeasonKey>("kiremt");
+  const [ensoSeason, setEnsoSeason] = useUrlState("season", ENSO_SEASON);
   const [pick, setPick] = useState<YearPick | null>(null);
   const mapsRef = useRef<HTMLDivElement | null>(null);
   const pickYear = useCallback((year: number) => {
@@ -396,7 +407,10 @@ export function OceanicDrivers() {
           values, and the API re-checks NOAA for new data by itself.
         </p>
       </div>
-      <DownloadCsv name="ocean-indices" label="Download indices (CSV)" what="every monthly index value since 1982" />
+      <div className="head-actions">
+        <ShareLink />
+        <DownloadCsv name="ocean-indices" label="Download indices (CSV)" what="every monthly index value since 1982" />
+      </div>
     </div>
   );
 

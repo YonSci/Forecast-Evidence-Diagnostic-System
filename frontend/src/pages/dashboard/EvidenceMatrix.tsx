@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useFetch } from "../../hooks/useFetch";
+import type { Codec } from "../../hooks/useUrlState";
+import { oneOf, text, useUrlState } from "../../hooks/useUrlState";
+import { ShareLink } from "../../components/ui/ShareLink";
 import type { EvidenceRow, EvidenceSummaryRow } from "../../api/types";
 import { DivergingBarChart } from "../../components/charts/DivergingBarChart";
 import type { DivergingDatum } from "../../components/charts/DivergingBarChart";
@@ -7,15 +10,29 @@ import { Pill, directionTone } from "../../components/ui/Pill";
 import { fmt, sign, titleCase } from "../../lib/format";
 
 type SortKey = keyof EvidenceRow;
+const PERIODS = ["Jun", "Jul", "Aug", "Sep", "JJA", "JJAS"];
+const PERIOD = oneOf(["", ...PERIODS], "");
+const SORT = oneOf<SortKey>(["period", "source_system", "diagnostic", "period_label", "domain", "value", "classification", "confidence"], "period");
+const DIR: Codec<number> = { parse: (raw) => (raw === "desc" ? -1 : 1), format: (v) => (v < 0 ? "desc" : null) };
+// The sources shown: ?sources=NMME or CFSv2 (both when absent; "none" for neither).
+const SOURCES: Codec<Record<string, boolean>> = {
+  parse: (raw) => {
+    if (raw === null) return { NMME: true, CFSv2: true };
+    const on = raw.split(",");
+    return { NMME: on.includes("NMME"), CFSv2: on.includes("CFSv2") };
+  },
+  format: (v) => (v.NMME && v.CFSv2 ? null : [v.NMME && "NMME", v.CFSv2 && "CFSv2"].filter(Boolean).join(",") || "none"),
+};
 
 export function EvidenceMatrix() {
   const { data: summary } = useFetch<EvidenceSummaryRow[]>("/api/evidence/summary");
-  const [search, setSearch] = useState("");
-  const [domain, setDomain] = useState("");
-  const [period, setPeriod] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<Record<string, boolean>>({ NMME: true, CFSv2: true });
-  const [sortKey, setSortKey] = useState<SortKey>("period");
-  const [sortDir, setSortDir] = useState(1);
+  // All kept in the address, so a shared link opens this view.
+  const [search, setSearch] = useUrlState("q", text);
+  const [domain, setDomain] = useUrlState("domain", text);
+  const [period, setPeriod] = useUrlState("period", PERIOD);
+  const [sourceFilter, setSourceFilter] = useUrlState("sources", SOURCES);
+  const [sortKey, setSortKey] = useUrlState("sort", SORT);
+  const [sortDir, setSortDir] = useUrlState("dir", DIR);
 
   const { data: matrix } = useFetch<EvidenceRow[]>("/api/evidence/matrix", {
     domain: domain || undefined,
@@ -29,7 +46,7 @@ export function EvidenceMatrix() {
   );
 
   const domains = useMemo(() => Array.from(new Set((matrix ?? []).map((r) => r.domain))).sort(), [matrix]);
-  const periods = ["Jun", "Jul", "Aug", "Sep", "JJA", "JJAS"];
+  const periods = PERIODS;
 
   const filteredSorted = useMemo(() => {
     // Only two source_system values exist in the data (NMME_CPC_ENSMEAN,
@@ -48,20 +65,25 @@ export function EvidenceMatrix() {
   }, [matrix, sourceFilter, sortKey, sortDir]);
 
   function toggleSort(key: SortKey) {
-    setSortDir((d) => (sortKey === key ? -d : 1));
+    setSortDir(sortKey === key ? -sortDir : 1);
     setSortKey(key);
   }
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Integrated evidence matrix</h2>
-        <p className="sub">
-          Every diagnostic scored on one framework: NMME anomaly evidence carries full weight (1.0), CFSv2 raw
-          dynamical fields carry reduced weight (0.5, or 0.25 for context-only fields) because they are not yet
-          bias-corrected to an anomaly, and ERA5 climatology is informational context only (weight 0.0) &mdash; it
-          describes the normal circulation, not the 2026 anomaly.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Integrated evidence matrix</h2>
+          <p className="sub">
+            Every diagnostic scored on one framework: NMME anomaly evidence carries full weight (1.0), CFSv2 raw
+            dynamical fields carry reduced weight (0.5, or 0.25 for context-only fields) because they are not yet
+            bias-corrected to an anomaly, and ERA5 climatology is informational context only (weight 0.0) &mdash; it
+            describes the normal circulation, not the 2026 anomaly.
+          </p>
+        </div>
+        <div className="head-actions">
+          <ShareLink />
+        </div>
       </div>
 
       <div className="chart-card" style={{ marginBottom: 26 }}>

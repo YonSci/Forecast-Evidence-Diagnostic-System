@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { useFetch } from "../../hooks/useFetch";
+import { monthOrNull, numberOf, oneOf, useUrlPoint, useUrlState } from "../../hooks/useUrlState";
 import type { SpiMap, SpiPoint, SpiScale, SpiSeries } from "../../api/drought";
 import { SPI_SCALES, addMonths, windowLabel } from "../../api/drought";
 import { monthLabel } from "../../api/outlook";
@@ -12,6 +13,7 @@ import { SPI_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { ShareLink } from "../../components/ui/ShareLink";
 
 const SCALE_HELP: Record<SpiScale, string> = {
   1: "one month: short dry spells",
@@ -22,6 +24,8 @@ const SCALE_HELP: Record<SpiScale, string> = {
 };
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 type Range = "all" | "10y";
+const SCALE = numberOf<SpiScale>(SPI_SCALES, 3);
+const RANGE = oneOf<Range>(["all", "10y"], "all");
 
 /** The latest month <= last that ends a season (e.g. May for Belg). */
 function latestEnding(last: string, monthNum: number): string {
@@ -46,10 +50,11 @@ function StatTile({ value, label, tone }: { value: string; label: string; tone?:
  * worst droughts on record; and any location's SPI history.
  */
 export function DroughtMonitor() {
-  const [scale, setScale] = useState<SpiScale>(3);
-  const [month, setMonth] = useState<string | null>(null); // null = latest
-  const [point, setPoint] = useState<[number, number] | null>(null);
-  const [range, setRange] = useState<Range>("all");
+  // All kept in the address, so a shared link opens this view.
+  const [scale, setScale] = useUrlState("scale", SCALE);
+  const [month, setMonth] = useUrlState("month", monthOrNull); // null = latest
+  const [point, setPoint] = useUrlPoint();
+  const [range, setRange] = useUrlState("range", RANGE);
   const mapRef = useRef<HTMLDivElement | null>(null);
 
   const map = useFetch<SpiMap>("/api/rainfall/spi", { scale: String(scale), month: month ?? undefined });
@@ -113,7 +118,10 @@ export function DroughtMonitor() {
             and any month since 1981, compare it with past droughts, and click the map for a location&apos;s history.
           </p>
         </div>
-        <DownloadCsv name="spi" params={{ scale }} label={`Download SPI-${scale} (CSV)`} what={`Ethiopia's monthly SPI-${scale} since 1981`} />
+        <div className="head-actions">
+          <ShareLink />
+          <DownloadCsv name="spi" params={{ scale }} label={`Download SPI-${scale} (CSV)`} what={`Ethiopia's monthly SPI-${scale} since 1981`} />
+        </div>
       </div>
 
       <DataProblemsNote tab="Drought monitor" />

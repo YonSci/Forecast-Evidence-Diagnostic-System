@@ -10,6 +10,7 @@ import { Hovmoller } from "../../components/outlook/Hovmoller";
 import { WalkerExplainer } from "../../components/outlook/WalkerExplainer";
 import { RainfallOutlook } from "../../components/outlook/RainfallOutlook";
 import { Callout } from "../../components/ui/Callout";
+import { ShareLink } from "../../components/ui/ShareLink";
 
 function Section({ id, title, hint, children }: { id: string; title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -45,9 +46,12 @@ export function EnsoOutlook() {
             from NOAA automatically.
           </p>
         </div>
-        <Link to="/briefing" className="btn" target="_blank" rel="noopener">
-          One-page ENSO briefing (print / PDF)
-        </Link>
+        <div className="head-actions">
+          <ShareLink />
+          <Link to="/briefing" className="btn" target="_blank" rel="noopener">
+            One-page ENSO briefing (print / PDF)
+          </Link>
+        </div>
       </div>
 
       <nav className="outlook-toc" aria-label="On this page">

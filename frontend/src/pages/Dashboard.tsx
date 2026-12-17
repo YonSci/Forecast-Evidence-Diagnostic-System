@@ -54,6 +54,10 @@ const GROUPS: Group[] = [
 
 // Returning to a group reopens the tab last used in it (kept for the session).
 const lastTab: Record<string, string> = {};
+// Each tab's choices (its address query) when last left, so going back to a
+// tab from the menu returns to the view left there.
+const lastSearch: Record<string, string> = {};
+const withSearch = (to: string) => ({ pathname: to, search: lastSearch[to] ?? "" });
 
 function groupOf(pathname: string): { group: Group; tab?: string } {
   const seg = pathname.replace(/^\/dashboard\/?/, "").split("/")[0];
@@ -64,12 +68,15 @@ function groupOf(pathname: string): { group: Group; tab?: string } {
 }
 
 export function Dashboard() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { group, tab } = groupOf(pathname);
 
   useEffect(() => {
     if (tab) lastTab[group.key] = tab;
   }, [group.key, tab]);
+  useEffect(() => {
+    if (tab) lastSearch[tab] = search;
+  }, [tab, search]);
 
   return (
     <div>
@@ -100,7 +107,7 @@ export function Dashboard() {
           {GROUPS.map((g) => (
             <Link
               key={g.key}
-              to={(g.key === group.key ? tab : lastTab[g.key]) ?? g.tabs[0].to}
+              to={withSearch((g.key === group.key ? tab : lastTab[g.key]) ?? g.tabs[0].to)}
               className={`tab-group${g.key === group.key ? " active" : ""}`}
               aria-current={g.key === group.key ? "true" : undefined}
             >
@@ -111,7 +118,7 @@ export function Dashboard() {
         </div>
         <div className="wrap tabs-inner">
           {group.tabs.map((t) => (
-            <NavLink key={t.to} to={t.to} className={({ isActive }) => `tab-btn${isActive ? " active" : ""}`}>
+            <NavLink key={t.to} to={t.to === tab ? { pathname: t.to, search } : withSearch(t.to)} className={({ isActive }) => `tab-btn${isActive ? " active" : ""}`}>
               <span dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>` }} />
               <span>{t.label}</span>
             </NavLink>

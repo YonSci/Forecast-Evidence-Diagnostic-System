@@ -15,7 +15,8 @@ const TERC = { [-1]: "below normal", 0: "near normal", 1: "above normal" } as Re
  * what their next two seasons brought. "Map" hands those seasons' years to
  * the rainfall map above.
  */
-export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: number[], label: string) => void }) {
+/** onMap(season, years, matchYear): map that season in the years that best match matchYear's ENSO path. */
+export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: number[], matchYear: number) => void }) {
   const [win, setWin] = useState(6);
   const [k, setK] = useState(5);
   const { data, error, loading } = useFetch<RainAnalogs>("/api/rainfall/analogs", { window: String(win), k: String(k) });
@@ -146,7 +147,7 @@ export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: num
                   type="button"
                   className="btn btn-sm"
                   disabled={!ys.length}
-                  onClick={() => onMap(u.season, ys, `${u.season_label.split(" ")[0]} after the ${ys.length} closest matches to ${data.current.year}`)}
+                  onClick={() => onMap(u.season, ys, data.current.year)}
                 >
                   Map the next {u.season_label.split(" ")[0]} of these years ({ys.join(", ")})
                 </button>

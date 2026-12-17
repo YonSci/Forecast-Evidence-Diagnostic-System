@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
+import type { Codec } from "../../hooks/useUrlState";
+import { oneOf, useUrlPoint, useUrlState } from "../../hooks/useUrlState";
 import { Pill } from "../ui/Pill";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { OutlookPhaseKey, RainOutlook, RainSeason } from "../../api/rainfall";
@@ -18,6 +20,18 @@ import type { PhaseWeights, Tercile } from "../../lib/rainOutlook";
 
 type Metric = "likely" | "below" | "above" | "skill";
 type Weights = PhaseWeights;
+const SEASON = oneOf<RainSeason>(RAIN_SEASONS.map((x) => x.key), "belg");
+const METRIC = oneOf<Metric>(["likely", "below", "above", "skill"], "likely");
+// Odds set by hand: ?odds=60-30-10 (El Niño, neutral, La Niña, %); absent = NMME's.
+const ODDS: Codec<Weights | null> = {
+  parse: (raw) => {
+    const m = raw ? /^(\d{1,3})-(\d{1,3})-(\d{1,3})$/.exec(raw) : null;
+    if (!m) return null;
+    const [e, n, l] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    return e + n + l === 100 ? { el_nino: e, neutral: n, la_nina: l } : null;
+  },
+  format: (w) => (w ? `${w.el_nino}-${w.neutral}-${w.la_nina}` : null),
+};
 
 const METRICS: { key: Metric; label: string }[] = [
   { key: "likely", label: "Most likely" },
@@ -133,10 +147,19 @@ export function LikelyLegend() {
  * worked in past years (leave-one-out RPSS).
  */
 export function RainfallOutlook() {
-  const [season, setSeason] = useState<RainSeason>("belg");
-  const [custom, setCustom] = useState<Weights | null>(null);
-  const [metric, setMetric] = useState<Metric>("likely");
-  const [point, setPoint] = useState<[number, number] | null>(null);
+  // Kept in the address (?season=&layer=&odds=&lat=&lon=), so a shared link
+  // opens this outlook with the same odds and map.
+  const [season, setSeason] = useUrlState("season", SEASON);
+  const [metric, setMetric] = useUrlState("layer", METRIC);
+  const [point, setPoint] = useUrlPoint();
+  const [oddsInAddress, setOddsInAddress] = useUrlState("odds", ODDS);
+  // The sliders move the odds many times a second: hold them here and write
+  // the address once they settle, as browsers limit how often it may change.
+  const [custom, setCustom] = useState<Weights | null>(oddsInAddress);
+  useEffect(() => {
+    const t = window.setTimeout(() => setOddsInAddress(custom), 300);
+    return () => window.clearTimeout(t);
+  }, [custom, setOddsInAddress]);
   const res = useFetch<RainOutlook>("/api/rainfall/outlook", { season });
   // Ignore a response still in flight for the previous season.
   const o = res.data && res.data.season === season ? res.data : null;

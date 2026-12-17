@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useFetch } from "../../hooks/useFetch";
+import { oneOf, useUrlState, word } from "../../hooks/useUrlState";
+import { ShareLink } from "../../components/ui/ShareLink";
 import { getJson } from "../../api/client";
 import type { MetaResponse, AnomalySeriesResponse, AnomalyTableRow, OverlayInfo, GridResponse } from "../../api/types";
 import { ControlField } from "../../components/ui/ControlField";
@@ -10,14 +12,26 @@ import { DivergingBarChart } from "../../components/charts/DivergingBarChart";
 import type { DivergingDatum } from "../../components/charts/DivergingBarChart";
 import { fmt, sign } from "../../lib/format";
 
+const DEFAULT_INIT = "2026-05-08";
+const DEFAULT_REGION = "ethiopia";
+const INIT = word(DEFAULT_INIT);
+const VARIABLE = oneOf(["prate", "tmpsfc"] as const, "prate");
+const REGION = word(DEFAULT_REGION);
+const PERIOD = word("JJAS");
+const TABLE = word("current");
+
 export function AnomalyEvidence() {
   const { data: meta } = useFetch<MetaResponse>("/api/meta");
 
-  const [init, setInit] = useState("2026-05-08");
-  const [variable, setVariable] = useState<"prate" | "tmpsfc">("prate");
-  const [region, setRegion] = useState("ethiopia");
-  const [period, setPeriod] = useState("JJAS");
-  const [tableRegion, setTableRegion] = useState<string>("current");
+  // All kept in the address, so a shared link opens this view; a key the
+  // metadata doesn't list falls back to the default.
+  const [initPick, setInit] = useUrlState("init", INIT);
+  const [variable, setVariable] = useUrlState("variable", VARIABLE);
+  const [regionPick, setRegion] = useUrlState("region", REGION);
+  const [period, setPeriod] = useUrlState("period", PERIOD);
+  const [tableRegion, setTableRegion] = useUrlState("table", TABLE);
+  const init = meta && !meta.initializations.some((i) => i.key === initPick) ? DEFAULT_INIT : initPick;
+  const region = meta && !meta.regions.some((r) => r.key === regionPick) ? DEFAULT_REGION : regionPick;
   const [overlay, setOverlay] = useState<OverlayInfo | null>(null);
   const [grid, setGrid] = useState<GridResponse | null>(null);
   const [tableRows, setTableRows] = useState<AnomalyTableRow[] | null>(null);
@@ -99,13 +113,18 @@ export function AnomalyEvidence() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Anomaly evidence</h2>
-        <p className="sub">
-          Direct signal from the CPC NMME real-time ensemble-mean anomaly product. An anomaly here is the model&apos;s
-          forecast for a given month or season compared with that same model&apos;s own climatology for the same lead
-          time and season &mdash; not compared with a different observational normal.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Anomaly evidence</h2>
+          <p className="sub">
+            Direct signal from the CPC NMME real-time ensemble-mean anomaly product. An anomaly here is the model&apos;s
+            forecast for a given month or season compared with that same model&apos;s own climatology for the same lead
+            time and season &mdash; not compared with a different observational normal.
+          </p>
+        </div>
+        <div className="head-actions">
+          <ShareLink />
+        </div>
       </div>
 
       <Callout>

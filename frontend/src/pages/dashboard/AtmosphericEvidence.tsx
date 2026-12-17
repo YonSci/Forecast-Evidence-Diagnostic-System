@@ -12,6 +12,8 @@ import { DivergingBarChart } from "../../components/charts/DivergingBarChart";
 import type { DivergingDatum } from "../../components/charts/DivergingBarChart";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { fmt } from "../../lib/format";
+import { ShareLink } from "../../components/ui/ShareLink";
+import { oneOf, useUrlState } from "../../hooks/useUrlState";
 
 const CARD_META: Record<string, [string, string]> = {
   div200: ["200 hPa divergence", "Upper-level divergence/convergence over Ethiopia"],
@@ -171,6 +173,7 @@ const CIRC_PERIODS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
   "JJA", "JJAS",
 ];
+const CIRC_PERIOD = oneOf(CIRC_PERIODS, "JJAS");
 const CIRC_PERIOD_LABELS: Record<string, string> = {
   Jan: "January",
   Feb: "February",
@@ -325,7 +328,7 @@ export function AtmosphericEvidence() {
   const { data: tej } = useFetch<TejRow[]>("/api/atmospheric/tej-climatology");
   const { data: cfsv2 } = useFetch<Cfsv2Row[]>("/api/atmospheric/cfsv2", { domain: "ethiopia" });
   const { data: circVars } = useFetch<CirculationVariable[]>("/api/atmospheric/circulation-variables");
-  const [circPeriod, setCircPeriod] = useState("JJAS");
+  const [circPeriod, setCircPeriod] = useUrlState("period", CIRC_PERIOD); // kept in the address
 
   // Each map is shown only for the periods it was actually rendered for.
   // Until the registry loads nothing is filtered out, so the cards do not
@@ -370,14 +373,19 @@ export function AtmosphericEvidence() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head">
-        <h2>Atmospheric evidence</h2>
-        <p className="sub">
-          Tests whether the circulation is dynamically consistent with the rainfall signal &mdash; distinct from the
-          anomaly evidence. ERA5 fields (1991&ndash;2020) describe the normal Kiremt circulation background; CFSv2
-          NOMADS fields are a June-2026-initialized raw operational forecast, not yet converted to an anomaly, so they
-          carry lower confidence weight.
-        </p>
+      <div className="panel-head outlook-head">
+        <div>
+          <h2>Atmospheric evidence</h2>
+          <p className="sub">
+            Tests whether the circulation is dynamically consistent with the rainfall signal &mdash; distinct from the
+            anomaly evidence. ERA5 fields (1991&ndash;2020) describe the normal Kiremt circulation background; CFSv2
+            NOMADS fields are a June-2026-initialized raw operational forecast, not yet converted to an anomaly, so they
+            carry lower confidence weight.
+          </p>
+        </div>
+        <div className="head-actions">
+          <ShareLink />
+        </div>
       </div>
 
       <Callout>

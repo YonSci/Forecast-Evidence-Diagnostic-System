@@ -1,30 +1,17 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { RAIN_SEASONS } from "../api/rainfall";
 import type { RainSeason } from "../api/rainfall";
-
-export interface SeasonPick {
-  season: RainSeason | null;
-  year: number | null;
-  region?: string;
-}
+import { intOrNull, oneOf, oneOfOrNull } from "./useUrlState";
 
 /**
- * The season, year and region a link asked for (?season=kiremt&year=2026&region=ETH.002,
- * as the alerts feed's entries give them), read once when the page opens;
- * anything missing or malformed falls back to the page's own default.
+ * The season and year choices of the rainfall tabs, kept in the address as
+ * ?season=kiremt&year=2026 (the names the alerts feed and decision record
+ * use in their links).
  */
-export function useSeasonParams(): SeasonPick {
-  const [params] = useSearchParams();
-  const [pick] = useState<SeasonPick>(() => {
-    const s = params.get("season");
-    const y = Number(params.get("year"));
-    const r = params.get("region");
-    return {
-      season: RAIN_SEASONS.some((x) => x.key === s) ? (s as RainSeason) : null,
-      year: Number.isInteger(y) && y >= 1960 && y <= 2200 ? y : null,
-      region: r && /^ETH\.\d{3}$/.test(r) ? r : undefined,
-    };
-  });
-  return pick;
-}
+const SEASON_KEYS: RainSeason[] = RAIN_SEASONS.map((s) => s.key);
+
+/** A season, or null (absent) for the current one. */
+export const SEASON_OR_NULL = oneOfOrNull(SEASON_KEYS);
+/** A season, Kiremt when absent. */
+export const SEASON_KIREMT = oneOf(SEASON_KEYS, "kiremt");
+/** A year, or null (absent) for the latest. */
+export const YEAR_OR_NULL = intOrNull(1960, 2200);

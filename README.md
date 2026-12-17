@@ -293,6 +293,8 @@ wait, for up to 20 s, then get `503` with `Retry-After`; the pages retry on thei
 cubes' tercile thresholds use a vectorized NaN-aware percentile (`app/services/rainfall/stats.py`,
 results identical to `np.nanpercentile`), which cut a full build from about 47 s to 6 s locally.
 
+**Shareable views** (`frontend/src/hooks/useUrlState.ts`, `components/ui/ShareLink.tsx`) — every dashboard tab keeps its choices in the page address as they change (season, year, region or clicked point, map layer, SPI timescale and month, ENSO filters, chart range, sort order, search text, the outlook's odds), so a reload, a bookmark or a shared link opens the same view; each tab's header has a *Copy link* button. Choices at their default are left out of the address, a malformed value falls back to the default, and changes replace the address rather than adding history entries. The names match the links the alerts feed and decision record already build (`?season=kiremt&year=2026&region=ETH.002`). The tab menu returns to each tab's last choices.
+
 **Data downloads** (`GET /api/downloads`, `app/routers/downloads.py`, `app/services/csvout.py`) — the
 main tables as CSV files: monthly ENSO/IOD indices, Ethiopia's SPI, the regions table, the season so far
 dekad by dekad (Ethiopia, a region or a point) and by region, an area's outlook track record, and the

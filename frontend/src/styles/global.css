@@ -519,6 +519,10 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .outlook-head { max-width: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
 .outlook-head > div { max-width: 74ch; }
 .head-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+/* Copy link (components/ui/ShareLink.tsx): a button dressed like the header links beside it */
+.btn.share-link:not(.btn-ghost) { background: transparent; color: var(--accent); }
+.btn.share-link:not(.btn-ghost) span { text-decoration: underline; }
+.btn.share-link:not(.btn-ghost):hover span { text-decoration-thickness: 2px; }
 .outlook-toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; margin: -10px 0 22px; }
 .outlook-toc a { color: var(--accent); text-decoration: none; }
 .outlook-toc a:hover { text-decoration: underline; }

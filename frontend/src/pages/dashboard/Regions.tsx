@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { OutlookPhaseKey, RainSeason } from "../../api/rainfall";
+import type { OutlookPhaseKey } from "../../api/rainfall";
 import type { RegionDetail, RegionRow, RegionsSummary } from "../../api/regions";
 import type { SpiPoint } from "../../api/drought";
 import { addMonths } from "../../api/drought";
@@ -20,8 +20,13 @@ import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } fr
 import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
 import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { ShareLink } from "../../components/ui/ShareLink";
+import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
+import { oneOf, regionOrNull, useUrlState } from "../../hooks/useUrlState";
 
 type Metric = "drought" | "outlook" | "el_nino" | "la_nina" | "skill";
+const METRIC = oneOf<Metric>(["drought", "outlook", "el_nino", "la_nina", "skill"], "drought");
+const SORT = oneOf(["value", "name"] as const, "value");
 const METRICS: { key: Metric; label: string }[] = [
   { key: "drought", label: "Drought now" },
   { key: "outlook", label: "Outlook" },
@@ -104,10 +109,11 @@ function sortKey(r: RegionRow, m: Metric): number {
 }
 
 export function Regions() {
-  const [season, setSeason] = useState<RainSeason>("kiremt");
-  const [metric, setMetric] = useState<Metric>("drought");
-  const [sortBy, setSortBy] = useState<"value" | "name">("value");
-  const [picked, setPicked] = useState<string | null>(null);
+  // All kept in the address, so a shared link opens this view.
+  const [season, setSeason] = useUrlState("season", SEASON_KIREMT);
+  const [metric, setMetric] = useUrlState("layer", METRIC);
+  const [sortBy, setSortBy] = useUrlState("sort", SORT);
+  const [picked, setPicked] = useUrlState("region", regionOrNull);
 
   const sum = useFetch<RegionsSummary>("/api/rainfall/regions", { season });
   const s = sum.data && sum.data.season === season ? sum.data : null;
@@ -160,7 +166,10 @@ export function Regions() {
             Bega rains, and the odds for the coming season. Click a region on the map or in the table for its year-by-year record.
           </p>
         </div>
-        <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season" />
+        <div className="head-actions">
+          <ShareLink />
+          <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season" />
+        </div>
       </div>
 
       <div className="control-bar sst-controls">

@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
-import { useSeasonParams } from "../../hooks/useSeasonParams";
+import { SEASON_OR_NULL, YEAR_OR_NULL } from "../../hooks/useSeasonParams";
+import { oneOf, useUrlPlace, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { RainSeason } from "../../api/rainfall";
 import type { SpellArea, SpellAreaSeries, SpellAreaStats, SpellOverview, SpellPointSeries, SpellSeries } from "../../api/drySpells";
 import { isSpellPoint, runText } from "../../api/drySpells";
 import { dekadText } from "../../api/seasonProgress";
@@ -14,8 +14,10 @@ import { SpellAreaChart, SpellHistory, SpellRainChart } from "../../components/s
 import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { RARITY_SCALE, SPELL_HEX, SPELL_SCALE } from "../../lib/rainScales";
+import { ShareLink } from "../../components/ui/ShareLink";
 
 type Layer = "longest" | "now" | "rarity";
+const LAYER = oneOf<Layer>(["longest", "now", "rarity"], "longest");
 
 const CLASSES: { code: number; color: string; label: (now: boolean) => string }[] = [
   { code: -1, color: SPELL_HEX.not_started, label: () => "Rains not started" },
@@ -56,11 +58,11 @@ function ordinal(n: number): string {
  * against 1991–2020 and past El Niño and La Niña seasons.
  */
 export function DrySpells() {
-  const linked = useSeasonParams(); // e.g. from an alerts-feed entry
-  const [season, setSeason] = useState<RainSeason | null>(linked.season);
-  const [year, setYear] = useState<number | null>(linked.year);
-  const [layerPick, setLayer] = useState<Layer>("longest");
-  const [place, setPlace] = useState<{ region?: string; lat?: number; lon?: number }>(linked.region ? { region: linked.region } : {});
+  // All kept in the address, so a link (e.g. from an alerts-feed entry) opens this view.
+  const [season, setSeason] = useUrlState("season", SEASON_OR_NULL); // null = the current one
+  const [year, setYear] = useUrlState("year", YEAR_OR_NULL); // null = the latest
+  const [layerPick, setLayer] = useUrlState("layer", LAYER);
+  const [place, setPlace] = useUrlPlace();
 
   const ov = useFetch<SpellOverview>("/api/rainfall/dry-spells", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
@@ -121,9 +123,12 @@ export function DrySpells() {
             rainfall, updated every dekad.
           </p>
         </div>
-        <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
-          Rainfall bulletin (print / PDF)
-        </Link>
+        <div className="head-actions">
+          <ShareLink />
+          <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
+            Rainfall bulletin (print / PDF)
+          </Link>
+        </div>
       </div>
 
       <div className="control-bar sst-controls">
