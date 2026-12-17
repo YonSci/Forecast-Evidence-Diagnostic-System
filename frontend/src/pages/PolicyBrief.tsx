@@ -187,30 +187,32 @@ export function PolicyBrief() {
           <section className="briefing-section">
             <h2>3. Priority locations and groups</h2>
             {focus.length ? (
-              <table className="regions-table brief-table">
-                <thead>
-                  <tr>
-                    <th className="num">#</th><th>Region</th><th>Concern</th><th>Basis: dry-stress signals met</th>
-                    {hasPeople && <th className="num">People where dry now</th>}
-                    {hasPeople && <th className="num">Cropland where dry now</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {focus.map((r) => (
-                    <tr key={r.pcode}>
-                      <td className="num">{r.rank}</td>
-                      <td>{r.name}{r.small && <span className="hint"> (small)</span>}</td>
-                      <td>
-                        <span className="level-chip"><span className="swatch" style={{ background: LEVEL_HEX[r.level] }} />{r.level_label}</span>
-                        {r.wet_watch && <> <Pill tone="wet" small>wet watch</Pill></>}
-                      </td>
-                      <td>{r.reasons.length ? r.reasons.join("; ") : "—"}</td>
-                      {hasPeople && <td className="num">{r.people_dry ? <>{peopleText(r.people_dry)} <span className="hint">({r.people_dry_pct}%)</span></> : "—"}</td>}
-                      {hasPeople && <td className="num">{r.cropland_dry_km2 ? areaText(r.cropland_dry_km2) : "—"}</td>}
+              <div className="brief-scroll">
+                <table className="regions-table brief-table">
+                  <thead>
+                    <tr>
+                      <th className="num">#</th><th>Region</th><th>Concern</th><th>Basis: dry-stress signals met</th>
+                      {hasPeople && <th className="num">People where dry now</th>}
+                      {hasPeople && <th className="num">Cropland where dry now</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {focus.map((r) => (
+                      <tr key={r.pcode}>
+                        <td className="num">{r.rank}</td>
+                        <td>{r.name}{r.small && <span className="hint"> (small)</span>}</td>
+                        <td>
+                          <span className="level-chip"><span className="swatch" style={{ background: LEVEL_HEX[r.level] }} />{r.level_label}</span>
+                          {r.wet_watch && <> <Pill tone="wet" small>wet watch</Pill></>}
+                        </td>
+                        <td>{r.reasons.length ? r.reasons.join("; ") : "—"}</td>
+                        {hasPeople && <td className="num">{r.people_dry ? <>{peopleText(r.people_dry)} <span className="hint">({r.people_dry_pct}%)</span></> : "—"}</td>}
+                        {hasPeople && <td className="num">{r.cropland_dry_km2 ? areaText(r.cropland_dry_km2) : "—"}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <p>No region is at elevated or high concern.</p>
             )}
@@ -255,20 +257,22 @@ export function PolicyBrief() {
             {p.options.length ? p.options.map((o) => (
               <div key={o.key} className="brief-options">
                 <h3 className="brief-sub">{o.title}</h3>
-                <table className="regions-table brief-table">
-                  <thead><tr><th>Option</th><th>Lead time</th><th>Expected benefit</th><th>Trade-offs and residual risk</th><th>Cost</th></tr></thead>
-                  <tbody>
-                    {o.rows.map((r) => (
-                      <tr key={r.kind}>
-                        <td><span className="hint">{OPTION_KIND[r.kind]}</span><br />{r.option}</td>
-                        <td>{r.lead_time}</td>
-                        <td>{r.benefit}</td>
-                        <td>{r.tradeoffs}</td>
-                        <td>{r.kind === "none" ? "None now" : blank(`cost:${o.key}:${r.kind}`, `Cost of ${r.option}`, "to be costed")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="brief-scroll">
+                  <table className="regions-table brief-table">
+                    <thead><tr><th>Option</th><th>Lead time</th><th>Expected benefit</th><th>Trade-offs and residual risk</th><th>Cost</th></tr></thead>
+                    <tbody>
+                      {o.rows.map((r) => (
+                        <tr key={r.kind}>
+                          <td><span className="hint">{OPTION_KIND[r.kind]}</span><br />{r.option}</td>
+                          <td>{r.lead_time}</td>
+                          <td>{r.benefit}</td>
+                          <td>{r.tradeoffs}</td>
+                          <td>{r.kind === "none" ? "None now" : blank(`cost:${o.key}:${r.kind}`, `Cost of ${r.option}`, "to be costed")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )) : <p>No options to compare: no decision is requested.</p>}
             <p className="briefing-note">
@@ -327,23 +331,25 @@ export function PolicyBrief() {
           <section className="briefing-section">
             <h2>7. Resources and responsibilities</h2>
             {resourceRows.length ? (
-              <table className="regions-table brief-table">
-                <thead><tr><th>Action</th><th>Implementing agency</th><th>Quantity</th><th>Funding source</th><th>Funding gap</th></tr></thead>
-                <tbody>
-                  {resourceRows.map((a) => (
-                    <tr key={a.key}>
-                      <td>{a.title}</td>
-                      <td>
-                        <div className="hint">Suggested: {a.lead}</div>
-                        {blank(`agency:${a.key}`, `Implementing agency for ${a.title}`, "confirm or change", true)}
-                      </td>
-                      <td>{blank(`qty:${a.key}`, `Quantity for ${a.title}`)}</td>
-                      <td>{blank(`source:${a.key}`, `Funding source for ${a.title}`)}</td>
-                      <td>{blank(`gap:${a.key}`, `Funding gap for ${a.title}`)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="brief-scroll">
+                <table className="regions-table brief-table">
+                  <thead><tr><th>Action</th><th>Implementing agency</th><th>Quantity</th><th>Funding source</th><th>Funding gap</th></tr></thead>
+                  <tbody>
+                    {resourceRows.map((a) => (
+                      <tr key={a.key}>
+                        <td>{a.title}</td>
+                        <td>
+                          <div className="hint">Suggested: {a.lead}</div>
+                          {blank(`agency:${a.key}`, `Implementing agency for ${a.title}`, "confirm or change", true)}
+                        </td>
+                        <td>{blank(`qty:${a.key}`, `Quantity for ${a.title}`)}</td>
+                        <td>{blank(`source:${a.key}`, `Funding source for ${a.title}`)}</td>
+                        <td>{blank(`gap:${a.key}`, `Funding gap for ${a.title}`)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : <p>No action is triggered, so no resources are requested.</p>}
             <p className="briefing-note no-print">The blanks are kept in this browser only and print with the brief; they are not shared or sent anywhere.</p>
           </section>

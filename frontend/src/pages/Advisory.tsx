@@ -44,31 +44,33 @@ function Where({ s }: { s: SectorAdvisory }) {
           share of the region
         </button>
       </div>
-      <table className="regions-table brief-table">
-        <thead>
-          <tr>
-            <th>Region</th><th>Sector status</th><th>Signals for the sector</th>
-            <th className="num">{measure}</th><th>Actions triggered</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.pcode}>
-              <td>
-                {r.name}{r.small && <span className="hint"> (small)</span>}
-                <div className="hint"><span className="swatch-dot" style={{ background: LEVEL_HEX[r.level] }} /> {r.level_label}</div>
-              </td>
-              <td><Pill tone={STATUS_TONE[r.status]} small>{r.status_label}</Pill></td>
-              <td>{r.signals.length ? r.signals.join(", ") : "—"}</td>
-              <td className="num">
-                {r.value ? amount(s, r.value) : "—"}
-                {r.value ? <div className="hint">{r.pct}% of the region</div> : null}
-              </td>
-              <td>{r.actions.length ? r.actions.join("; ") : "—"}</td>
+      <div className="brief-scroll">
+        <table className="regions-table brief-table">
+          <thead>
+            <tr>
+              <th>Region</th><th>Sector status</th><th>Signals for the sector</th>
+              <th className="num">{measure}</th><th>Actions triggered</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.pcode}>
+                <td>
+                  {r.name}{r.small && <span className="hint"> (small)</span>}
+                  <div className="hint"><span className="swatch-dot" style={{ background: LEVEL_HEX[r.level] }} /> {r.level_label}</div>
+                </td>
+                <td><Pill tone={STATUS_TONE[r.status]} small>{r.status_label}</Pill></td>
+                <td>{r.signals.length ? r.signals.join(", ") : "—"}</td>
+                <td className="num">
+                  {r.value ? amount(s, r.value) : "—"}
+                  {r.value ? <div className="hint">{r.pct}% of the region</div> : null}
+                </td>
+                <td>{r.actions.length ? r.actions.join("; ") : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="briefing-note">
         Ranked by sector status, then by {by === "number" ? "the number" : "the share of the region"} {s.unit === "cropland" ? "of cropland" : "of people"} where
         it is dry now (rain so far in the driest third or SPI-3 at or below −1). By number favours large regions, by share small ones.

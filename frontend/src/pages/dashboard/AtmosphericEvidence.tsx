@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 import { useFetch } from "../../hooks/useFetch";
 import { getJson, assetUrl } from "../../api/client";
 import type { TejRow, Cfsv2Row, OverlayInfo, GridResponse, CirculationVariable } from "../../api/types";
@@ -234,11 +233,6 @@ function CirculationMapCard({
   const comparisonUrl = assetUrl(
     `/static/atmos_publication_comparison/${variableKey}/${variableKey}_${period}_comparison.png`
   );
-  const linkStyle: CSSProperties = {
-    background: "none", border: "none", padding: 0, font: "inherit", fontSize: "0.78rem",
-    color: "var(--accent)", cursor: "pointer", textDecoration: "underline",
-  };
-
   return (
     <div className="chart-card">
       <div className="card-head">
@@ -291,7 +285,7 @@ function CirculationMapCard({
       <div style={{ display: "flex", gap: 16, marginTop: 10 }}>
         <button
           type="button"
-          style={linkStyle}
+          className="fig-link"
           onClick={() =>
             openLightbox({
               src: publicationUrl,
@@ -304,7 +298,7 @@ function CirculationMapCard({
         {hasComparison && (
           <button
             type="button"
-            style={linkStyle}
+            className="fig-link"
             onClick={() =>
               openLightbox({
                 src: comparisonUrl,

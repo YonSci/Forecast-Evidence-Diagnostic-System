@@ -287,7 +287,7 @@ table.data-table td.diag { color: var(--ink); font-weight: 600; }
 .docs-body h2:first-child { margin-top: 0; }
 .docs-body p { color: var(--ink-2); font-size: 0.95rem; margin: 10px 0; }
 .endpoint-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 16px 20px; margin: 14px 0; }
-.endpoint-card .path { font-family: var(--mono); font-size: 0.88rem; color: var(--accent); }
+.endpoint-card .path { font-family: var(--mono); font-size: 0.88rem; color: var(--accent); overflow-wrap: anywhere; }
 .endpoint-card .desc { font-size: 0.86rem; color: var(--ink-2); margin-top: 6px; }
 
 /* ---- observed oceanic drivers ---- */
@@ -375,9 +375,9 @@ table.heat-table { border-collapse: separate; border-spacing: 2px; font-family: 
 .chart-tooltip b { display: block; margin-bottom: 2px; }
 
 @media (max-width: 980px) {
-  .grid-2, .drivers-states { grid-template-columns: 1fr; }
+  .grid-2, .drivers-states { grid-template-columns: minmax(0, 1fr); }
   .drivers-status-action { margin-left: 0; }
-  .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pillars, .howitworks { grid-template-columns: 1fr; }
   .map-grid { grid-template-columns: 1fr; }
   .hero-snapshot { grid-template-columns: repeat(2, 1fr); }
@@ -615,7 +615,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .wx-eth li { margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { .wx-cell { animation: none; } .wx-cloud { transition: none; } }
 @media (max-width: 900px) {
-  .couple-grid, .sub-grid, .wx-layout { grid-template-columns: 1fr; }
+  .couple-grid, .sub-grid, .wx-layout { grid-template-columns: minmax(0, 1fr); }
   .prob-row { grid-template-columns: 110px 1fr; }
 }
 
@@ -784,6 +784,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .drought-events .hint { font-size: 0.8rem; color: var(--muted); }
 .drought-bar { display: inline-block; height: 8px; border-radius: 2px; background: var(--dry); opacity: 0.55; vertical-align: 0; margin-right: 6px; }
 .link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.fig-link { background: none; border: none; padding: 0; font: inherit; font-size: 0.78rem; color: var(--accent); cursor: pointer; text-decoration: underline; }
 .chart-tooltip .hint { display: block; font-size: 0.74rem; color: var(--muted); }
 
 /* Regions tab (pages/dashboard/Regions.tsx, components/regions/) */
@@ -812,7 +813,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 
 /* ---- Season so far ------------------------------------------------------- */
 .season-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 8px; }
-.season-detail { padding: 14px 16px; display: grid; gap: 8px; }
+.season-detail { padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .season-detail .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; align-items: center; margin: 0; }
 .season-detail .card-head h3 { margin: 0; font-size: 1rem; }
 .season-detail .hint, .season-outcomes .hint { font-size: 0.78rem; color: var(--muted); }
@@ -831,7 +832,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .season-enso-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; vertical-align: 1px; }
 .season-cat-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; outline: 1px solid var(--border); }
 .rain-stat-value .season-cat-dot { width: 12px; height: 12px; vertical-align: 3px; }
-@media (max-width: 1100px) { .season-top { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .season-top { grid-template-columns: minmax(0, 1fr); } }
 .onset-legend { flex-wrap: wrap; gap: 6px 14px; font-size: 0.78rem; }
 .onset-legend i { width: 12px; height: 12px; border-radius: 3px; outline: 1px solid var(--border); }
 .season-analogs .nowrap { white-space: nowrap; }
@@ -911,7 +912,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .sig-rule p { font-size: 0.78rem; color: var(--ink-2); margin: 4px 0; line-height: 1.45; }
 .useful-box { border-top: 1px solid var(--hairline); margin-top: 12px; padding-top: 10px; font-size: 0.82rem; line-height: 1.45; }
 .useful-box p { margin: 6px 0 0; color: var(--ink-2); }
-.action-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.action-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .action-card { margin: 0; padding: 14px 16px; border-left: 4px solid var(--dry); }
 .action-card.opportunity { border-left-color: var(--wet); }
 .action-waiting .action-card { border-left-color: var(--hairline); opacity: 0.85; }
@@ -950,7 +951,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .change-list time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rain-outlook-usefulness { font-size: 0.9rem; line-height: 1.5; border-left-width: 4px; }
 @media (max-width: 1100px) { .timeline-grid { grid-template-columns: 1fr; } }
-@media (max-width: 900px) { .decision-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .decision-grid { grid-template-columns: minmax(0, 1fr); } }
 .decision-table .link-btn { text-align: left; }
 .freshness-note { margin-bottom: 16px; }
 
@@ -1045,4 +1046,40 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 @media (max-width: 560px) {
   .data-status-row { grid-template-columns: minmax(0, 1fr); }
   .ds-times { grid-template-columns: repeat(2, auto); }
+}
+
+/* ---- Touch: tap targets on phones and tablets ----------------------------
+   Toggle buttons grow to about 32 px tall. Text-style buttons and links keep
+   their look: vertical padding with a matching negative margin enlarges the
+   area a finger can hit without moving anything on the page. */
+@media (max-width: 720px), (pointer: coarse) {
+  .scope-toggle { flex-wrap: wrap; border-radius: 18px; max-width: 100%; }
+  .scope-toggle button { padding: 8px 10px; font-size: 0.76rem; }
+  .chip-toggle button { padding: 8px 14px; }
+  .link-btn, .fig-link, .back-link, .dl-page { padding-block: 6px; margin-block: -6px; }
+  .sig-rule > summary { padding-block: 6px; margin-block: -3px -6px; } /* keeps its 3 px top gap */
+  .enso-chip { padding-block: 7px; }
+  details > summary { padding-block: 5px; }
+  .outlook-toc { row-gap: 12px; }
+  .outlook-toc a { padding-block: 6px; margin-block: -6px; }
+  input[type="range"] { min-height: 32px; }
+}
+/* ---- Phones: nothing wider than the screen --------------------------------
+   Table headings and status labels wrap; three-across grids stack; tables in
+   the printable pages scroll sideways on screen (print is unaffected). */
+@media (max-width: 720px) {
+  .regions-table th { white-space: normal; }
+  .stat-tile .pill { white-space: normal; }
+  .source-table td:first-child { white-space: normal; }
+  .source-table td { overflow-wrap: anywhere; }
+  .couple-scale { margin-left: 0; }
+  .couple-row { grid-template-columns: minmax(0, 1fr) 62px; row-gap: 6px; }
+  .couple-row > :first-child { grid-column: 1 / -1; }
+  .season-analogs th, .season-analogs td { padding-inline: 5px; }
+}
+@media (max-width: 560px) { .grid-3 { grid-template-columns: minmax(0, 1fr); } }
+/* Text-heavy tables in the printable pages scroll sideways on phones at a readable width. */
+@media screen and (max-width: 720px) {
+  .brief-scroll { overflow-x: auto; }
+  .brief-scroll > .brief-table { min-width: 600px; }
 }
