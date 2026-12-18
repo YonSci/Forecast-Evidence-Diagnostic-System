@@ -108,7 +108,7 @@ export interface ConfidenceRow {
 }
 
 export interface ExposureRow {
-  key: "dry_now" | "season_dry" | "spi3" | "spi12" | "season_wet";
+  key: "dry_now" | "season_dry" | "spi3" | "spi12" | "onset_late" | "dry_spell" | "season_wet";
   label: string;
   kind: "dry" | "wet";
   people: number;

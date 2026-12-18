@@ -15,6 +15,8 @@ const SHORT: Record<Key, string> = {
   season_dry: "Rain in driest third",
   spi3: "SPI-3 at or below −1",
   spi12: "SPI-12 at or below −1",
+  onset_late: "Rains started late",
+  dry_spell: "Had a dry spell",
   season_wet: "Rain in wettest third",
 };
 

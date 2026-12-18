@@ -38,8 +38,10 @@ SECTORS = (
         "meaning": {
             "prev_dry": "The last main season ended dry: household seed and food stocks may be low going into the next planting.",
             "season_dry": "Rain so far is in the driest third: rain-fed crops at a sensitive stage may be under moisture stress.",
-            "onset_late": "The rains started late in part of the area: a shorter growing period; early-maturing varieties suit late plantings.",
-            "dry_spells": "More dry spells than usual: watch crops at flowering and grain filling.",
+            "onset_late": "The rains started late in part of the area: a shorter growing period. Advise on planting dates and "
+                          "early-maturing varieties, and find out where seed is needed for late planting or replanting.",
+            "dry_spells": "More dry spells than usual: crops under moisture stress, most harmful at flowering and grain filling; "
+                          "check for wilting, and for fields to replant where seedlings failed.",
             "spi3": "Three months of below-normal rain: soil moisture is likely low.",
             "end_dry": "The season is likely to end below normal: yields may fall short where crops are still in the field.",
             "next_dry": "The odds for the next season favour below normal: plan seed and input support early.",
@@ -71,6 +73,9 @@ SECTORS = (
         "meaning": {
             "prev_dry": "The last season ended dry: pasture and water may not have recovered.",
             "season_dry": "Rain so far is in the driest third: pasture regrowth and surface water may fall short.",
+            "onset_late": "The rains started late in part of the area: pasture and water recover later, and the dry period lasts "
+                          "longer than herders planned for.",
+            "dry_spells": "More dry spells than usual: pasture regrowth stalls and ponds refill less between rains.",
             "spi3": "Three months of below-normal rain: grazing and water may run short within weeks.",
             "spi12": "A year-long deficit: water sources and browse are likely depleted; herd movement and distress sales may rise.",
             "end_dry": "The season is likely to end below normal: dry-season grazing may run short earlier than usual.",
@@ -102,6 +107,9 @@ SECTORS = (
         "meaning": {
             "prev_dry": "The last season ended dry: ponds, birkas and storage may not have refilled.",
             "season_dry": "Rain so far is in the driest third: less recharge of ponds and shallow wells; demand may concentrate on fewer points.",
+            "onset_late": "The rains started late in part of the area: ponds, birkas and shallow wells refill later, and demand on "
+                          "the water points still working stays high for longer.",
+            "dry_spells": "More dry spells than usual: less recharge between rains; surface sources may drop again mid-season.",
             "spi3": "Three months of below-normal rain: surface and shallow sources may run low.",
             "spi12": "A year-long deficit: groundwater-fed and storage sources may be stressed; plan alternative supply.",
             "end_dry": "The season is likely to end below normal: sources may be low going into the dry period.",
@@ -131,6 +139,8 @@ SECTORS = (
         "unit": "people",
         "meaning": {
             "season_dry": "Rain so far is in the driest third: less safe water; higher risk of water-borne disease and poor hygiene.",
+            "onset_late": "The rains started late in part of the area: water scarcity lasts longer, and with it the risk of "
+                          "water-borne disease; a shorter growing period can weaken food access later.",
             "spi3": "Three months of below-normal rain: water scarcity raises the risk of acute watery diarrhoea and cholera; "
                     "malnutrition risk rises where food access falls.",
             "spi12": "A year-long deficit: nutrition and water-borne disease risks persist.",
@@ -208,13 +218,45 @@ def _where(sector: dict, built: dict, today: date) -> list[dict]:
     return rows
 
 
+def _regions_met(sector: dict, built: dict) -> dict[str, list[str]]:
+    """For each of the sector's observed signals, the regions where it is met, in priority order."""
+    out: dict[str, list[str]] = {}
+    for r in dec._priorities(built["areas"]):
+        for x in built["areas"][r["pcode"]]["signals"]:
+            if x["met"] and x["group"] in ("observed", "current") and x["key"] in sector["meaning"]:
+                out.setdefault(x["key"], []).append(r["name"])
+    return out
+
+
+def _meaning(sector: dict, signals: list[dict], by_region: dict[str, list[str]] | None, n_regions: int) -> list[dict]:
+    """What each met signal means for the sector. For Ethiopia, each also
+    names the regions where it is met, and a signal met in some regions but
+    not over Ethiopia as a whole is listed as regional."""
+    out = []
+    for x in signals:
+        k = _meaning_key(x["key"])
+        if k not in sector["meaning"]:
+            continue
+        where = (by_region or {}).get(x["key"], [])
+        if not x["met"] and not where:
+            continue
+        out.append({
+            "key": x["key"], "label": x["label"], "kind": x["kind"], "group": x["group"],
+            "value": x["value"] if x["met"] else f"met in {len(where)} of {n_regions} regions",
+            "source_label": x["source_label"], "text": sector["meaning"][k],
+            "regions": where, "regional": not x["met"],
+        })
+    return out
+
+
 def _headline(name: str, sector: dict, status: str, meaning: list[dict]) -> str:
     if status == "none":
         return f"{sector['title']}, {name}: no rainfall signal for the sector at this assessment"
-    # Lead with what is seen now or expected this season, dry before wet; the next seasons last.
-    now = [m for m in meaning if m["group"] != "next"]
+    # Lead with what is seen now or expected this season, dry before wet, nationwide before
+    # regional; the next seasons last.
+    now = sorted((m for m in meaning if m["group"] != "next"), key=lambda m: m.get("regional", False))
     first = next((m for m in now if m["kind"] == "dry"), None) or (now[0] if now else meaning[0] if meaning else None)
-    tail = f" — {first['label']}" if first else ""
+    tail = f" — {first['label']}" + (" in some regions" if first.get("regional") else "") if first else ""
     return f"{sector['title']}, {name}: {STATUS[status].lower()}{tail}"
 
 
@@ -230,13 +272,14 @@ def advisory(pcode: str = "ET", today: date | None = None, stale_ok: bool = Fals
     ex_rows = {r["key"]: r for r in ex.get("rows", [])}
     acts = {a["key"]: a for a in rec["actions"]}
     conf = {c["what"]: c for c in rec["confidence"]}
+    n_regions = sum(1 for k in built["areas"] if k != "ET")
     out = []
     for s in SECTORS:
-        meaning = [{
-            "key": x["key"], "label": x["label"], "value": x["value"], "kind": x["kind"], "group": x["group"],
-            "source_label": x["source_label"], "text": s["meaning"][_meaning_key(x["key"])],
-        } for x in rec["signals"] if x["met"] and _meaning_key(x["key"]) in s["meaning"]]
+        by_region = _regions_met(s, built) if pcode == "ET" else None
+        meaning = _meaning(s, rec["signals"], by_region, n_regions)
         status = _status(s, rec["signals"], rec["actions"])
+        if status == "none" and any(m["regional"] and m["kind"] == "dry" for m in meaning):
+            status = "watch"  # a dry signal met in some regions
         actions = [acts[k] for k in s["actions"] if k in acts]
         regions_met = {k: acts[k].get("regions_met") or [] for k in s["actions"] if k in acts}
         if pcode == "ET" and status != "action" and any(regions_met[k] for k in s["actions"]
@@ -247,7 +290,7 @@ def advisory(pcode: str = "ET", today: date | None = None, stale_ok: bool = Fals
             status = "opportunity"  # only wet signals now, and the opportunity is open
         unit = "km² of cropland" if s["unit"] == "cropland" else "people"
         exposure_rows = []
-        for key in ("dry_now", "season_dry", "spi3", "spi12", "season_wet"):
+        for key in ("dry_now", "season_dry", "spi3", "spi12", "onset_late", "dry_spell", "season_wet"):
             r = ex_rows.get(key)
             if r:
                 v, p = _exposure_value(s, r)

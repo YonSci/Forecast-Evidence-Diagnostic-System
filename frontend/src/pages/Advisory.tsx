@@ -79,6 +79,35 @@ function Where({ s }: { s: SectorAdvisory }) {
   );
 }
 
+/** "Amhara, Harari and Central Ethiopia". */
+function names(xs: string[]): string {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+}
+
+function MeaningList({ a, items }: { a: Advisories; items: SectorAdvisory["meaning"] }) {
+  if (!items.length) return null;
+  const total = a.regions.filter((r) => r.pcode !== "ET").length;
+  return (
+    <ul className="briefing-list advisory-meaning">
+      {items.map((m) => (
+        <li key={m.key}>
+          {m.text}{m.kind === "wet" && <> <Pill tone="wet" small>wet</Pill></>}
+          <div className="hint">
+            {m.regional ? (
+              <>{m.label}: in {names(m.regions)} ({m.regions.length} of {total} regions; {m.source_label})</>
+            ) : (
+              <>
+                {m.label}: {m.value} ({m.source_label}{m.group === "next" ? "; see how far these odds can be trusted below" : ""})
+                {m.regions.length > 0 && <>. Met in {m.regions.length === total ? "every region" : `${m.regions.length} of ${total} regions: ${names(m.regions)}`}</>}
+              </>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SectorBody({ a, s }: { a: Advisories; s: SectorAdvisory }) {
   const asm = a.assessment;
   const sl = `${asm.season_label.split(" ")[0]} ${asm.year}`;
@@ -103,14 +132,15 @@ function SectorBody({ a, s }: { a: Advisories; s: SectorAdvisory }) {
       <section className="briefing-section">
         {h(`What the conditions mean for ${s.title.toLowerCase()}`)}
         {s.meaning.length ? (
-          <ul className="briefing-list advisory-meaning">
-            {s.meaning.map((m) => (
-              <li key={m.key}>
-                {m.text}{m.kind === "wet" && <> <Pill tone="wet" small>wet</Pill></>}
-                <div className="hint">{m.label}: {m.value} ({m.source_label}{m.group === "next" ? "; see how far these odds can be trusted below" : ""})</div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <MeaningList a={a} items={s.meaning.filter((m) => !m.regional)} />
+            {s.meaning.some((m) => m.regional) && (
+              <>
+                <h3 className="brief-sub">In some regions</h3>
+                <MeaningList a={a} items={s.meaning.filter((m) => m.regional)} />
+              </>
+            )}
+          </>
         ) : <p>No rainfall signal for the sector is met in {a.name} at this assessment.</p>}
         {a.outlook_message && <p className="briefing-note">{a.outlook_message}</p>}
       </section>

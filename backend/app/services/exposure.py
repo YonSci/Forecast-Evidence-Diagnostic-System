@@ -1,6 +1,7 @@
 """People and cropland in Ethiopia and its regions, and how much of each
 lies where a rainfall condition holds now: rain so far in the driest or
-wettest third, short-term drought (SPI-3) or a long-term deficit (SPI-12).
+wettest third, short-term drought (SPI-3), a long-term deficit (SPI-12), a
+late onset of the season's rains or a dry spell since they started.
 
 Built by scripts/37_build_exposure.py: WorldPop's 2026 population
 projection (1 km, UN-adjusted) and ESA WorldCover 2021 cropland, summed by
@@ -31,6 +32,8 @@ CONDITIONS = (
     ("season_dry", "Rain so far in the driest third", "dry"),
     ("spi3", "Short-term drought (SPI-3 at or below −1)", "dry"),
     ("spi12", "Long-term deficit (SPI-12 at or below −1)", "dry"),
+    ("onset_late", "Rains started late, or not started when due", "dry"),
+    ("dry_spell", "A dry spell since the rains started", "dry"),
     ("season_wet", "Rain so far in the wettest third", "wet"),
 )
 
@@ -70,10 +73,18 @@ def _grid(rows: list[list]) -> np.ndarray:
     return np.array([[np.nan if v is None else v for v in r] for r in rows], dtype=float)
 
 
-def condition_masks(category: list[list] | None, spi3: np.ndarray | None, spi12: np.ndarray | None) -> dict[str, np.ndarray]:
+# Onset status codes counted as late (app.services.rainfall.onset.STATUS):
+# late, not started and already late, no onset.
+ONSET_LATE_CODES = (2, 3, 4)
+
+
+def condition_masks(category: list[list] | None, spi3: np.ndarray | None, spi12: np.ndarray | None,
+                    onset_status: list[list] | None = None, spell_longest: list[list] | None = None) -> dict[str, np.ndarray]:
     """Cell masks for each condition, from the season-so-far tercile grid
-    (-1 driest third, 1 wettest; None outside the rainy season) and the
-    latest SPI-3 and SPI-12 grids. A condition with no data is left out."""
+    (-1 driest third, 1 wettest; None outside the rainy season), the
+    latest SPI-3 and SPI-12 grids, the season's onset status grid and its
+    longest run of dry dekads (2 or more: a dry spell). A condition with no
+    data is left out."""
     shape = _load()["shape"]
     out: dict[str, np.ndarray] = {}
     with np.errstate(invalid="ignore"):
@@ -85,6 +96,14 @@ def condition_masks(category: list[list] | None, spi3: np.ndarray | None, spi12:
         for key, z in (("spi3", spi3), ("spi12", spi12)):
             if z is not None and z.shape == shape:
                 out[key] = np.nan_to_num(z, nan=0.0) <= SPI_DRY
+        if onset_status is not None:
+            st = _grid(onset_status)
+            if st.shape == shape:
+                out["onset_late"] = np.isin(st, ONSET_LATE_CODES)
+        if spell_longest is not None:
+            lg = _grid(spell_longest)
+            if lg.shape == shape:
+                out["dry_spell"] = np.nan_to_num(lg, nan=0.0) >= 2
     if "season_dry" in out or "spi3" in out:
         out["dry_now"] = out.get("season_dry", np.zeros(shape, bool)) | out.get("spi3", np.zeros(shape, bool))
     return out

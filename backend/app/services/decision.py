@@ -39,6 +39,8 @@ from pathlib import Path
 from app.config import OCEAN_DATA_DIR
 from app.services import exposure as expo
 from app.services.rainfall import bulletin, drought, regions, track_record
+from app.services.rainfall import dry_spells as spells_svc
+from app.services.rainfall import onset as onset_svc
 from app.services.rainfall import season_progress as sp
 
 log = logging.getLogger(__name__)
@@ -803,7 +805,14 @@ def _exposure_masks(season: str, year: int) -> dict | None:
         except Exception as exc:
             log.warning("Exposure: no SPI-%d grid: %s", k, exc)
             latest.append(None)
-    return expo.condition_masks(cat, *latest)
+    grids = []
+    for name, fn, key in (("onset", onset_svc.overview, "status"), ("dry-spell", spells_svc.overview, "longest")):
+        try:
+            grids.append(fn(season, year)[key])
+        except Exception as exc:  # the other conditions still count
+            log.warning("Exposure: no %s grid: %s", name, exc)
+            grids.append(None)
+    return expo.condition_masks(cat, *latest, *grids)
 
 
 def _dry_exposure(pcode: str, masks: dict | None) -> dict | None:

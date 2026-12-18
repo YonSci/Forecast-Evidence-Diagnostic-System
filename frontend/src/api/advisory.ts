@@ -26,7 +26,13 @@ export interface SectorAdvisory {
   status: SectorStatus;
   status_label: string;
   headline: string;
-  meaning: { key: string; label: string; value: string; kind: "dry" | "wet"; group: string; source_label: string; text: string }[];
+  meaning: {
+    key: string; label: string; value: string; kind: "dry" | "wet"; group: string; source_label: string; text: string;
+    /** Ethiopia: the regions where the signal is met, highest priority first. */
+    regions: string[];
+    /** Met in some regions but not over Ethiopia as a whole. */
+    regional: boolean;
+  }[];
   unit: "people" | "cropland";
   unit_label: string;
   exposure: {

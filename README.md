@@ -244,7 +244,8 @@ page stays in the browser. Exposure (`app/services/exposure.py`, built by
 `scripts/37_build_exposure.py`): people (WorldPop's 2026 projection, 1 km, UN-adjusted) and cropland
 (ESA WorldCover 2021 class 40, read from the cloud-optimised tiles at ~80 m) summed by region and
 0.25° cell, then counted under each condition now — rain so far in the driest or wettest third,
-SPI-3 or SPI-12 at or below −1. These count where people live and crops grow, not people affected;
+SPI-3 or SPI-12 at or below −1, the season's rains late (or not started when due), and a dry spell
+since they started. These count where people live and crops grow, not people affected;
 regions with equal signals are ordered by people where it is dry now. Livestock, water points,
 health facilities and vulnerability are still listed as gaps. Also: assessment dates and the next
 review, the latest alerts, copyable brief text and a CSV of the actions.
@@ -267,7 +268,8 @@ date is entered.
 sectors: agriculture and extension, livestock and pastoral, water supply, and health and WASH. Each
 printable advisory gives the sector status (action advised when one of its actions is triggered,
 watch, opportunity when only wet signals are met and water harvesting is open, or none), what each
-met signal means for the sector, where (for Ethiopia, every region by sector status, then by
+met signal means for the sector, including a late onset and dry spells (for Ethiopia, with the regions
+where each is met, and a separate list of signals met in some regions only), where (for Ethiopia, every region by sector status, then by
 cropland or people where it is dry now, ranked by number or by share of the region — a choice shown
 on the page, since numbers favour large regions and shares small ones), the exposure with its
 source and data year, likely consequences, the actions with suggested leads, last useful dates and
@@ -277,7 +279,8 @@ evidence the sector would need that is not loaded, and the next review.
 
 **Exposure map** (Decisions tab, below the exposure counts; `GET /api/decision/exposure-map?region=`)
 — the 0.25° cells behind the record's exposure numbers. Pick a condition (dry now, rain so far in the
-driest third, SPI-3 or SPI-12 at or below −1, rain so far in the wettest third) and people or cropland:
+driest third, SPI-3 or SPI-12 at or below −1, rains started late, had a dry spell, rain so far in the
+wettest third) and people or cropland:
 cells where the condition holds are coloured by amount (five bins, brown for dry and teal for wet, the
 order flipped in dark mode so more is always more contrast) and the rest are grey. Hover a cell for its
 numbers; on the Ethiopia view, click it to open its region. The cell counts add up to the record's

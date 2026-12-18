@@ -53,6 +53,24 @@ def test_conditions():
         exposure.area("ETH.999", m)
 
 
+def test_onset_and_dry_spell_conditions():
+    d = _layers()
+    shape = d["shape"]
+    status = [[None] * shape[1] for _ in range(shape[0])]
+    longest = [[None] * shape[1] for _ in range(shape[0])]
+    for j in range(shape[1]):
+        status[10][j], status[11][j], status[12][j], status[13][j] = 2, 3, 4, 1  # late, late waiting, no onset; on time
+        longest[20][j], longest[21][j] = 2, 1  # a dry spell; one dry dekad only
+    m = exposure.condition_masks(None, None, None, status, longest)
+    assert set(m) == {"onset_late", "dry_spell"}
+    assert m["onset_late"].sum() == 3 * shape[1] and m["onset_late"][10:13].all() and not m["onset_late"][13].any()
+    assert m["dry_spell"].sum() == shape[1] and m["dry_spell"][20].all()
+    rows = {r["key"]: r for r in exposure.area("ET", m)["rows"]}
+    assert set(rows) == {"onset_late", "dry_spell"} and rows["onset_late"]["kind"] == "dry"
+    # a grid of the wrong shape is left out
+    assert exposure.condition_masks(None, None, None, [[2]], [[3]]) == {}
+
+
 def test_cells_add_up_to_area_counts():
     if not exposure.available():
         pytest.skip("No exposure file")
