@@ -81,6 +81,19 @@ def test_regions_one_row_each():
     assert client.get("/api/downloads/regions.csv?season=summer").status_code == 422
 
 
+def test_regions_has_latest_onset_and_dry_spells():
+    o = client.get("/api/rainfall/onset", params={"season": "kiremt"}).json()
+    ds = client.get("/api/rainfall/dry-spells", params={"season": "kiremt"}).json()
+    notes, df, _ = _csv("/api/downloads/regions.csv?season=kiremt")
+    on = {r["pcode"]: r.get("stats") or {} for r in o["regions"]}
+    sp = {r["pcode"]: r.get("stats") or {} for r in ds["regions"]}
+    assert df["onset_dekads_late"].tolist() == pytest.approx(_nan([on.get(p, {}).get("half_anom") for p in df["pcode"]]), nan_ok=True)
+    assert df["dry_spell_pct"].tolist() == pytest.approx(_nan([sp.get(p, {}).get("spell_pct") for p in df["pcode"]]), nan_ok=True)
+    with_onset = df[df["onset_started_pct"].notna()]
+    assert len(with_onset) and set(with_onset["onset_year"]) == {o["year"]}
+    assert any(f"{o['season_label']} {o['year']}" in n for n in notes)
+
+
 def test_season_so_far_for_a_region_and_a_past_year():
     params = {"season": "kiremt", "year": 2015, "region": "ETH.001"}
     j = client.get("/api/rainfall/season-progress/series", params=params).json()

@@ -20,15 +20,20 @@ import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } fr
 import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
 import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import type { OnsetArea, OnsetOverview } from "../../api/onset";
+import type { SpellArea, SpellOverview } from "../../api/drySpells";
+import { DRY_SHARE_SCALE, onsetClass, onsetColor, onsetLegend, onsetSentence, onsetWhen, seasonComplete, spellSentence } from "../../lib/seasonNow";
 import { ShareLink } from "../../components/ui/ShareLink";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { oneOf, regionOrNull, useUrlState } from "../../hooks/useUrlState";
 
-type Metric = "drought" | "outlook" | "el_nino" | "la_nina" | "skill";
-const METRIC = oneOf<Metric>(["drought", "outlook", "el_nino", "la_nina", "skill"], "drought");
+type Metric = "drought" | "onset" | "dry_spells" | "outlook" | "el_nino" | "la_nina" | "skill";
+const METRIC = oneOf<Metric>(["drought", "onset", "dry_spells", "outlook", "el_nino", "la_nina", "skill"], "drought");
 const SORT = oneOf(["value", "name"] as const, "value");
 const METRICS: { key: Metric; label: string }[] = [
   { key: "drought", label: "Drought now" },
+  { key: "onset", label: "Onset" },
+  { key: "dry_spells", label: "Dry spells" },
   { key: "outlook", label: "Outlook" },
   { key: "el_nino", label: "In El Niño seasons" },
   { key: "la_nina", label: "In La Niña seasons" },
@@ -62,9 +67,36 @@ function likelyValue(o: RegionRow["season"]["outlook"]): number | null {
   return top === o.below ? -o.below : top === o.above ? o.above : 0;
 }
 
-function metricValue(r: RegionRow, m: Metric): { value: number | null; color: string | null; text: string } {
+/** The latest season's onset and dry spells, by region pcode (null while loading or unavailable). */
+interface SeasonNow {
+  onset: OnsetOverview | null;
+  spells: SpellOverview | null;
+  onsetBy: Map<string, OnsetArea>;
+  spellBy: Map<string, SpellArea>;
+  /** "Kiremt 2026". */
+  label: string;
+}
+
+function metricValue(r: RegionRow, m: Metric, now: SeasonNow): { value: number | null; color: string | null; text: string } {
   const se = r.season;
   switch (m) {
+    case "onset": {
+      const o = now.onset;
+      const st = now.onsetBy.get(r.pcode)?.stats ?? null;
+      if (!o) return { value: null, color: null, text: "Onset not available" };
+      if (!st) return { value: null, color: null, text: `${now.label}: ${onsetSentence(null, o, se.normal_mm != null)}` };
+      const c = onsetClass(st, o);
+      // Sort value: dekads late; under half started counts as latest.
+      const value = st.half_anom ?? (c === "under_half_late" ? 99 : st.half_pos != null ? 0 : -99);
+      return { value, color: onsetColor(c, seasonComplete(o)), text: `${now.label}: ${onsetSentence(st, o)}` };
+    }
+    case "dry_spells": {
+      const sp = now.spells;
+      const st = now.spellBy.get(r.pcode)?.stats ?? null;
+      if (!sp) return { value: null, color: null, text: "Dry spells not available" };
+      const v = st?.spell_pct ?? null;
+      return { value: v, color: colorOf(v, DRY_SHARE_SCALE), text: `${now.label}: ${spellSentence(st, sp)}` };
+    }
     case "drought": {
       const v = r.drought.spi3;
       return {
@@ -102,8 +134,8 @@ function metricValue(r: RegionRow, m: Metric): { value: number | null; color: st
 }
 
 /** Larger = more notable, for sorting by the map value. */
-function sortKey(r: RegionRow, m: Metric): number {
-  const v = metricValue(r, m).value;
+function sortKey(r: RegionRow, m: Metric, now: SeasonNow): number {
+  const v = metricValue(r, m, now).value;
   if (v == null) return -Infinity;
   return m === "drought" ? -v : m === "el_nino" || m === "la_nina" ? Math.abs(v) : v;
 }
@@ -124,19 +156,35 @@ export function Regions() {
   const d = det.data && det.data.pcode === selected && det.data.season === season ? det.data : null;
   const row = s?.regions.find((r) => r.pcode === selected) ?? null;
 
+  // The latest season's onset and dry spells (the outlook is for the next one).
+  const on = useFetch<OnsetOverview>("/api/rainfall/onset", { season });
+  const ds = useFetch<SpellOverview>("/api/rainfall/dry-spells", { season });
+  const now = useMemo<SeasonNow>(() => {
+    const onset = on.data && on.data.season === season ? on.data : null;
+    const spells = ds.data && ds.data.season === season ? ds.data : null;
+    const year = onset?.year ?? spells?.year;
+    return {
+      onset,
+      spells,
+      onsetBy: new Map((onset?.regions ?? []).map((x) => [x.pcode, x])),
+      spellBy: new Map((spells?.regions ?? []).map((x) => [x.pcode, x])),
+      label: `${RAIN_SEASONS.find((x) => x.key === season)!.short}${year ? ` ${year}` : ""}`,
+    };
+  }, [on.data, ds.data, season]);
+
   const values = useMemo(() => {
     const out: Record<string, RegionValue> = {};
     for (const r of s?.regions ?? []) {
-      const v = metricValue(r, metric);
+      const v = metricValue(r, metric, now);
       out[r.pcode] = { color: v.color, text: v.text, faint: metric !== "drought" && r.season.minor };
     }
     return out;
-  }, [s, metric]);
+  }, [s, metric, now]);
 
   const rows = useMemo(() => {
     const list = [...(s?.regions ?? [])];
-    return sortBy === "name" ? list.sort((a, b) => a.name.localeCompare(b.name)) : list.sort((a, b) => sortKey(b, metric) - sortKey(a, metric));
-  }, [s, metric, sortBy]);
+    return sortBy === "name" ? list.sort((a, b) => a.name.localeCompare(b.name)) : list.sort((a, b) => sortKey(b, metric, now) - sortKey(a, metric, now));
+  }, [s, metric, sortBy, now]);
 
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   const target = s?.nmme ? `${seasonShort} ${s.nmme.year}` : `next ${seasonShort}`;
@@ -148,6 +196,16 @@ export function Regions() {
   const legend =
     metric === "drought" ? (
       <SpiLegend />
+    ) : metric === "onset" ? (
+      <>
+        <div className="binned-legend-title">When the rains had started over half of each region&apos;s onset area, against the usual date</div>
+        <div className="prob-legend onset-legend">
+          {onsetLegend(now.onset ? seasonComplete(now.onset) : true).map((x) => <span key={x.label}><i style={{ background: x.color }} /> {x.label}</span>)}
+          <span><i style={{ background: "transparent" }} /> No regular onset</span>
+        </div>
+      </>
+    ) : metric === "dry_spells" ? (
+      <BinnedLegend scale={DRY_SHARE_SCALE} title="Share of the area where the rains started that has had a dry spell (2+ dry dekads in a row)" format={(v) => `${v}%`} />
     ) : metric === "outlook" ? (
       <LikelyLegend />
     ) : metric === "skill" ? (
@@ -162,13 +220,14 @@ export function Regions() {
         <div>
           <h2>Regions</h2>
           <p className="sub">
-            Ethiopia region by region: how dry it is now, what El Niño and La Niña have meant for each region&apos;s Belg, Kiremt and
-            Bega rains, and the odds for the coming season. Click a region on the map or in the table for its year-by-year record.
+            Ethiopia region by region: how dry it is now, when the latest season&apos;s rains started and how many dry spells broke them,
+            what El Niño and La Niña have meant for each region&apos;s Belg, Kiremt and Bega rains, and the odds for the coming season.
+            Click a region on the map or in the table for its year-by-year record.
           </p>
         </div>
         <div className="head-actions">
           <ShareLink />
-          <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season" />
+          <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season, with the latest onset and dry spells" />
         </div>
       </div>
 
@@ -211,6 +270,30 @@ export function Regions() {
               ))}
             {(metric === "el_nino" || metric === "la_nina") && <>Each region&apos;s average {seasonShort} rainfall in past {metric === "el_nino" ? "El Niño" : "La Niña"} seasons (1981 on), against its {s.base} normal.</>}
             {metric === "skill" && <>How well the ENSO phase alone would have foretold each region&apos;s {seasonShort} in past years (leave-one-out, knowing the phase: an upper bound).</>}
+            {metric === "onset" &&
+              (now.onset ? (
+                <>
+                  When the <b>{now.label}</b> rains started in each region: the dekad by which they had started over half the part of the region with a
+                  regular onset, against the usual ({now.onset.base}) date{seasonComplete(now.onset) ? "" : `, with dekads to ${now.onset.through}`}. From
+                  CHIRPS dekads, as on the <Link to={onsetHref(season, now.onset.year)}>Season onset</Link> tab.
+                </>
+              ) : on.error ? (
+                <>The onset is not available right now ({on.error}).</>
+              ) : (
+                <>Loading the onset…</>
+              ))}
+            {metric === "dry_spells" &&
+              (now.spells ? (
+                <>
+                  How much of each region has had a dry spell in <b>{now.label}</b>: two or more dekads in a row with under half the normal rain since the
+                  rains started{seasonComplete(now.spells) ? "" : `, with dekads to ${now.spells.through}`}. As on the{" "}
+                  <Link to={spellsHref(season, now.spells.year)}>Dry spells</Link> tab.
+                </>
+              ) : ds.error ? (
+                <>Dry spells are not available right now ({ds.error}).</>
+              ) : (
+                <>Loading the dry spells…</>
+              ))}
             {metric !== "drought" && " Faint: a minor season there (under a quarter of the region gets its rains then)."}
           </p>
 
@@ -238,6 +321,18 @@ export function Regions() {
                       {row.drought.spi3 == null ? "dry season, SPI-3 not assessed" : <>SPI-3 {signed(row.drought.spi3, 2)}, {spiClass(row.drought.spi3)}; {row.drought.pct_in_drought}% of the area in drought</>}
                       {row.drought.spi12 != null && <>; 12-month SPI {signed(row.drought.spi12, 2)}</>}.
                     </li>
+                    {now.onset && (
+                      <li>
+                        <b>{now.label} onset:</b> {onsetSentence(now.onsetBy.get(row.pcode)?.stats ?? null, now.onset, row.season.normal_mm != null)}.{" "}
+                        <Link to={onsetHref(season, now.onset.year, row.pcode)} className="fig-link">Season onset</Link>
+                      </li>
+                    )}
+                    {now.spells && (
+                      <li>
+                        <b>{now.label} dry spells:</b> {spellSentence(now.spellBy.get(row.pcode)?.stats ?? null, now.spells)}.{" "}
+                        <Link to={spellsHref(season, now.spells.year, row.pcode)} className="fig-link">Dry spells</Link>
+                      </li>
+                    )}
                     {row.season.normal_mm == null ? (
                       <li>{seasonShort} is not a rainy season here.</li>
                     ) : (
@@ -299,6 +394,8 @@ export function Regions() {
                   <th>Region</th>
                   <th>Now: SPI-3</th>
                   <th className="num">In drought</th>
+                  {!on.error && <th>{now.label} onset: half started by</th>}
+                  {!ds.error && <th className="num">Had a dry spell</th>}
                   <th className="num">{seasonShort} normal</th>
                   <th>{seasonShort} in El Niño years</th>
                   <th>in La Niña years</th>
@@ -324,6 +421,8 @@ export function Regions() {
                       )}
                     </td>
                     <td className="num">{r.drought.pct_in_drought == null ? "–" : `${r.drought.pct_in_drought}%`}</td>
+                    {!on.error && <OnsetCell o={now.onset} st={now.onsetBy.get(r.pcode)?.stats ?? null} />}
+                    {!ds.error && <SpellCell sp={now.spells} st={now.spellBy.get(r.pcode)?.stats ?? null} />}
                     <td className="num">
                       {r.season.normal_mm == null ? <span className="hint">no rainy season</span> : `${r.season.normal_mm} mm`}
                       {r.season.minor && r.season.normal_mm != null && <span className="hint"> · minor</span>}
@@ -350,7 +449,8 @@ export function Regions() {
             Each figure is an average over the region&apos;s area, so a region can be in drought in one part and wet in another: open the{" "}
             <Link to="/dashboard/drought">Drought Monitor</Link> and the <Link to="/dashboard/enso-rainfall">ENSO &amp; Rainfall</Link> maps
             (which show the region outlines) for the detail. Harari, Addis Ababa and Dire Dawa are smaller than one 0.25° grid cell,
-            so their numbers mostly describe the surrounding area. The outlook uses the ENSO phase only, and past skill is an upper
+            so their numbers mostly describe the surrounding area. The onset and dry spells are for the latest {seasonShort} (the
+            current one while it is under way), the outlook for the next one. The outlook uses the ENSO phase only, and past skill is an upper
             bound; use it with the official outlooks.
           </Callout>
           <p className="hint">
@@ -361,5 +461,38 @@ export function Regions() {
         </>
       )}
     </div>
+  );
+}
+
+function onsetHref(season: string, year: number, region?: string): string {
+  return `/dashboard/onset?season=${season}&year=${year}${region ? `&region=${region}` : ""}`;
+}
+
+function spellsHref(season: string, year: number, region?: string): string {
+  return `/dashboard/dry-spells?season=${season}&year=${year}${region ? `&region=${region}` : ""}`;
+}
+
+function OnsetCell({ o, st }: { o: OnsetOverview | null; st: OnsetArea["stats"] }) {
+  if (!o) return <td className="hint">…</td>;
+  if (!st) return <td className="hint">no regular onset</td>;
+  const dot = <i className="spi-dot" style={{ background: onsetColor(onsetClass(st, o), seasonComplete(o)) }} />;
+  return st.half_label ? (
+    <td>
+      {dot} {st.half_label} <span className="hint">{onsetWhen(st, o.tolerance_dekads)}</span>
+    </td>
+  ) : (
+    <td>
+      {dot} <span className="hint">under half ({st.started_pct}% started)</span>
+    </td>
+  );
+}
+
+function SpellCell({ sp, st }: { sp: SpellOverview | null; st: SpellArea["stats"] }) {
+  if (!sp) return <td className="num hint">…</td>;
+  if (!st || st.spell_pct == null) return <td className="num hint">–</td>;
+  return (
+    <td className="num">
+      {st.spell_pct}%{st.normal_spell_pct != null && <span className="hint"> · avg {st.normal_spell_pct}%</span>}
+    </td>
   );
 }

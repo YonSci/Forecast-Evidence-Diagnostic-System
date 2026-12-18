@@ -162,7 +162,8 @@ into `runtime_data/rainfall/`.
 `app/services/rainfall/regions.py`) — each of Ethiopia's 14 regions and chartered cities
 (OCHA COD-AB admin-1, CC BY-IGO): drought now (SPI-3 / SPI-12), each season's normal and its
 record in past El Niño / neutral / La Niña seasons, the NMME-weighted outlook with its past
-skill, a choropleth map and a year-by-year chart per region. Region rainfall is the
+skill, the latest season's onset and dry spells (from the Season onset and Dry spells
+tabs' data), a choropleth map and a year-by-year chart per region. Region rainfall is the
 area-weighted mean over the 0.25° cells where it is that region's rainy season, each cell
 weighted by the share inside the region. `scripts/35_build_regions.py` builds
 `frontend/public/eth_regions.geojson` (outlines, also drawn on the ENSO & Rainfall, rainfall

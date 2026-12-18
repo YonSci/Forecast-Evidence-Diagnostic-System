@@ -41,7 +41,8 @@ DATASETS = [
         "name": "regions",
         "title": "Regions: drought now, ENSO record and outlook",
         "description": "Each region: SPI-3 and SPI-12 now, the season's normal rainfall, how it fared in past El Niño, "
-                       "neutral and La Niña seasons, the outlook for the next one and its past skill.",
+                       "neutral and La Niña seasons, the outlook for the next one and its past skill, and the latest "
+                       "season's onset and dry spells.",
         "page": "/dashboard/regions",
         "params": {"season": "belg, kiremt (default) or ond"},
     },
@@ -242,6 +243,31 @@ def spi_csv(scale: int = Query(3, description="SPI timescale in months: 1, 3, 4,
 _PHASES = ("el_nino", "neutral", "la_nina")
 
 
+def _season_now(season: str) -> tuple[dict | None, dict | None]:
+    """The latest onset and dry-spell overviews for a season, None where the dekads are unavailable."""
+    out: list[dict | None] = []
+    for fn in (rain_routes.onset_overview, rain_routes.dry_spells_overview):
+        try:
+            out.append(fn(season=season, year=None))
+        except HTTPException:
+            out.append(None)
+    return out[0], out[1]
+
+
+def _season_now_note(onset: dict | None, spells: dict | None) -> str | None:
+    if not onset and not spells:
+        return None
+    o = onset or spells
+    done = "complete" if o.get("reached") == o.get("n_dekads") else f"through {o['through']}"
+    return (
+        f"onset_* and dry_spell_*: {o['season_label']} {o['year']} ({done}) from CHIRPS dekads, as on the Season onset "
+        "and Dry spells tabs. onset_half_started_by: the dekad by which the rains had started over half the region's "
+        "onset area; onset_dekads_late: how far that is from the usual date (negative = early). dry_spell_pct: the "
+        "share of the area where the rains started that has had two or more dry dekads in a row; "
+        "dry_spell_average_pct: the same in an average 1991-2020 season by this point."
+    )
+
+
 @router.get("/regions.csv", response_class=Response)
 def regions_csv(season: Season = Query("kiremt")) -> Response:
     """Each region: drought now, its record by ENSO phase, the outlook and its skill."""
@@ -254,10 +280,16 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
         "outlook_pct_below", "outlook_pct_near", "outlook_pct_above",
         "skill_rpss", "skill_hit_pct", "skill_seasons",
         "latest_year", "latest_anom_pct", "latest_category", "latest_enso_phase",
+        "onset_year", "onset_started_pct", "onset_half_started_by", "onset_usually_half_by", "onset_dekads_late",
+        "dry_spell_pct", "dry_spell_average_pct",
     ]
+    onset, spells = _season_now(season)
+    on_by = {x["pcode"]: x.get("stats") or {} for x in (onset or {}).get("regions", [])}
+    ds_by = {x["pcode"]: x.get("stats") or {} for x in (spells or {}).get("regions", [])}
     rows = []
     for r in s["regions"]:
         se = r.get("season") or {}
+        on, ds = on_by.get(r["pcode"], {}), ds_by.get(r["pcode"], {})
         rows.append([
             r["pcode"], r["name"], r.get("area_km2"),
             _get(r, "drought", "month"), _get(r, "drought", "spi3"), _get(r, "drought", "spi12"),
@@ -269,6 +301,9 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
             _get(se, "skill", "rpss"), _get(se, "skill", "hit_pct"), _get(se, "skill", "n"),
             _get(se, "latest", "year"), _get(se, "latest", "anom_pct"),
             csvout.category(_get(se, "latest", "category")), _get(se, "latest", "enso"),
+            onset["year"] if onset and on else None, on.get("started_pct"), on.get("half_label"),
+            on.get("usual_half_label"), on.get("half_anom"),
+            ds.get("spell_pct"), ds.get("normal_spell_pct"),
         ])
     nm = s.get("nmme") or {}
     notes = _notes(
@@ -281,6 +316,7 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
         f"{nm['la_nina']}% for {s['season_label']} {nm['year']}" + (f" (covering {nm['covered']} only)" if nm.get("partial") else "")
         + "; outlook_pct_* are the chances of each category from past seasons with those odds." if nm.get("run") else None,
         "skill_rpss: the outlook's ranked probability skill score in past seasons (0 = no better than climatology).",
+        _season_now_note(onset, spells),
         f"Source: {s['source']}. Boundaries: {s['boundaries']}.",
         blank="Blank cells: no value (the season brings the region too little rain to score, or no drought index that month).",
     )
