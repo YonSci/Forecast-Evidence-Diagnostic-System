@@ -14,6 +14,7 @@ import { ramp, renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { ONSET_HEX } from "../../lib/rainScales";
 import { dekadText } from "../../api/seasonProgress";
+import { CsvGroup, DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
 
 type Layer = "status" | "date" | "usual";
@@ -167,6 +168,23 @@ export function Onset() {
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             Rainfall bulletin (print / PDF)
           </Link>
+          <CsvGroup>
+            <DownloadCsv
+              plain
+              name="onset-dekads"
+              params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
+              label="Dekads"
+              what="where the rains had started, dekad by dekad"
+            />
+            <DownloadCsv
+              plain
+              name="onset-years"
+              params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
+              label="Years"
+              what="the onset in every year since 1981"
+            />
+            <DownloadCsv plain name="onset-regions" params={{ season, year }} label="Regions" what="every region's onset" />
+          </CsvGroup>
         </div>
       </div>
 

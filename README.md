@@ -297,8 +297,8 @@ results identical to `np.nanpercentile`), which cut a full build from about 47 s
 
 **Data downloads** (`GET /api/downloads`, `app/routers/downloads.py`, `app/services/csvout.py`) — the
 main tables as CSV files: monthly ENSO/IOD indices, Ethiopia's SPI, the regions table, the season so far
-dekad by dekad (Ethiopia, a region or a point) and by region, an area's outlook track record, and the
-alerts. Each is built by calling the endpoint the page itself reads, so a file holds what the page
+dekad by dekad (Ethiopia, a region or a point) and by region, the season onset and dry spells (dekad by
+dekad, every year since 1981, and by region), an area's outlook track record, and the alerts. Each is built by calling the endpoint the page itself reads, so a file holds what the page
 showed. A file starts with `# ` note lines (what it holds, source and baseline, the latest period, what
 blank cells mean, when it was downloaded), then a header row; UTF-8 with a byte-order mark so Excel
 opens names such as "Niño 3.4" correctly. In pandas: `pd.read_csv(url, comment="#")`. Each page has a

@@ -523,6 +523,11 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .btn.share-link:not(.btn-ghost) { background: transparent; color: var(--accent); }
 .btn.share-link:not(.btn-ghost) span { text-decoration: underline; }
 .btn.share-link:not(.btn-ghost):hover span { text-decoration-thickness: 2px; }
+/* A page's CSV files under one label (components/ui/DownloadCsv.tsx: CsvGroup) */
+.btn.csv-group { cursor: default; gap: 6px; flex-wrap: wrap; color: var(--muted); font-weight: 500; }
+.csv-group-sep { color: var(--muted); }
+.csv-link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.csv-link:hover { text-decoration-thickness: 2px; }
 .outlook-toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; margin: -10px 0 22px; }
 .outlook-toc a { color: var(--accent); text-decoration: none; }
 .outlook-toc a:hover { text-decoration: underline; }
@@ -1056,7 +1061,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
   .scope-toggle { flex-wrap: wrap; border-radius: 18px; max-width: 100%; }
   .scope-toggle button { padding: 8px 10px; font-size: 0.76rem; }
   .chip-toggle button { padding: 8px 14px; }
-  .link-btn, .fig-link, .back-link, .dl-page { padding-block: 6px; margin-block: -6px; }
+  .link-btn, .fig-link, .back-link, .dl-page, .csv-link { padding-block: 6px; margin-block: -6px; }
   .sig-rule > summary { padding-block: 6px; margin-block: -3px -6px; } /* keeps its 3 px top gap */
   .enso-chip { padding-block: 7px; }
   details > summary { padding-block: 5px; }

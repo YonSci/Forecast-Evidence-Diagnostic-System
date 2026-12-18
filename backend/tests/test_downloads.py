@@ -29,10 +29,17 @@ def _csv(path: str):
     return notes, df, r
 
 
+def _nan(xs):
+    """None (a missing value) as NaN, for comparing with a blank CSV cell."""
+    return [math.nan if x is None else x for x in xs]
+
+
 def test_catalogue_lists_every_download():
     body = client.get("/api/downloads").json()
     names = [d["name"] for d in body["datasets"]]
-    assert names == ["ocean-indices", "spi", "regions", "season-so-far", "season-regions", "track-record", "alerts"]
+    assert names == ["ocean-indices", "spi", "regions", "season-so-far", "season-regions",
+                     "onset-dekads", "onset-years", "onset-regions", "dry-spells-dekads", "dry-spells-years",
+                     "dry-spells-regions", "track-record", "alerts"]
     routes = {r.path for r in app.routes}
     for d in body["datasets"]:
         assert d["path"] in routes and d["page"].startswith("/dashboard/") and d["title"]
@@ -103,6 +110,93 @@ def test_season_regions_has_ethiopia_first():
     _, df, _ = _csv("/api/downloads/season-regions.csv")
     assert df["pcode"].iloc[0] == "ET" and len(df) > 10
     assert set(df["category"].dropna()) <= set(csvout.CATEGORY.values())
+
+
+def test_onset_dekads_for_an_area_follow_the_endpoint():
+    params = {"season": "kiremt", "year": 2015, "region": "ETH.003"}
+    j = client.get("/api/rainfall/onset/series", params=params).json()
+    notes, df, r = _csv("/api/downloads/onset-dekads.csv?season=kiremt&year=2015&region=ETH.003")
+    assert df["dekad"].tolist() == [j["pre_dekad"], *j["dekads"][: len(j["normal"]) - 1]]
+    assert df["position"].tolist() == list(range(-1, len(j["normal"]) - 1))
+    assert df["pct_started"].tolist()[: len(j["this_year"])] == pytest.approx(j["this_year"])
+    assert df["pct_started_normal"].tolist() == pytest.approx(j["normal"])
+    assert (df["pct_started_earliest_year"] >= df["pct_started_latest_year"]).all()
+    assert df["kind"].iloc[0] == "before the season" and set(df["kind"].iloc[1:]) == {"final"}
+    assert "onset-dekads-kiremt-2015-ETH.003.csv" in r.headers["content-disposition"]
+    assert any("Amhara" in n for n in notes) and any("&region=ETH.003" in n for n in notes)
+
+
+def test_onset_dekads_for_a_point_mark_the_onset():
+    j = client.get("/api/rainfall/onset/series", params={"season": "kiremt", "year": 2015, "lat": 7.1, "lon": 39.4}).json()
+    _, df, r = _csv("/api/downloads/onset-dekads.csv?season=kiremt&year=2015&lat=7.1&lon=39.4")
+    assert df["rain_mm"].tolist()[: len(j["rain"]) + 1] == pytest.approx([j["pre_rain"], *j["rain"]])
+    assert math.isnan(df["normal_mm"].iloc[0]) and df["normal_mm"].iloc[1:].tolist() == pytest.approx(j["normal_rain"])
+    events = dict(zip(df["position"], df["event"]))
+    if j["place"]["continuing"]:
+        assert events[-1] == "rains already under way"
+    elif j["onset_pos"] is not None:
+        assert events[int(j["onset_pos"])] == "onset"
+    for k in j["false_starts"]:
+        assert events[k] == "false start"
+    for k in j["dry"]:
+        assert events[k] == "dry dekad"
+    assert r.headers["content-disposition"].endswith('-point.csv"')
+
+
+def test_onset_years_every_season_with_the_enso_phase():
+    j = client.get("/api/rainfall/onset/series", params={"season": "belg", "region": "ETH.004"}).json()
+    _, df, _ = _csv("/api/downloads/onset-years.csv?season=belg&region=ETH.004")
+    assert df["year"].tolist() == [h["year"] for h in j["history"]]
+    assert df["enso_phase"].fillna("").tolist() == [h["enso"] or "" for h in j["history"]]
+    assert df["position"].tolist() == pytest.approx(_nan([h["pos"] for h in j["history"]]), nan_ok=True)
+    started = df[df["position"].notna()]
+    assert (started["outcome"] == "half started").all() and started["half_started_by"].notna().all()
+    assert set(df["outcome"]) <= {"half started", "half never started", "not yet"}
+
+
+def test_onset_regions_shares_and_errors():
+    j = client.get("/api/rainfall/onset", params={"season": "kiremt", "year": 2015}).json()
+    _, df, _ = _csv("/api/downloads/onset-regions.csv?season=kiremt&year=2015")
+    assert df["pcode"].tolist() == ["ET", *[r["pcode"] for r in j["regions"]]]
+    assert df["pct_late"].tolist() == pytest.approx(_nan(
+        [(r.get("stats") or {}).get("shares_pct", {}).get("late") for r in [j["ethiopia"], *j["regions"]]]), nan_ok=True)
+    assert client.get("/api/downloads/onset-regions.csv?season=summer").status_code == 422
+    assert client.get("/api/downloads/onset-dekads.csv?region=ETH.999").status_code == 404
+    assert client.get("/api/downloads/onset-years.csv?lat=0&lon=0").status_code == 404
+
+
+def test_dry_spells_dekads_for_an_area_and_a_point():
+    j = client.get("/api/rainfall/dry-spells/series").json()
+    _, df, _ = _csv("/api/downloads/dry-spells-dekads.csv")
+    assert df["dekad"].tolist() == j["dekads"]
+    n = len(j["now"])
+    assert df["pct_in_dry_spell"].tolist()[:n] == pytest.approx(j["now"])
+    assert df["pct_had_dry_spell_normal"].tolist() == pytest.approx(j["spell_normal"])
+    assert df["pct_in_dry_spell"].iloc[n:].isna().all() and set(df["kind"].iloc[n:]) <= {"to come"}
+    p = client.get("/api/rainfall/dry-spells/series", params={"season": "kiremt", "year": 2015, "lat": 9, "lon": 38.75}).json()
+    _, dp, _ = _csv("/api/downloads/dry-spells-dekads.csv?season=kiremt&year=2015&lat=9&lon=38.75")
+    assert dp["rain_mm"].tolist() == pytest.approx(p["rain"])
+    assert dp["dry_run_dekads"].tolist() == p["run"]
+    assert [k for k, d in enumerate(dp["dry_dekad"]) if d == "yes"] == p["dry"]
+
+
+def test_dry_spells_years_and_regions():
+    j = client.get("/api/rainfall/dry-spells/series", params={"season": "kiremt", "region": "ETH.001"}).json()
+    _, df, _ = _csv("/api/downloads/dry-spells-years.csv?season=kiremt&region=ETH.001")
+    assert df["year"].tolist() == [h["year"] for h in j["history"]]
+    assert df["pct_had_dry_spell"].tolist() == pytest.approx(_nan([h["pct"] for h in j["history"]]), nan_ok=True)
+    p = client.get("/api/rainfall/dry-spells/series", params={"season": "kiremt", "lat": 9, "lon": 38.75}).json()
+    _, dp, _ = _csv("/api/downloads/dry-spells-years.csv?season=kiremt&lat=9&lon=38.75")
+    started = dp["rains_started"] == "yes"
+    assert dp.loc[started, "longest_dry_run_dekads"].tolist() == [h["longest"] for h in p["history"] if h["started"]]
+    assert (dp.loc[started, "had_dry_spell"] == (dp.loc[started, "longest_dry_run_dekads"] >= p["spell_dekads"]).map(
+        {True: "yes", False: "no"})).all()
+    o = client.get("/api/rainfall/dry-spells", params={"season": "belg", "year": 2015}).json()
+    notes, dr, r = _csv("/api/downloads/dry-spells-regions.csv?season=belg&year=2015")
+    assert dr["pcode"].tolist() == ["ET", *[x["pcode"] for x in o["regions"]]]
+    assert dr["pct_had_dry_spell"].tolist() == pytest.approx(_nan(
+        [(x.get("stats") or {}).get("spell_pct") for x in [o["ethiopia"], *o["regions"]]]), nan_ok=True)
+    assert "dry-spells-regions-belg-2015.csv" in r.headers["content-disposition"]
 
 
 def test_track_record_rows_and_categories():

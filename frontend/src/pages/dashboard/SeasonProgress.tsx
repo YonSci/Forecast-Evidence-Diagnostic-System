@@ -17,7 +17,7 @@ import type { BinScale } from "../../lib/sstRaster";
 import { DRY_HEX, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, RAIN_PCT_SCALE, WET_HEX } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { DataProblemsNote } from "../../components/status/DataProblemsNote";
-import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { CsvGroup, DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
 
 type Layer = "pct" | "tercile" | "end";
@@ -181,13 +181,16 @@ export function SeasonProgress() {
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             Rainfall bulletin (print / PDF)
           </Link>
-          <DownloadCsv
-            name="season-so-far"
-            params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
-            label="Dekads (CSV)"
-            what="this area's running totals, dekad by dekad"
-          />
-          <DownloadCsv name="season-regions" params={{ season, year }} label="Regions (CSV)" what="every region's season so far" />
+          <CsvGroup>
+            <DownloadCsv
+              plain
+              name="season-so-far"
+              params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
+              label="Dekads"
+              what="this area's running totals, dekad by dekad"
+            />
+            <DownloadCsv plain name="season-regions" params={{ season, year }} label="Regions" what="every region's season so far" />
+          </CsvGroup>
         </div>
       </div>
 

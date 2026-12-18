@@ -14,6 +14,7 @@ import { SpellAreaChart, SpellHistory, SpellRainChart } from "../../components/s
 import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { RARITY_SCALE, SPELL_HEX, SPELL_SCALE } from "../../lib/rainScales";
+import { CsvGroup, DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
 
 type Layer = "longest" | "now" | "rarity";
@@ -128,6 +129,23 @@ export function DrySpells() {
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             Rainfall bulletin (print / PDF)
           </Link>
+          <CsvGroup>
+            <DownloadCsv
+              plain
+              name="dry-spells-dekads"
+              params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
+              label="Dekads"
+              what="dry spells, dekad by dekad"
+            />
+            <DownloadCsv
+              plain
+              name="dry-spells-years"
+              params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
+              label="Years"
+              what="dry spells in every year since 1981"
+            />
+            <DownloadCsv plain name="dry-spells-regions" params={{ season, year }} label="Regions" what="every region's dry spells" />
+          </CsvGroup>
         </div>
       </div>
 

@@ -68,6 +68,68 @@ DATASETS = [
         "params": {"season": "as for season-so-far", "year": "as for season-so-far"},
     },
     {
+        "name": "onset-dekads",
+        "title": "Season onset, dekad by dekad",
+        "description": "For Ethiopia or a region: the share of the onset area where the rains had started by each dekad, "
+                       "this year against 1991–2020 and the earliest and latest since 1981. For a point: each dekad's rain "
+                       "against normal, with the onset, false starts and dry dekads marked.",
+        "page": "/dashboard/onset",
+        "params": {
+            "season": "belg, kiremt or ond (default: the season holding the latest dekad)",
+            "year": "default: the latest",
+            "region": "region pcode, or ET for Ethiopia (default)",
+            "lat, lon": "a point instead of a region",
+        },
+    },
+    {
+        "name": "onset-years",
+        "title": "Season onset in every year",
+        "description": "Every season since 1981 for Ethiopia, a region or a point: when the rains started (for an area, "
+                       "the dekad by which half of it had started), against the usual date, with the ENSO phase.",
+        "page": "/dashboard/onset",
+        "params": {"season": "as for onset-dekads", "year": "the season whose usual date is used (as for onset-dekads)",
+                    "region": "as for onset-dekads", "lat, lon": "as for onset-dekads"},
+    },
+    {
+        "name": "onset-regions",
+        "title": "Season onset by region",
+        "description": "Ethiopia and each region: the share of the onset area where the rains came early, on time or late, "
+                       "have not come yet or never came, and the dekad by which half of it had started against the usual one.",
+        "page": "/dashboard/onset",
+        "params": {"season": "as for onset-dekads", "year": "as for onset-dekads"},
+    },
+    {
+        "name": "dry-spells-dekads",
+        "title": "Dry spells, dekad by dekad",
+        "description": "For Ethiopia or a region: the share of the started area in a dry spell at each dekad and the share "
+                       "that has had one so far, against 1991–2020 and past El Niño and La Niña seasons. For a point: each "
+                       "dekad's rain against normal, the dry dekads and the length of the dry run.",
+        "page": "/dashboard/dry-spells",
+        "params": {
+            "season": "belg, kiremt or ond (default: the season holding the latest dekad)",
+            "year": "default: the latest",
+            "region": "region pcode, or ET for Ethiopia (default)",
+            "lat, lon": "a point instead of a region",
+        },
+    },
+    {
+        "name": "dry-spells-years",
+        "title": "Dry spells in every year",
+        "description": "Every season since 1981 for Ethiopia, a region or a point: the share of the started area that had a "
+                       "dry spell (for a point, its longest dry run), with the ENSO phase.",
+        "page": "/dashboard/dry-spells",
+        "params": {"season": "as for dry-spells-dekads", "year": "as for dry-spells-dekads",
+                    "region": "as for dry-spells-dekads", "lat, lon": "as for dry-spells-dekads"},
+    },
+    {
+        "name": "dry-spells-regions",
+        "title": "Dry spells by region",
+        "description": "Ethiopia and each region: the share of the started area that has had a dry spell, is in one now or "
+                       "had a dry latest dekad, against an average season and past El Niño, neutral and La Niña seasons.",
+        "page": "/dashboard/dry-spells",
+        "params": {"season": "as for dry-spells-dekads", "year": "as for dry-spells-dekads"},
+    },
+    {
         "name": "track-record",
         "title": "Outlook track record, season by season",
         "description": "Every past season since 1981 for Ethiopia or a region: the ENSO odds a month before, the "
@@ -287,6 +349,304 @@ def season_regions_csv(season: Season | None = Query(None), year: int | None = Q
         f"Source: {o['source']}.",
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), f"season-regions-{o['season']}-{o['year']}.csv")
+
+
+# --- Onset and dry spells ---------------------------------------------------------------
+
+def _place_code(region: str | None, lat: float | None) -> str:
+    return "point" if lat is not None else (region or "ET")
+
+
+def _page_query(o: dict, region: str | None, lat: float | None, lon: float | None) -> str:
+    q = f"?season={o['season']}&year={o['year']}"
+    if lat is not None and lon is not None:
+        return q + f"&lat={lat:.3f}&lon={lon:.3f}"
+    return q + (f"&region={region}" if region and region != "ET" else "")
+
+
+def _dekad_kind(k: int, reached: int, prelim_from: int | None) -> str:
+    """A season dekad (0 = the first) as final, preliminary or still to come."""
+    if k >= reached:
+        return "to come"
+    return "preliminary" if prelim_from is not None and k >= prelim_from else "final"
+
+
+def _pos_label(o: dict, pos: float | None) -> str | None:
+    """Season position (-1 = the dekad before the season) -> its dekad label."""
+    if pos is None:
+        return None
+    k = int(pos)
+    return o["pre_dekad"] if k < 0 else (o["dekads"][k] if k < len(o["dekads"]) else None)
+
+
+def _ordinal(n: int | None) -> str:
+    if n is None:
+        return "—"
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _num(x) -> str:
+    return "—" if x is None else f"{x:g}"
+
+
+def _where(o: dict) -> str:
+    p = o["place"]
+    return p["name"] if p["kind"] != "point" else f"the 0.25° cell at {p['name']}"
+
+
+_ONSET_STATUS = {
+    "early": "early, by more than a dekad", "normal": "about on time, within a dekad", "late": "late, by more than a dekad",
+    "late_waiting": "not started yet, already late", "failed": "no onset this season",
+    "pending": "possible start, not yet confirmed", "waiting": "not started yet, not due",
+}
+
+
+@router.get("/onset-dekads.csv", response_class=Response)
+def onset_dekads_csv(
+    season: Season | None = Query(None), year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
+) -> Response:
+    """Onset dekad by dekad: the share of an area started, or a point's rain with its onset marked."""
+    o = rain_routes.onset_series(season=season, year=year, region=region, lat=lat, lon=lon)
+    reached, prelim = o["reached"], o.get("prelim_from")
+    if o["place"]["kind"] == "point":
+        p = o["place"]
+        rain = [o.get("pre_rain"), *o["rain"]]
+        normal = [None, *o["normal_rain"]]
+        events = {o.get("onset_pos"): "onset", o.get("pending_pos"): "possible onset, not yet confirmed",
+                  **{k: "false start" for k in o["false_starts"]}, **{k: "dry dekad" for k in o["dry"]}}
+        events.pop(None, None)
+        if p.get("continuing"):
+            events = {-1: "rains already under way"}
+        cols = ["dekad", "position", "kind", "rain_mm", "normal_mm", "event"]
+        rows = []
+        for t, label in enumerate([o["pre_dekad"], *o["dekads"]]):
+            k = t - 1
+            rows.append([label, k, "before the season" if k < 0 else _dekad_kind(k, reached, prelim),
+                         rain[t] if t < len(rain) else None, normal[t], events.get(k)])
+        status = _ONSET_STATUS.get(o.get("status") or "", o.get("status"))
+        lines = [
+            f"{_where(o)}, {o['season_label']} {o['year']}, through {o['through']}.",
+            "Here the rains are usually already under way when the season starts, so there is no onset to date."
+            if p.get("continuing") else
+            (f"Onset: {o.get('onset_label') or 'none yet'} ({status}); usually {o.get('usual_label') or 'no usual date'}."),
+            f"Onset rule: {o['rule']}. A false start is a dekad of at least {o['onset_mm']:g} mm that the next two did not "
+            f"confirm; a dry dekad brings under {o['dry_mm']:g} mm after the onset (an average season has "
+            f"{o.get('dry_normal') if o.get('dry_normal') is not None else 'no'} such dekads by now).",
+        ]
+    else:
+        st = o.get("stats") or {}
+        this = o["this_year"]
+        prov = o.get("provisional_from")
+        cols = ["dekad", "position", "kind", "pct_started", "pct_started_normal", "pct_started_earliest_year",
+                "pct_started_latest_year"]
+        rows = []
+        for t, label in enumerate([o["pre_dekad"], *o["dekads"][: len(o["normal"]) - 1]]):
+            k = t - 1
+            if t >= len(this):
+                kind = "to come"
+            elif prov is not None and t >= prov:
+                kind = "can still rise"
+            else:
+                kind = "before the season" if k < 0 else _dekad_kind(k, reached, prelim)
+            rows.append([label, k, kind, this[t] if t < len(this) else None, o["normal"][t], o["max"][t], o["min"][t]])
+        lines = [
+            f"{_where(o)}, {o['season_label']} {o['year']}, through {o['through']}.",
+            f"pct_started: share of the onset area (where the season has a start to track, {_num(st.get('onset_area_pct'))}% of "
+            f"the rainy area) where the rains had started by the end of each dekad. Half had started by "
+            f"{st.get('half_label') or 'not yet'}; usually by {st.get('usual_half_label')}." if st else None,
+            f"pct_started_normal: the 1991–2020 average; earliest_year and latest_year: the highest and lowest share at "
+            f"each dekad in any complete season since 1981. 'can still rise': an onset needs the next two dekads to confirm it.",
+            f"Onset rule: {o['rule']}.",
+        ]
+    notes = _notes("onset-dekads", *lines, f"Source: {o['source']}.", blank="Blank cells: dekads still to come.",
+                   page_query=_page_query(o, region, lat, lon))
+    return csvout.response(csvout.to_csv(notes, cols, rows),
+                           f"onset-dekads-{o['season']}-{o['year']}-{_place_code(region, lat)}.csv")
+
+
+@router.get("/onset-years.csv", response_class=Response)
+def onset_years_csv(
+    season: Season | None = Query(None), year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
+) -> Response:
+    """The onset in every season since 1981, against the usual date."""
+    o = rain_routes.onset_series(season=season, year=year, region=region, lat=lat, lon=lon)
+    point = o["place"]["kind"] == "point"
+    usual = o.get("usual_pos") if point else _get(o, "stats", "usual_half_pos")
+    cols = ["year", "enso_phase", "onset_dekad" if point else "half_started_by", "position", "dekads_from_usual", "outcome"]
+    rows = []
+    for h in o["history"]:
+        pos = h.get("pos")
+        if pos is not None:
+            outcome = "started" if point else "half started"
+        else:
+            outcome = ("no onset" if point else "half never started") if h["done"] else "not yet"
+        rows.append([h["year"], h.get("enso"), _pos_label(o, pos), pos,
+                     round(pos - usual, 1) if pos is not None and usual is not None else None, outcome])
+    counts = "; ".join(
+        f"{b['enso']}: {b['n']} seasons, median {b.get('median_label') or '—'}, {b.get('early', 0)} early, "
+        f"{b.get('normal', 0)} on time, {b.get('late', 0)} late, {b.get('none', 0)} none"
+        for b in o.get("by_enso") or [])
+    what = ("the dekad the rains started (position -1: by the start of the season)" if point
+            else "the dekad by which the rains had started over half the onset area")
+    notes = _notes(
+        "onset-years",
+        f"{_where(o)}, {o['season_label']}, every season since {o['years'][0]}: {what}.",
+        f"dekads_from_usual: positive = later than the usual ({o['base']} median"
+        + (f", {o.get('usual_label')})." if point else f", {_get(o, 'stats', 'usual_half_label')}).")
+        + " Within a dekad counts as on time.",
+        f"By ENSO phase: {counts}." if counts else None,
+        f"Onset rule: {o['rule']}.",
+        f"Source: {o['source']}.",
+        blank="Blank cells: no onset (or not yet).",
+        page_query=_page_query(o, region, lat, lon),
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"onset-years-{o['season']}-{_place_code(region, lat)}.csv")
+
+
+@router.get("/onset-regions.csv", response_class=Response)
+def onset_regions_csv(season: Season | None = Query(None), year: int | None = Query(None, ge=1981, le=2100)) -> Response:
+    """Ethiopia and each region: how much of the onset area started early, on time or late."""
+    o = rain_routes.onset_overview(season=season, year=year)
+    keys = ["early", "normal", "late", "late_waiting", "failed", "pending", "waiting"]
+    cols = ["pcode", "area", "small_region", "onset_area_pct", "continuing_pct", "started_pct",
+            *[f"pct_{'on_time' if k == 'normal' else k}" for k in keys],
+            "half_started_by", "usually_half_by", "dekads_late", "season_complete"]
+    rows = []
+    for r in [o["ethiopia"], *o["regions"]]:
+        st = r.get("stats") or {}
+        rows.append([r["pcode"], r["name"], r.get("small"), st.get("onset_area_pct"), st.get("continuing_pct"),
+                     st.get("started_pct"), *[_get(st, "shares_pct", k) for k in keys],
+                     st.get("half_label"), st.get("usual_half_label"), st.get("half_anom"), st.get("complete")])
+    notes = _notes(
+        "onset-regions",
+        f"{o['season_label']} {o['year']}, through {o['through']}.",
+        "onset_area_pct: share of the area's rainy-season land where the season has a start to track; continuing_pct: "
+        "where the rains are usually already under way when the season starts. The pct_ columns are shares of the onset "
+        "area: " + "; ".join(f"{'on_time' if k == 'normal' else k} = {_ONSET_STATUS[k]}" for k in keys) + ".",
+        "half_started_by: the dekad by which the rains had started over half the onset area; dekads_late: against the "
+        f"usual one ({o['base']}), negative = early.",
+        f"Onset rule: {o['rule']}.",
+        f"Source: {o['source']}.",
+        blank="Blank cells: no onset area to track, or half not started yet.",
+        page_query=f"?season={o['season']}&year={o['year']}",
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"onset-regions-{o['season']}-{o['year']}.csv")
+
+
+@router.get("/dry-spells-dekads.csv", response_class=Response)
+def dry_spells_dekads_csv(
+    season: Season | None = Query(None), year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
+) -> Response:
+    """Dry spells dekad by dekad for an area (shares) or a point (rain, dry dekads, run length)."""
+    o = rain_routes.dry_spells_series(season=season, year=year, region=region, lat=lat, lon=lon)
+    reached, prelim = o["reached"], o.get("prelim_from")
+    if o["place"]["kind"] == "point":
+        dry = set(o["dry"])
+        cols = ["dekad", "position", "kind", "rain_mm", "normal_mm", "dekad_counts", "dry_dekad", "dry_run_dekads"]
+        rows = [[label, k, _dekad_kind(k, reached, prelim),
+                 o["rain"][k] if k < len(o["rain"]) else None, o["normal_rain"][k], o["counts"][k],
+                 (k in dry) if k < len(o["rain"]) else None, o["run"][k] if k < len(o["run"]) else None]
+                for k, label in enumerate(o["dekads"])]
+        lines = [
+            f"{_where(o)}, {o['season_label']} {o['year']}, through {o['through']}.",
+            f"Rains started: {'yes' if o.get('started') else 'not yet'}. Longest dry run so far {o.get('longest')} dekads "
+            f"(an average 1991–2020 season: {_num(o.get('normal_longest'))}); dry run now {o.get('now')} dekads"
+            + (f"; {_num(o['rarity_pct'])}% of 1991–2020 seasons had one as long by this point." if o.get("rarity_pct") is not None else "."),
+            f"dekad_counts: the dekad normally brings at least {o['wet_normal_mm']:g} mm, so it can count as dry. "
+            "dry_run_dekads: dry dekads in a row up to that dekad.",
+        ]
+    else:
+        cols = ["dekad", "position", "kind", "pct_in_dry_spell", "pct_in_dry_spell_normal", "pct_in_dry_spell_el_nino",
+                "pct_in_dry_spell_la_nina", "pct_had_dry_spell", "pct_had_dry_spell_normal"]
+        at = lambda xs, k: xs[k] if k < len(xs) else None  # noqa: E731
+        rows = [[label, k, _dekad_kind(k, reached, prelim), at(o["now"], k), at(o["now_normal"], k),
+                 at(o["now_el_nino"], k), at(o["now_la_nina"], k), at(o["spell"], k), at(o["spell_normal"], k)]
+                for k, label in enumerate(o["dekads"])]
+        st = o.get("stats") or {}
+        lines = [
+            f"{_where(o)}, {o['season_label']} {o['year']}, through {o['through']}.",
+            "Shares of the area where the rains had started: pct_in_dry_spell, in a dry spell at that dekad; "
+            "pct_had_dry_spell, had one at any point so far. _normal: the 1991–2020 average; _el_nino and _la_nina: the "
+            "average in past seasons of that phase.",
+            f"So far {_num(st.get('spell_pct'))}% has had a dry spell ({_num(st.get('normal_spell_pct'))}% in an average "
+            f"season), the {_ordinal(st.get('rank_widest'))} widest of {st.get('of')} seasons at this point."
+            if st.get("spell_pct") is not None else None,
+        ]
+    notes = _notes("dry-spells-dekads", *lines, f"Rule: {o['rule']}", f"Source: {o['source']}.",
+                   blank="Blank cells: dekads still to come.", page_query=_page_query(o, region, lat, lon))
+    return csvout.response(csvout.to_csv(notes, cols, rows),
+                           f"dry-spells-dekads-{o['season']}-{o['year']}-{_place_code(region, lat)}.csv")
+
+
+@router.get("/dry-spells-years.csv", response_class=Response)
+def dry_spells_years_csv(
+    season: Season | None = Query(None), year: int | None = Query(None, ge=1981, le=2100),
+    region: str | None = Query(None, description="Region pcode (ET for Ethiopia, the default)"),
+    lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
+) -> Response:
+    """Dry spells in every season since 1981."""
+    o = rain_routes.dry_spells_series(season=season, year=year, region=region, lat=lat, lon=lon)
+    if o["place"]["kind"] == "point":
+        n = o["spell_dekads"]
+        cols = ["year", "enso_phase", "rains_started", "longest_dry_run_dekads", "had_dry_spell", "season_complete"]
+        rows = [[h["year"], h.get("enso"), h.get("started"), h.get("longest") if h.get("started") else None,
+                 (h.get("longest", 0) >= n) if h.get("started") else None, h["done"]] for h in o["history"]]
+        counts = "; ".join(f"{b['enso']}: {b.get('with')} of {b.get('n')} seasons" for b in o.get("by_enso") or [])
+        lines = [
+            f"{_where(o)}, {o['season_label']}, every season since {o['years'][0]}: the longest run of dry dekads after the "
+            f"rains started (a dry spell is {n} or more).",
+            f"Seasons with a dry spell by ENSO phase: {counts}." if counts else None,
+        ]
+    else:
+        cols = ["year", "enso_phase", "pct_had_dry_spell", "season_complete"]
+        rows = [[h["year"], h.get("enso"), h.get("pct"), h["done"]] for h in o["history"]]
+        st = o.get("stats") or {}
+        by = st.get("spell_pct_by_enso") or {}
+        lines = [
+            f"{_where(o)}, {o['season_label']}, every season since {o['years'][0]}: the share of the area where the rains "
+            "had started that had a dry spell during the season (for an incomplete season, so far).",
+            ("Average by ENSO phase at this point of the season: "
+             + "; ".join(f"{k} {_num(v)}%" for k, v in by.items() if v is not None) + ".") if by else None,
+        ]
+    notes = _notes("dry-spells-years", *lines, f"Rule: {o['rule']}", f"Source: {o['source']}.",
+                   blank="Blank cells: the rains never started there that season.", page_query=_page_query(o, region, lat, lon))
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"dry-spells-years-{o['season']}-{_place_code(region, lat)}.csv")
+
+
+@router.get("/dry-spells-regions.csv", response_class=Response)
+def dry_spells_regions_csv(season: Season | None = Query(None), year: int | None = Query(None, ge=1981, le=2100)) -> Response:
+    """Ethiopia and each region: dry spells so far against an average season and by ENSO phase."""
+    o = rain_routes.dry_spells_overview(season=season, year=year)
+    phases = (("El Niño", "el_nino"), ("Neutral", "neutral"), ("La Niña", "la_nina"))
+    cols = ["pcode", "area", "small_region", "minor_season", "monitored_pct", "started_pct", "pct_had_dry_spell",
+            "pct_in_dry_spell_now", "pct_dry_latest_dekad", "pct_had_dry_spell_normal",
+            *[f"pct_had_dry_spell_{k}" for _, k in phases], "rank_widest", "of_seasons", "season_complete"]
+    rows = []
+    for r in [o["ethiopia"], *o["regions"]]:
+        st = r.get("stats") or {}
+        rows.append([r["pcode"], r["name"], r.get("small"), r.get("minor"), st.get("onset_area_pct"), st.get("started_pct"),
+                     st.get("spell_pct"), st.get("spell_now_pct"), st.get("dry_now_pct"), st.get("normal_spell_pct"),
+                     *[_get(st, "spell_pct_by_enso", ph) for ph, _ in phases], st.get("rank_widest"), st.get("of"),
+                     st.get("complete")])
+    notes = _notes(
+        "dry-spells-regions",
+        f"{o['season_label']} {o['year']}, through {o['through']}.",
+        "monitored_pct: share of the area where dry dekads are tracked; started_pct: share of that where the rains had "
+        "started. The other pct_ columns are shares of the started area: had a dry spell so far, in one now, the latest "
+        "dekad dry; _normal: the 1991–2020 average at this point; by ENSO phase: the average in past seasons of each phase.",
+        "rank_widest: 1 = the widest dry spells of the seasons since 1981 at this point.",
+        f"Rule: {o['rule']}",
+        f"Source: {o['source']}.",
+        blank="Blank cells: no area to monitor (the season brings too little rain there).",
+        page_query=f"?season={o['season']}&year={o['year']}",
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"dry-spells-regions-{o['season']}-{o['year']}.csv")
 
 
 # --- Track record ---------------------------------------------------------------------
