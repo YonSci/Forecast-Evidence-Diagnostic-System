@@ -374,6 +374,19 @@ for several regions into one. Season so far and Season onset open on `?season=&y
 each entry links to what it is about. Set `PUBLIC_SITE_URL` on the backend if the frontend moves
 (the feed's links point there).
 
+**Install and offline** (`frontend/public/sw.js`, `public/manifest.webmanifest`,
+`src/lib/offline.ts`) — the site can be installed as an app (an "Install app" button in the
+dashboard's top bar when the browser offers it; on iPhone, Share → Add to Home Screen). A service
+worker, registered in production builds only, saves the app itself on the first visit and the
+answer to every API request as it comes in (the last 400). Without a connection, on a server error,
+or when the API takes more than 12 s (Render's free tier sleeps), pages opened before show their
+saved data and a bar says when it was saved, with a link to load the latest. Pages never opened
+need a connection, and map tiles and backend images are not saved, so maps show the region
+outlines without the base map. CSV downloads, the alerts feed and `/api/health` are never served
+from saved copies. Bump `VERSION` in `sw.js` to drop everything saved by an older worker; a new
+deploy needs no bump, as each page opened online refreshes the saved app. The icons are rendered
+from `public/icon.svg` and `public/icon-maskable.svg`.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

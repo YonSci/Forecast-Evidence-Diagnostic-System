@@ -1,3 +1,5 @@
+import { noteAnswer } from "../lib/offline";
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
 export class ApiError extends Error {
@@ -19,6 +21,8 @@ async function getJson<T>(path: string, params?: Record<string, string | undefin
   if (!res.ok) {
     throw new ApiError(`Request to ${path} failed with ${res.status}`, res.status);
   }
+  // Set by the service worker on an answer served from its saved copies.
+  noteAnswer(url.toString(), res.headers.get("X-Saved-At"));
   return (await res.json()) as T;
 }
 

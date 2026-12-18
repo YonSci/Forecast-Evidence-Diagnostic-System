@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LightboxProvider } from "./components/ui/Lightbox";
+import { OfflineBanner } from "./components/ui/OfflineBanner";
 import { Home } from "./pages/Home";
 import { Docs } from "./pages/Docs";
 import { Dashboard } from "./pages/Dashboard";
@@ -40,6 +41,7 @@ export default function App() {
   return (
     <LightboxProvider>
       <BrowserRouter>
+        <OfflineBanner />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/docs" element={<Docs />} />

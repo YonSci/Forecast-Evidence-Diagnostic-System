@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_BASE, getJson } from "../../api/client";
 import { Callout } from "./Callout";
+import { useOffline } from "../../lib/offline";
 
 type Status = "checking" | "ok" | "unreachable" | "unexpected";
 
@@ -13,6 +14,7 @@ type Status = "checking" | "ok" | "unreachable" | "unexpected";
  */
 export function ApiHealthBanner() {
   const [status, setStatus] = useState<Status>("checking");
+  const { online, savedAt } = useOffline();
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +36,7 @@ export function ApiHealthBanner() {
   }, []);
 
   if (status === "checking" || status === "ok") return null;
+  if (!online || savedAt) return null; // the offline bar says what is shown
 
   return (
     <Callout tone="warn" title="Can't reach the Forecast Evidence API.">

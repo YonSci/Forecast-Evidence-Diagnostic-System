@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { ApiHealthBanner } from "../components/ui/ApiHealthBanner";
+import { InstallButton } from "../components/ui/InstallButton";
 
 type Tab = { to: string; label: string; icon: string };
 type Group = { key: string; label: string; tabs: Tab[] };
@@ -97,6 +98,7 @@ export function Dashboard() {
           </Link>
           <div className="topbar-meta">
             <span>NMME ENSMEAN</span>
+            <InstallButton />
             <ThemeToggle />
           </div>
         </div>

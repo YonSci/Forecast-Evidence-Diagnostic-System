@@ -148,6 +148,13 @@ export function Docs() {
             read-only surface over its outputs. The one exception is the Oceanic Drivers tab: the API itself fetches
             NOAA&apos;s observed ENSO/IOD indices and re-checks for new data every 6 hours in a background thread.
           </p>
+          <p>
+            <b>Install and offline:</b> the site can be installed as an app (the <i>Install app</i> button in the
+            dashboard&apos;s top bar, when the browser offers it; on iPhone, Share &rarr; Add to Home Screen). A service
+            worker saves the app and every API answer as it arrives, so pages opened before still open without a
+            connection, or when the API is slow to wake, with a bar saying when their data was saved. Map tiles are
+            not saved: offline maps show the region outlines without the base map.
+          </p>
 
           <h2>API reference</h2>
           {ENDPOINTS.map((group) => (

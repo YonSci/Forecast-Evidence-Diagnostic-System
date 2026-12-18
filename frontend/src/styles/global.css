@@ -1088,3 +1088,9 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
   .brief-scroll { overflow-x: auto; }
   .brief-scroll > .brief-table { min-width: 600px; }
 }
+
+/* Offline bar (components/ui/OfflineBanner.tsx) and the Install button. */
+.offline-bar { background: var(--surface-3); border-bottom: 1px solid var(--hairline); font-size: 0.84rem; color: var(--ink-2); }
+.offline-bar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding-block: 8px; }
+.offline-bar b { color: var(--ink); }
+.install-btn { white-space: nowrap; }
