@@ -156,40 +156,54 @@ function coord(raw: string | null, lim: number): number | null {
 
 const round3 = (n: number) => String(Math.round(n * 1000) / 1000);
 
-/** A map point kept as lat & lon, or null when none is picked. */
-export function useUrlPoint(): [[number, number] | null, (p: [number, number] | null) => void] {
+/** A town's name for a point picked by name (?place=Gondar): letters, spaces and ' . ( ) - only. */
+function placeName(raw: string | null): string | null {
+  return raw && raw.length <= 60 && /^[\p{L}\p{M}][\p{L}\p{M} '\u2019.()-]*$/u.test(raw) ? raw : null;
+}
+
+/**
+ * A map point kept as lat & lon, or null when none is picked, and the town's
+ * name when it was picked by name (a map click clears the name).
+ */
+export function useUrlPoint(): [[number, number] | null, (p: [number, number] | null, name?: string) => void, string | null] {
   const [params] = useSearchParams();
   const lat = coord(params.get("lat"), 90);
   const lon = coord(params.get("lon"), 180);
   const point = useMemo<[number, number] | null>(() => (lat !== null && lon !== null ? [lat, lon] : null), [lat, lon]);
+  const name = point ? placeName(params.get("place")) : null;
   const patch = useUrlPatch();
   const set = useCallback(
-    (p: [number, number] | null) => patch(p ? { lat: round3(p[0]), lon: round3(p[1]) } : { lat: null, lon: null }),
+    (p: [number, number] | null, n?: string) =>
+      patch(p ? { lat: round3(p[0]), lon: round3(p[1]), place: n ?? null } : { lat: null, lon: null, place: null }),
     [patch],
   );
-  return [point, set];
+  return [point, set, name];
 }
 
 export interface Place {
   region?: string;
   lat?: number;
   lon?: number;
+  /** The town's name, for a point picked by name. */
+  name?: string;
 }
 
 /**
- * Ethiopia ({}), one region ({region}) or a clicked point ({lat, lon}),
- * kept as ?region= or ?lat=&lon= (never both).
+ * Ethiopia ({}), one region ({region}) or a point ({lat, lon}, with the
+ * town's name when picked by name), kept as ?region= or ?lat=&lon=[&place=]
+ * (never both).
  */
 export function useUrlPlace(): [Place, (p: Place) => void] {
   const [params] = useSearchParams();
   const region = regionOrNull.parse(params.get("region"));
   const lat = coord(params.get("lat"), 90);
   const lon = coord(params.get("lon"), 180);
+  const name = placeName(params.get("place"));
   const place = useMemo<Place>(() => {
     if (region) return { region };
-    if (lat !== null && lon !== null) return { lat, lon };
+    if (lat !== null && lon !== null) return name ? { lat, lon, name } : { lat, lon };
     return {};
-  }, [region, lat, lon]);
+  }, [region, lat, lon, name]);
   const patch = useUrlPatch();
   const set = useCallback(
     (p: Place) =>
@@ -197,6 +211,7 @@ export function useUrlPlace(): [Place, (p: Place) => void] {
         region: p.region ?? null,
         lat: p.region === undefined && p.lat !== undefined ? round3(p.lat) : null,
         lon: p.region === undefined && p.lon !== undefined ? round3(p.lon) : null,
+        place: p.region === undefined && p.lat !== undefined && p.name ? p.name : null,
       }),
     [patch],
   );

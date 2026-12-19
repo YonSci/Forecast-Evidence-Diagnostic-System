@@ -21,7 +21,7 @@ const API_WAIT_MS = 12000;
 const PAGE_WAIT_MS = 6000;
 const STATIC = [
   "/manifest.webmanifest", "/favicon.svg", "/icon.svg", "/icon-192.png", "/icon-512.png",
-  "/eth_regions.geojson", "/country_borders.geojson",
+  "/eth_regions.geojson", "/country_borders.geojson", "/towns.json",
 ];
 // Answers that must be live or are files to keep: never served from the saved copies.
 const NO_SAVE = ["/api/health", "/api/downloads/", "/api/alerts/feed"];

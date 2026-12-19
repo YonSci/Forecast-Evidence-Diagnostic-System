@@ -159,6 +159,11 @@ export function Docs() {
             with the browser&apos;s data saver on), so pages never opened also work offline.
           </p>
           <p>
+            <b>Find a town:</b> the Season so far, Season onset, Dry spells and Drought monitor tabs have a search box: type a
+            town (any common spelling) and pick it with the arrow keys and Enter, or a click, to see that location by name
+            without using the map. The town list (about 520 towns) comes from Wikidata and GeoNames (CC BY 4.0).
+          </p>
+          <p>
             <b>Accessibility:</b> every chart has a one-sentence summary for screen readers, maps are labelled, and
             the regions on the Regions map can be reached with Tab and picked with Enter. Each dashboard tab has a
             <i> Skip to content</i> link, text and coloured cells meet WCAG AA contrast in light and dark mode, and the

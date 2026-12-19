@@ -1,4 +1,5 @@
 import { useMemo, useRef } from "react";
+import { PlaceSearch } from "../../components/ui/PlaceSearch";
 import { useFetch } from "../../hooks/useFetch";
 import { monthOrNull, numberOf, oneOf, useUrlPoint, useUrlState } from "../../hooks/useUrlState";
 import type { SpiMap, SpiPoint, SpiScale, SpiSeries } from "../../api/drought";
@@ -53,7 +54,7 @@ export function DroughtMonitor() {
   // All kept in the address, so a shared link opens this view.
   const [scale, setScale] = useUrlState("scale", SCALE);
   const [month, setMonth] = useUrlState("month", monthOrNull); // null = latest
-  const [point, setPoint] = useUrlPoint();
+  const [point, setPoint, pointName] = useUrlPoint();
   const [range, setRange] = useUrlState("range", RANGE);
   const mapRef = useRef<HTMLDivElement | null>(null);
 
@@ -115,7 +116,7 @@ export function DroughtMonitor() {
           <p className="sub">
             Where Ethiopia is drier or wetter than normal, measured by the Standardized Precipitation Index (SPI) from CHIRPS satellite
             rainfall. An SPI of −1 means about a 1-in-6 dry spell for that place and time of year; −2 about 1-in-40. Pick a timescale
-            and any month since 1981, compare it with past droughts, and click the map for a location&apos;s history.
+            and any month since 1981, compare it with past droughts, and click the map or find a town for a location&apos;s history.
           </p>
         </div>
         <div className="head-actions">
@@ -168,6 +169,9 @@ export function DroughtMonitor() {
               );
             })}
           </div>
+        </div>
+        <div className="control-field sst-control-narrow">
+          <PlaceSearch onPick={(t) => setPoint([t.lat, t.lon], t.name)} />
         </div>
       </div>
 
@@ -256,7 +260,7 @@ export function DroughtMonitor() {
 
       <div className="card-head" style={{ marginTop: 26 }}>
         <h3>
-          {point && pt.data ? `SPI-${scale} at ${pt.data.lat.toFixed(2)}°N, ${pt.data.lon.toFixed(2)}°E` : "A location's history"}
+          {point && pt.data ? `SPI-${scale} at ${pointName ?? `${pt.data.lat.toFixed(2)}°N, ${pt.data.lon.toFixed(2)}°E`}` : "A location's history"}
         </h3>
         {point && (
           <button type="button" className="btn btn-sm" onClick={() => setPoint(null)}>
@@ -265,7 +269,7 @@ export function DroughtMonitor() {
         )}
       </div>
       {!point ? (
-        <p className="hint">Click the map to see the SPI at that location for every month since 1981.</p>
+        <p className="hint">Click the map, or find a town above, to see the SPI at that location for every month since 1981.</p>
       ) : pt.error ? (
         <p className="hint">{pt.error.includes("404") ? "No SPI there: sea, outside the map, or too dry all year at this timescale." : pt.error}</p>
       ) : !pt.data ? (

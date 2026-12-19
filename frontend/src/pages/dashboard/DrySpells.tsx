@@ -1,4 +1,6 @@
 import { useCallback, useMemo } from "react";
+import { PlaceSearch } from "../../components/ui/PlaceSearch";
+import { named } from "../../lib/towns";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
 import { SEASON_OR_NULL, YEAR_OR_NULL } from "../../hooks/useSeasonParams";
@@ -70,7 +72,8 @@ export function DrySpells() {
   const ser = useFetch<SpellSeries>(p ? "/api/rainfall/dry-spells/series" : null, p
     ? { season: p.season, year: String(p.year), region: place.region, lat: place.lat?.toFixed(3), lon: place.lon?.toFixed(3) }
     : undefined);
-  const s = ser.data && p && ser.data.season === p.season && ser.data.year === p.year ? ser.data : null;
+  const sRaw = ser.data && p && ser.data.season === p.season && ser.data.year === p.year ? ser.data : null;
+  const s = useMemo(() => named(sRaw, place.name), [sRaw, place.name]);
   const complete = p ? p.reached >= p.n_dekads : false;
   // "Dry now" only means something while a season is under way.
   const layer: Layer = layerPick === "now" && complete ? "longest" : layerPick;
@@ -176,6 +179,9 @@ export function DrySpells() {
             <button className={layer === "rarity" ? "active" : ""} aria-pressed={layer === "rarity"} onClick={() => setLayer("rarity")}>How unusual</button>
           </div>
         </div>
+        <div className="control-field sst-control-narrow">
+          <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
+        </div>
       </div>
 
       {ov.error ? (
@@ -266,7 +272,7 @@ export function DrySpells() {
                   {[...p.regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
                     <option key={r.pcode} value={r.pcode}>{r.name}</option>
                   ))}
-                  {place.lat != null && <option value="point">Clicked location</option>}
+                  {place.lat != null && <option value="point">{place.name ?? "Clicked location"}</option>}
                 </select>
               </div>
               {ser.error ? (

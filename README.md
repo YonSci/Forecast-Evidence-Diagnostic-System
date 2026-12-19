@@ -389,6 +389,18 @@ from saved copies. Bump `VERSION` in `sw.js` to drop everything saved by an olde
 deploy needs no bump, as each page opened online refreshes the saved app. The icons are rendered
 from `public/icon.svg` and `public/icon-maskable.svg`.
 
+**Find a town** (`components/ui/PlaceSearch.tsx`, `lib/towns.ts`, `public/towns.json`) — on the
+Season so far, Season onset, Dry spells and Drought monitor tabs, type a town's name (any common
+spelling: Mekele, Mekelle, Mek'ele) and pick it with the arrow keys and Enter or a click; the tab
+then shows that location as a map click would, under the town's name, and the address keeps it
+(`?lat=&lon=&place=Gondar`, so shared links show the name). A map click or a region clears the
+name. The list (about 520 towns, 26 kB) downloads the first time a search box is used, and the
+service worker saves it for offline use. It is built by `scripts/38_build_towns.py` from Wikidata
+(CC0: settlements with an English name, the names shown) and GeoNames (CC BY 4.0: towns with a
+population figure and the regional and zone seats, plus spellings and population), with
+duplicates and spelling variants merged and each town placed in the app's regions; towns in the
+area OCHA marks as contested are listed without a region. The credit is shown under the list.
+
 **Loading** (`src/pages/load.ts`, `vite.config.ts`) — each page and dashboard tab is its own file,
 downloaded the first time it is opened. A small script the build puts at the top of `index.html`
 (the `pageFiles` plugin in `vite.config.ts`, which reads the pages from `load.ts`) starts the opened
