@@ -1,5 +1,6 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
-import { fmt, sign } from "../../lib/format";
+import { ChartFrame } from "./ChartFrame";
+import { fmt, sign, listText } from "../../lib/format";
 
 export interface DivergingDatum {
   label: string;
@@ -47,39 +48,41 @@ export function DivergingBarChart({
   const muted = "var(--muted)";
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 14, right: 14, bottom: 8, left: 8 }}>
-        <XAxis
-          dataKey="label"
-          axisLine={{ stroke: "var(--hairline)" }}
-          tickLine={false}
-          tick={(props) => {
-            const { x, y, payload } = props;
-            const isHi = highlightLabel === payload.value;
-            return (
-              <text x={x} y={Number(y) + 14} textAnchor="middle" fontFamily="var(--mono)" fontSize={10.5} fill={isHi ? ink : muted} fontWeight={isHi ? 700 : 400}>
-                {payload.value}
-              </text>
-            );
-          }}
-        />
-        <YAxis hide />
-        <ReferenceLine y={0} stroke={muted} />
-        <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<TooltipContent unit={unit} />} />
-        <Bar dataKey="value" radius={[4, 4, 4, 4]} maxBarSize={46} onClick={(d) => onBarClick?.((d as unknown as DivergingDatum).label)} cursor={onBarClick ? "pointer" : "default"}>
-          {data.map((d) => {
-            const v = d.value ?? 0;
-            let color = neutral;
-            if (Math.abs(v) > 1e-9) {
-              const positiveIsDry = dryIsPositive;
-              const isDry = positiveIsDry ? v > 0 : v < 0;
-              color = isDry ? dry : wet;
-            }
-            const isHi = highlightLabel == null || highlightLabel === d.label;
-            return <Cell key={d.label} fill={color} opacity={isHi ? 1 : 0.36} stroke={highlightLabel === d.label ? ink : "none"} strokeWidth={1.4} />;
-          })}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <ChartFrame summary={`Bar chart: ${listText(data.map((d) => `${d.label} ${d.value == null ? "no value" : `${sign(d.value)}${fmt(d.value, 3)}${unit ? ` ${unit}` : ""}`}`))}.`}>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart accessibilityLayer={false} data={data} margin={{ top: 14, right: 14, bottom: 8, left: 8 }}>
+          <XAxis
+            dataKey="label"
+            axisLine={{ stroke: "var(--hairline)" }}
+            tickLine={false}
+            tick={(props) => {
+              const { x, y, payload } = props;
+              const isHi = highlightLabel === payload.value;
+              return (
+                <text x={x} y={Number(y) + 14} textAnchor="middle" fontFamily="var(--mono)" fontSize={10.5} fill={isHi ? ink : muted} fontWeight={isHi ? 700 : 400}>
+                  {payload.value}
+                </text>
+              );
+            }}
+          />
+          <YAxis hide />
+          <ReferenceLine y={0} stroke={muted} />
+          <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<TooltipContent unit={unit} />} />
+          <Bar dataKey="value" radius={[4, 4, 4, 4]} maxBarSize={46} onClick={(d) => onBarClick?.((d as unknown as DivergingDatum).label)} cursor={onBarClick ? "pointer" : "default"}>
+            {data.map((d) => {
+              const v = d.value ?? 0;
+              let color = neutral;
+              if (Math.abs(v) > 1e-9) {
+                const positiveIsDry = dryIsPositive;
+                const isDry = positiveIsDry ? v > 0 : v < 0;
+                color = isDry ? dry : wet;
+              }
+              const isHi = highlightLabel == null || highlightLabel === d.label;
+              return <Cell key={d.label} fill={color} opacity={isHi ? 1 : 0.36} stroke={highlightLabel === d.label ? ink : "none"} strokeWidth={1.4} />;
+            })}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartFrame>
   );
 }

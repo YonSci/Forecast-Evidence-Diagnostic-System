@@ -131,22 +131,22 @@ export function EvidenceMatrix() {
 
       <h3 style={{ marginBottom: 14, fontSize: "1.05rem", fontFamily: "var(--sans)" }}>Full evidence matrix</h3>
       <div className="table-toolbar">
-        <input className="tt-input" placeholder="Search diagnostic…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="tt-select" value={domain} onChange={(e) => setDomain(e.target.value)}>
+        <input className="tt-input" aria-label="Search diagnostics" placeholder="Search diagnostic…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="tt-select" aria-label="Domain" value={domain} onChange={(e) => setDomain(e.target.value)}>
           <option value="">All domains</option>
           {domains.map((d) => (
             <option key={d} value={d}>{titleCase(d)}</option>
           ))}
         </select>
-        <select className="tt-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+        <select className="tt-select" aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value)}>
           <option value="">All periods</option>
           {periods.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
         </select>
-        <div className="chip-toggle">
+        <div className="chip-toggle" role="group" aria-label="Source">
           {["NMME", "CFSv2"].map((s) => (
-            <button key={s} className={sourceFilter[s] ? "on" : ""} onClick={() => setSourceFilter((f) => ({ ...f, [s]: !f[s] }))}>
+            <button key={s} className={sourceFilter[s] ? "on" : ""} aria-pressed={!!sourceFilter[s]} onClick={() => setSourceFilter((f) => ({ ...f, [s]: !f[s] }))}>
               {s}
             </button>
           ))}

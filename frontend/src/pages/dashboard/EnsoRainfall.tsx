@@ -132,7 +132,7 @@ export function EnsoRainfall() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {RAIN_SEASONS.map((s) => (
               <button key={s.key} className={season === s.key ? "active" : ""} aria-pressed={season === s.key} onClick={() => { setSeason(s.key); clearExplicit(); }}>
                 {s.label}
@@ -171,7 +171,7 @@ export function EnsoRainfall() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Map shows</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Map shows">
             {METRICS.map((m) => (
               <button key={m.key} className={metric === m.key ? "active" : ""} aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
                 {m.label}

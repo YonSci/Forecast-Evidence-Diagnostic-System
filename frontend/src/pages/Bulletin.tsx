@@ -88,7 +88,7 @@ export function Bulletin() {
   }, [s]);
 
   return (
-    <div className="briefing bulletin">
+    <main className="briefing bulletin">
       <div className="briefing-bar no-print">
         <Link to="/dashboard/season" className="back-link">← Season so far</Link>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -219,6 +219,6 @@ export function Bulletin() {
           </footer>
         </>
       )}
-    </div>
+    </main>
   );
 }

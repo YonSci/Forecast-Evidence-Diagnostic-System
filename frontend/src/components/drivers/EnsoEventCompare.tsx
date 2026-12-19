@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { listText } from "../../lib/format";
+import { ChartFrame } from "../charts/ChartFrame";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EnsoEpisode, EnsoEvents, EnsoPhase } from "../../api/drivers";
 import { signed } from "../../lib/oceanFormat";
@@ -143,7 +145,7 @@ export function EnsoEventCompare({ data }: Props) {
       <div className="control-bar sst-controls" style={{ border: "none", padding: 0, background: "none" }}>
         <div className="control-field sst-control-narrow">
           <label>Line up by</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Line up by">
             <button className={align === "calendar" ? "active" : ""} aria-pressed={align === "calendar"} onClick={() => { setAlign("calendar"); setCursor(null); }}>
               Calendar year
             </button>
@@ -154,7 +156,7 @@ export function EnsoEventCompare({ data }: Props) {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Compare with</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Compare with">
             {(["El Niño", "La Niña"] as EventPhase[]).map((p) => (
               <button key={p} className={phase === p ? "active" : ""} aria-pressed={phase === p} onClick={() => switchPhase(p)}>
                 {p} events
@@ -189,48 +191,50 @@ export function EnsoEventCompare({ data }: Props) {
         })}
       </div>
 
-      <ResponsiveContainer width="100%" height={320}>
-        <LineChart data={rows} margin={{ top: 14, right: 18, bottom: 4, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--hairline)" />
-          {align === "calendar" &&
-            [0, 12].map((o) => (
-              <ReferenceArea key={o} x1={o + 5} x2={o + 8} fill="var(--accent)" fillOpacity={0.07} stroke="none" ifOverflow="hidden"
-                label={{ value: o === 0 ? "Kiremt Y0" : "Kiremt Y+1", position: "insideTop", fontSize: 11, fill: "var(--muted)" }} />
+      <ChartFrame summary={`ONI of the ${current.name} ${current.phase} against ${events.length > 1 ? listText(events.filter((e) => !e.isCurrent).map((e) => `${e.name} (peak ${signed(e.peak, 1)} °C)`)) : "no past events"}, aligned on ${align === "calendar" ? "the calendar year" : "each event's start"}. The ${current.name} event peaked at ${signed(current.peak, 1)} °C.`}>
+        <ResponsiveContainer width="100%" height={320}>
+          <LineChart accessibilityLayer={false} data={rows} margin={{ top: 14, right: 18, bottom: 4, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--hairline)" />
+            {align === "calendar" &&
+              [0, 12].map((o) => (
+                <ReferenceArea key={o} x1={o + 5} x2={o + 8} fill="var(--accent)" fillOpacity={0.07} stroke="none" ifOverflow="hidden"
+                  label={{ value: o === 0 ? "Kiremt Y0" : "Kiremt Y+1", position: "insideTop", fontSize: 11, fill: "var(--muted)" }} />
+              ))}
+            <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} stroke="var(--hairline)" />
+            <ReferenceLine x={cur} stroke="var(--accent)" strokeWidth={1.5} />
+            <XAxis dataKey="x" type="number" domain={[x0, x1]} ticks={xTicks} tickFormatter={(x) => xLabel(x, align)}
+              tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+            <YAxis domain={[lo, hi]} ticks={yTicks} tickFormatter={(v) => signed(v, step < 1 ? 1 : 0)} width={44}
+              tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+            <Tooltip
+              content={({ active, label }) => {
+                if (!active || label == null) return null;
+                const row = rows.find((r) => r.x === label);
+                return (
+                  <div className="chart-tooltip">
+                    <b>{xLabel(Number(label), align)}</b>
+                    {events.map((ev) => {
+                      const v = row?.[ev.key];
+                      return v == null ? null : (
+                        <div key={ev.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <span style={{ width: 10, height: 2, background: colorOf(ev), display: "inline-block" }} />
+                          {ev.name}: {signed(v, 1)} °C <span className="hint">({seasonAt(ev, Number(label))})</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              }}
+            />
+            {events.map((ev) => (
+              <Line key={ev.key} dataKey={ev.key} name={ev.name} stroke={colorOf(ev)} strokeWidth={ev.isCurrent ? 3 : 2}
+                dot={false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />
             ))}
-          <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-          <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-          <ReferenceLine y={0} stroke="var(--hairline)" />
-          <ReferenceLine x={cur} stroke="var(--accent)" strokeWidth={1.5} />
-          <XAxis dataKey="x" type="number" domain={[x0, x1]} ticks={xTicks} tickFormatter={(x) => xLabel(x, align)}
-            tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-          <YAxis domain={[lo, hi]} ticks={yTicks} tickFormatter={(v) => signed(v, step < 1 ? 1 : 0)} width={44}
-            tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-          <Tooltip
-            content={({ active, label }) => {
-              if (!active || label == null) return null;
-              const row = rows.find((r) => r.x === label);
-              return (
-                <div className="chart-tooltip">
-                  <b>{xLabel(Number(label), align)}</b>
-                  {events.map((ev) => {
-                    const v = row?.[ev.key];
-                    return v == null ? null : (
-                      <div key={ev.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <span style={{ width: 10, height: 2, background: colorOf(ev), display: "inline-block" }} />
-                        {ev.name}: {signed(v, 1)} °C <span className="hint">({seasonAt(ev, Number(label))})</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            }}
-          />
-          {events.map((ev) => (
-            <Line key={ev.key} dataKey={ev.key} name={ev.name} stroke={colorOf(ev)} strokeWidth={ev.isCurrent ? 3 : 2}
-              dot={false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+          </LineChart>
+        </ResponsiveContainer>
+      </ChartFrame>
 
       <div className="enso-slider-row">
         <label htmlFor="enso-cursor">Month</label>

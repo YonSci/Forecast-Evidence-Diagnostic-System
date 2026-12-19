@@ -95,7 +95,7 @@ export function PolicyBrief() {
   const resourceRows = p ? [...p.package.now, ...p.package.also_met] : [];
 
   return (
-    <div className="briefing policy-brief">
+    <main className="briefing policy-brief">
       <div className="briefing-bar no-print">
         <Link to={`/dashboard/decisions${pcode === "ET" ? "" : `?region=${pcode}`}`} className="back-link">← Decisions</Link>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -397,6 +397,6 @@ export function PolicyBrief() {
           </footer>
         </>
       )}
-    </div>
+    </main>
   );
 }

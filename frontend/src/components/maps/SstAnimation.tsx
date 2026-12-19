@@ -167,7 +167,7 @@ export function SstAnimation({ res, end, domain, field, scales, height }: {
           <span key={i} className={`${f ? "ok" : ""}${i === pos ? " cur" : ""}`} />
         ))}
       </div>
-      <AnomalyLeafletMap overlay={overlay} grid={grid} height={height} hideLegend signedValues={field === "anom"} emptyReason="Loading the first frame…" />
+      <AnomalyLeafletMap overlay={overlay} grid={grid} height={height} hideLegend signedValues={field === "anom"} label={`Animated sea surface temperature${field === "anom" ? " anomaly" : ""} map`} emptyReason="Loading the first frame…" />
     </div>
   );
 }

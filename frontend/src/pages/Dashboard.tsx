@@ -78,10 +78,16 @@ export function Dashboard() {
   useEffect(() => {
     if (tab) lastSearch[tab] = search;
   }, [tab, search]);
+  const tabLabel = group.tabs.find((t) => t.to === tab)?.label ?? "Dashboard";
+  useEffect(() => {
+    document.title = `${tabLabel} · Forecast Evidence & Diagnostic System`;
+    return () => { document.title = "Forecast Evidence & Diagnostic System"; };
+  }, [tabLabel]);
 
   return (
     <div>
-      <div className="topbar">
+      <a href="#main" className="skip-link">Skip to content</a>
+      <header className="topbar">
         <div className="wrap topbar-inner">
           <Link to="/" className="back-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -102,7 +108,7 @@ export function Dashboard() {
             <ThemeToggle />
           </div>
         </div>
-      </div>
+      </header>
 
       <nav className="tabs" aria-label="Dashboard sections">
         <div className="wrap tab-groups">
@@ -128,10 +134,12 @@ export function Dashboard() {
         </div>
       </nav>
 
-      <div className="wrap">
+      <main id="main" className="wrap" tabIndex={-1}>
+        {/* Each tab's own title is an h2; this names the page for screen readers. */}
+        <h1 className="sr-only">{tabLabel}</h1>
         <ApiHealthBanner />
         <Outlet />
-      </div>
+      </main>
     </div>
   );
 }

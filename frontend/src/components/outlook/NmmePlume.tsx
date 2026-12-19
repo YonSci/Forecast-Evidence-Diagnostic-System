@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChartFrame } from "../charts/ChartFrame";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EnsoOutlook } from "../../api/outlook";
 import { monthLabel } from "../../api/outlook";
@@ -87,53 +88,55 @@ export function NmmePlume({ data }: { data: EnsoOutlook }) {
           <span><i className="lg-model" /> Single models ({data.models.length})</span>
         </div>
       </div>
-      <ResponsiveContainer width="100%" height={330}>
-        <LineChart data={rows} margin={{ top: 16, right: 18, bottom: 4, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--hairline)" />
-          {bands.map((b) => (
-            <ReferenceArea key={b.name} x1={b.x1} x2={b.x2} fill="var(--accent)" fillOpacity={0.07} stroke="none" ifOverflow="hidden"
-              label={{ value: b.name, position: "insideTop", fontSize: 11, fill: "var(--muted)" }} />
-          ))}
-          <ReferenceLine y={meta.threshold} stroke="var(--muted)" strokeDasharray="4 4" />
-          <ReferenceLine y={-meta.threshold} stroke="var(--muted)" strokeDasharray="4 4" />
-          <ReferenceLine y={0} stroke="var(--hairline)" />
-          <ReferenceLine x={runX - 0.5} stroke="var(--muted)" strokeDasharray="2 3"
-            label={{ value: "forecast →", position: "insideTopRight", fontSize: 11, fill: "var(--muted)", dy: 14 }} />
-          <XAxis dataKey="x" type="number" domain={[x0 - 0.5, x1 + 0.5]} ticks={xs.filter((x) => x % 2 === 0)} tickFormatter={label}
-            tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-          <YAxis domain={[lo, hi]} ticks={yTicks} tickFormatter={(v) => signed(v, step < 1 ? 1 : 0)} width={44}
-            tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-          <Tooltip
-            content={({ active, label: x }) => {
-              if (!active || x == null) return null;
-              const r = rows.find((row) => row.x === x);
-              if (!r) return null;
-              const models = data.models.filter((m) => r[m.key] != null).sort((a, b) => (r[b.key] as number) - (r[a.key] as number));
-              return (
-                <div className="chart-tooltip">
-                  <b>{label(Number(x))}</b>
-                  {r.obs != null && <div>Observed: {signed(r.obs, 2)} °C</div>}
-                  {r.mean != null && <div><b style={{ display: "inline" }}>NMME mean: {signed(r.mean, 2)} °C</b></div>}
-                  {models.map((m) => (
-                    <div key={m.key} className="hint">{m.label}: {signed(r[m.key] as number, 2)}</div>
-                  ))}
-                </div>
-              );
-            }}
-          />
-          {data.models.map((m) => (
-            <Line key={m.key} dataKey={m.key} name={m.label} stroke={hover === m.key ? "var(--ink)" : "var(--neutral-ev)"}
-              strokeOpacity={hover && hover !== m.key ? 0.35 : 0.85} strokeWidth={hover === m.key ? 2.5 : 1.25} dot={false}
-              activeDot={false} isAnimationActive={false} connectNulls={false} />
-          ))}
-          <Line dataKey="mean_join" stroke="var(--accent)" strokeWidth={3} strokeDasharray="3 3" dot={false} activeDot={false}
-            isAnimationActive={false} connectNulls legendType="none" />
-          <Line dataKey="mean" name="NMME mean" stroke="var(--accent)" strokeWidth={3} dot={{ r: 2.5, fill: "var(--accent)" }}
-            activeDot={{ r: 5 }} isAnimationActive={false} />
-          <Line dataKey="obs" name="Observed" stroke="var(--ink)" strokeWidth={2.5} dot={{ r: 2.5, fill: "var(--ink)" }}
-            activeDot={{ r: 5 }} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
+      <ChartFrame summary={`${meta.label} forecasts from ${data.models.length} NMME models, with the last observed months. Multi-model mean: ${data.targets.map((m, k) => `${monthLabel(m, true)} ${data.mean[index][k] == null ? "no value" : signed(data.mean[index][k]!, 1)}`).join(", ")} °C. Beyond ±${meta.threshold} counts as ${meta.warm} or ${meta.cool}.`}>
+        <ResponsiveContainer width="100%" height={330}>
+          <LineChart accessibilityLayer={false} data={rows} margin={{ top: 16, right: 18, bottom: 4, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--hairline)" />
+            {bands.map((b) => (
+              <ReferenceArea key={b.name} x1={b.x1} x2={b.x2} fill="var(--accent)" fillOpacity={0.07} stroke="none" ifOverflow="hidden"
+                label={{ value: b.name, position: "insideTop", fontSize: 11, fill: "var(--muted)" }} />
+            ))}
+            <ReferenceLine y={meta.threshold} stroke="var(--muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={-meta.threshold} stroke="var(--muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} stroke="var(--hairline)" />
+            <ReferenceLine x={runX - 0.5} stroke="var(--muted)" strokeDasharray="2 3"
+              label={{ value: "forecast →", position: "insideTopRight", fontSize: 11, fill: "var(--muted)", dy: 14 }} />
+            <XAxis dataKey="x" type="number" domain={[x0 - 0.5, x1 + 0.5]} ticks={xs.filter((x) => x % 2 === 0)} tickFormatter={label}
+              tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+            <YAxis domain={[lo, hi]} ticks={yTicks} tickFormatter={(v) => signed(v, step < 1 ? 1 : 0)} width={44}
+              tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+            <Tooltip
+              content={({ active, label: x }) => {
+                if (!active || x == null) return null;
+                const r = rows.find((row) => row.x === x);
+                if (!r) return null;
+                const models = data.models.filter((m) => r[m.key] != null).sort((a, b) => (r[b.key] as number) - (r[a.key] as number));
+                return (
+                  <div className="chart-tooltip">
+                    <b>{label(Number(x))}</b>
+                    {r.obs != null && <div>Observed: {signed(r.obs, 2)} °C</div>}
+                    {r.mean != null && <div><b style={{ display: "inline" }}>NMME mean: {signed(r.mean, 2)} °C</b></div>}
+                    {models.map((m) => (
+                      <div key={m.key} className="hint">{m.label}: {signed(r[m.key] as number, 2)}</div>
+                    ))}
+                  </div>
+                );
+              }}
+            />
+            {data.models.map((m) => (
+              <Line key={m.key} dataKey={m.key} name={m.label} stroke={hover === m.key ? "var(--ink)" : "var(--neutral-ev)"}
+                strokeOpacity={hover && hover !== m.key ? 0.35 : 0.85} strokeWidth={hover === m.key ? 2.5 : 1.25} dot={false}
+                activeDot={false} isAnimationActive={false} connectNulls={false} />
+            ))}
+            <Line dataKey="mean_join" stroke="var(--accent)" strokeWidth={3} strokeDasharray="3 3" dot={false} activeDot={false}
+              isAnimationActive={false} connectNulls legendType="none" />
+            <Line dataKey="mean" name="NMME mean" stroke="var(--accent)" strokeWidth={3} dot={{ r: 2.5, fill: "var(--accent)" }}
+              activeDot={{ r: 5 }} isAnimationActive={false} />
+            <Line dataKey="obs" name="Observed" stroke="var(--ink)" strokeWidth={2.5} dot={{ r: 2.5, fill: "var(--ink)" }}
+              activeDot={{ r: 5 }} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </ChartFrame>
       <div className="plume-models" role="group" aria-label="Highlight a model">
         <span className="hint">Highlight a model:</span>
         {data.models.map((m) => (

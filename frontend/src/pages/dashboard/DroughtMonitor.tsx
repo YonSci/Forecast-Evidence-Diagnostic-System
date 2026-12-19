@@ -129,7 +129,7 @@ export function DroughtMonitor() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Timescale</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Timescale">
             {SPI_SCALES.map((k) => (
               <button key={k} className={scale === k ? "active" : ""} aria-pressed={scale === k} onClick={() => setScale(k)} title={SCALE_HELP[k]}>
                 SPI-{k}
@@ -228,7 +228,7 @@ export function DroughtMonitor() {
 
       <div className="card-head" style={{ marginTop: 26 }}>
         <h3>How much of Ethiopia was in drought, month by month</h3>
-        <div className="scope-toggle">
+        <div className="scope-toggle" role="group" aria-label="Period shown">
           <button className={range === "all" ? "active" : ""} aria-pressed={range === "all"} onClick={() => setRange("all")}>Since 1981</button>
           <button className={range === "10y" ? "active" : ""} aria-pressed={range === "10y"} onClick={() => setRange("10y")}>Last 10 years</button>
         </div>

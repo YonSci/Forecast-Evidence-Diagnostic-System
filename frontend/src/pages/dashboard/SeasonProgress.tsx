@@ -199,7 +199,7 @@ export function SeasonProgress() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {RAIN_SEASONS.map((x) => (
               <button
                 key={x.key}
@@ -222,7 +222,7 @@ export function SeasonProgress() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Map shows</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Map shows">
             <button className={layer === "pct" ? "active" : ""} aria-pressed={layer === "pct"} onClick={() => setLayer("pct")}>% of normal</button>
             <button className={layer === "tercile" ? "active" : ""} aria-pressed={layer === "tercile"} onClick={() => setLayer("tercile")}>Below / near / above</button>
             {p?.end && <button className={layer === "end" ? "active" : ""} aria-pressed={layer === "end"} onClick={() => setLayer("end")}>Likely end</button>}
@@ -397,7 +397,7 @@ export function SeasonProgress() {
                 {rows.map((r: ProgressArea) => (
                   <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
                     <td>
-                      <button type="button" className="link-btn" onClick={() => pick(r.pcode)}>{r.name}</button>
+                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{r.name}</button>
                       {r.small && <span className="hint"> · small</span>}
                       {r.minor && r.stats && <span className="hint"> · minor season</span>}
                     </td>

@@ -1,5 +1,6 @@
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
-import { fmt, sign } from "../../lib/format";
+import { ChartFrame } from "./ChartFrame";
+import { fmt, sign, listText } from "../../lib/format";
 
 export interface GroupedSeries {
   key: string;
@@ -33,16 +34,18 @@ export function GroupedBarChart({
   height?: number;
 }) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 14, right: 14, bottom: 8, left: 8 }}>
-        <XAxis dataKey="label" axisLine={{ stroke: "var(--hairline)" }} tickLine={false} tick={{ fontFamily: "var(--mono)", fontSize: 10.5, fill: "var(--muted)" }} />
-        <YAxis hide />
-        <ReferenceLine y={0} stroke="var(--muted)" />
-        <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<TooltipContent unit={unit} />} />
-        {series.map((s) => (
-          <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[3, 3, 3, 3]} maxBarSize={22} />
-        ))}
-      </BarChart>
-    </ResponsiveContainer>
+    <ChartFrame summary={`Bar chart of ${listText(series.map((s) => s.name))}: ${data.map((d) => `${d.label}: ${series.map((s) => `${s.name} ${typeof d[s.key] === "number" ? `${sign(d[s.key] as number)}${fmt(d[s.key] as number, 2)}` : "no value"}`).join(", ")}`).join("; ")}${unit ? ` (${unit})` : ""}.`}>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart accessibilityLayer={false} data={data} margin={{ top: 14, right: 14, bottom: 8, left: 8 }}>
+          <XAxis dataKey="label" axisLine={{ stroke: "var(--hairline)" }} tickLine={false} tick={{ fontFamily: "var(--mono)", fontSize: 10.5, fill: "var(--muted)" }} />
+          <YAxis hide />
+          <ReferenceLine y={0} stroke="var(--muted)" />
+          <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<TooltipContent unit={unit} />} />
+          {series.map((s) => (
+            <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[3, 3, 3, 3]} maxBarSize={22} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartFrame>
   );
 }

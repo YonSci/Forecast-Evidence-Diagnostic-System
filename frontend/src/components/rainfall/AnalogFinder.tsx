@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { listText } from "../../lib/format";
+import { ChartFrame } from "../charts/ChartFrame";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useFetch } from "../../hooks/useFetch";
 import type { RainAnalogs, RainSeason } from "../../api/rainfall";
@@ -69,34 +71,36 @@ export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: num
         <>
           <div className="grid-2 analog-grid">
             <div>
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart data={rows} margin={{ top: 10, right: 14, bottom: 4, left: 0 }}>
-                  <CartesianGrid vertical={false} stroke="var(--hairline)" />
-                  <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-                  <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-                  <XAxis dataKey="m" tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-                  <YAxis domain={[yLo, yHi]} ticks={yTicks} tickFormatter={(v) => signed(v, 1)} width={44} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-                  <Tooltip
-                    content={({ active, label, payload }) =>
-                      active && payload?.length ? (
-                        <div className="chart-tooltip">
-                          <b>{label}</b>
-                          {payload.map((p) => (
-                            <div key={String(p.dataKey)} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <span style={{ width: 10, height: 2, background: p.color, display: "inline-block" }} />
-                              {p.dataKey === "cur" ? data.current.year : String(p.dataKey)}: {signed(Number(p.value), 1)} °C
-                            </div>
-                          ))}
-                        </div>
-                      ) : null
-                    }
-                  />
-                  {data.analogs.map((a, i) => (
-                    <Line key={a.year} dataKey={String(a.year)} stroke={SLOTS[i]} strokeWidth={2} dot={false} isAnimationActive={false} />
-                  ))}
-                  <Line dataKey="cur" stroke="var(--ink)" strokeWidth={3} dot={{ r: 3 }} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
+              <ChartFrame summary={`ONI over the last ${data.window} months for ${data.current.year} and the ${data.analogs.length} closest past years: ${listText(data.analogs.map((a) => String(a.year)))}.`}>
+                <ResponsiveContainer width="100%" height={260}>
+                  <LineChart accessibilityLayer={false} data={rows} margin={{ top: 10, right: 14, bottom: 4, left: 0 }}>
+                    <CartesianGrid vertical={false} stroke="var(--hairline)" />
+                    <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+                    <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+                    <XAxis dataKey="m" tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+                    <YAxis domain={[yLo, yHi]} ticks={yTicks} tickFormatter={(v) => signed(v, 1)} width={44} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+                    <Tooltip
+                      content={({ active, label, payload }) =>
+                        active && payload?.length ? (
+                          <div className="chart-tooltip">
+                            <b>{label}</b>
+                            {payload.map((p) => (
+                              <div key={String(p.dataKey)} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ width: 10, height: 2, background: p.color, display: "inline-block" }} />
+                                {p.dataKey === "cur" ? data.current.year : String(p.dataKey)}: {signed(Number(p.value), 1)} °C
+                              </div>
+                            ))}
+                          </div>
+                        ) : null
+                      }
+                    />
+                    {data.analogs.map((a, i) => (
+                      <Line key={a.year} dataKey={String(a.year)} stroke={SLOTS[i]} strokeWidth={2} dot={false} isAnimationActive={false} />
+                    ))}
+                    <Line dataKey="cur" stroke="var(--ink)" strokeWidth={3} dot={{ r: 3 }} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </ChartFrame>
               <p className="hint">
                 ONI, {MONTHS[data.months[0] - 1]}–{MONTHS[data.months[data.months.length - 1] - 1]}: {data.current.year} (thick line) and
                 the {data.analogs.length} closest past years. Dashed: ±0.5 °C.

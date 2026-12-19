@@ -387,6 +387,16 @@ from saved copies. Bump `VERSION` in `sw.js` to drop everything saved by an olde
 deploy needs no bump, as each page opened online refreshes the saved app. The icons are rendered
 from `public/icon.svg` and `public/icon-maskable.svg`.
 
+**Accessibility** — each chart is wrapped in `components/charts/ChartFrame.tsx`, which gives
+screen readers one sentence on what it shows, built from the chart's own data (Recharts'
+keyboard layer is off; the figures are also in the tables and text). Leaflet maps are labelled
+regions, and on the Regions map each region can be reached with Tab and selected with Enter.
+Dashboard tabs and Docs have a "Skip to content" link, one `<main>` and an `<h1>`; every toggle
+group is labelled and says which button is pressed. Colours meet WCAG AA (4.5:1) in light and dark:
+`--muted`, `--dry-text`, `--wet-text`, `--warm-text` and `--cool-text` in `tokens.css` are the
+text shades, and cells coloured by value (`lib/contrast.ts`, `mixFill`) pick dark or light text
+from the cell's actual colour. An axe-core audit of every page finds nothing in either theme.
+
 ## Deploying
 
 You'll need your own GitHub, Vercel, and Render accounts — none of that is set up in this

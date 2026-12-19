@@ -152,7 +152,7 @@ export function DrySpells() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {RAIN_SEASONS.map((x) => (
               <button key={x.key} className={p?.season === x.key ? "active" : ""} aria-pressed={p?.season === x.key} onClick={() => { setSeason(x.key); setYear(null); }}>
                 {x.label}
@@ -170,7 +170,7 @@ export function DrySpells() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Map shows</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Map shows">
             <button className={layer === "longest" ? "active" : ""} aria-pressed={layer === "longest"} onClick={() => setLayer("longest")}>Longest so far</button>
             <button className={layer === "now" ? "active" : ""} aria-pressed={layer === "now"} onClick={() => setLayer("now")} disabled={complete} title={complete ? "The season is over" : undefined}>Dry now</button>
             <button className={layer === "rarity" ? "active" : ""} aria-pressed={layer === "rarity"} onClick={() => setLayer("rarity")}>How unusual</button>
@@ -321,7 +321,7 @@ export function DrySpells() {
                 {rows.map((r: SpellArea) => (
                   <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
                     <td>
-                      <button type="button" className="link-btn" onClick={() => pick(r.pcode)}>{r.name}</button>
+                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{r.name}</button>
                       {r.small && <span className="hint"> · small</span>}
                       {r.minor && <span className="hint"> · minor season</span>}
                     </td>

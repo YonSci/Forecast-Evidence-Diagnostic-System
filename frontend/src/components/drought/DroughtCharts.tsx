@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ChartFrame } from "../charts/ChartFrame";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MonthPhase, SpiEvent, SpiPoint, SpiSeries } from "../../api/drought";
 import { windowLabel } from "../../api/drought";
@@ -79,60 +80,67 @@ export function DroughtHistory({ series, from, selected, onPick }: { series: Spi
   const months = rows.map((r) => r.m);
   const runs = useMemo(() => ensoRuns(series.months, series.enso).filter((r) => !from || r.to >= from), [series, from]);
 
+  const dPeak = rows.reduce<(typeof rows)[number] | null>((b, r) => (r.ext == null ? b : !b || (series.d1[r.i] ?? 0) > (series.d1[b.i] ?? 0) ? r : b), null);
+  const dLast = [...rows].reverse().find((r) => r.ext != null) ?? null;
+  const summary = rows.length
+    ? `Share of Ethiopia in drought (SPI-${series.scale} at or below −1) each month, ${monthLabel(rows[0].m)} to ${monthLabel(rows[rows.length - 1].m)}${dLast ? `: ${Math.round(series.d1[dLast.i] ?? 0)}% in ${monthLabel(dLast.m)}` : ""}${dPeak ? `; the most was ${Math.round(series.d1[dPeak.i] ?? 0)}% in ${monthLabel(dPeak.m)}` : ""}. Bars above the line show the share unusually wet.`
+    : "No drought index for this period.";
   return (
     <div className="drought-history">
-      <ResponsiveContainer width="100%" height={300}>
-        <ComposedChart
-          data={rows}
-          margin={{ top: 8, right: 14, bottom: 4, left: 0 }}
-          onClick={(s) => {
-            const idx = s?.activeTooltipIndex;
-            const r = idx != null ? rows[Number(idx)] : undefined;
-            if (r) onPick(r.m);
-          }}
-          style={{ cursor: "pointer" }}
-        >
-          <CartesianGrid vertical={false} stroke="var(--hairline)" />
-          {runs.map((r) => (
-            <ReferenceArea key={r.from} x1={from && r.from < from ? from : r.from} x2={r.to} {...BAND} fill={r.phase === "El Niño" ? WARM : COOL} fillOpacity={0.85} stroke="none" ifOverflow="hidden" />
-          ))}
-          <ReferenceLine y={0} stroke="var(--muted)" />
-          <XAxis dataKey="m" ticks={yearTicks(months)} tickFormatter={(m) => String(m).slice(0, 4)} tick={AXIS} stroke="var(--hairline)" minTickGap={8} />
-          <YAxis width={44} domain={[-100, 112]} ticks={[-100, -50, 0, 50, 100]} tickFormatter={(v) => `${Math.abs(v)}%`} tick={AXIS} stroke="var(--hairline)" />
-          <Tooltip
-            content={({ active, label }) => {
-              if (!active || !label) return null;
-              const r = rows.find((x) => x.m === label);
-              const i = r?.i ?? -1;
-              const ph = series.enso[i];
-              return (
-                <div className="chart-tooltip">
-                  <b>{monthLabel(String(label))}</b>
-                  <span className="hint">SPI-{series.scale}: {windowLabel(String(label), series.scale)}</span>
-                  {series.d1[i] == null ? (
-                    <div>Mostly dry season: not assessed</div>
-                  ) : (
-                    <>
-                      <div>In drought (≤ −1): <b style={{ display: "inline" }}>{series.d1[i]}%</b></div>
-                      <div>Severe or worse: {series.d15[i]}% · extreme: {series.d2[i]}%</div>
-                      <div>Unusually wet (≥ +1): {series.w1[i]}%</div>
-                      <div className="hint">Assessed: {series.assessed[i]}% of Ethiopia</div>
-                    </>
-                  )}
-                  {ph && <div className="hint">ENSO: {ph}</div>}
-                </div>
-              );
+      <ChartFrame summary={summary}>
+        <ResponsiveContainer width="100%" height={300}>
+          <ComposedChart accessibilityLayer={false}
+            data={rows}
+            margin={{ top: 8, right: 14, bottom: 4, left: 0 }}
+            onClick={(s) => {
+              const idx = s?.activeTooltipIndex;
+              const r = idx != null ? rows[Number(idx)] : undefined;
+              if (r) onPick(r.m);
             }}
-          />
-          <Area dataKey="ext" stackId="d" stroke="none" fill={EXT_D} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-          <Area dataKey="sev" stackId="d" stroke="none" fill={SEV_D} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-          <Area dataKey="mod" stackId="d" stroke="none" fill={MOD_D} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-          <Area dataKey="wext" stackId="w" stroke="none" fill={EXT_W} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-          <Area dataKey="wsev" stackId="w" stroke="none" fill={SEV_W} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-          <Area dataKey="wmod" stackId="w" stroke="none" fill={MOD_W} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-          {months.includes(selected) && <ReferenceLine x={selected} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 3" />}
-        </ComposedChart>
-      </ResponsiveContainer>
+            style={{ cursor: "pointer" }}
+          >
+            <CartesianGrid vertical={false} stroke="var(--hairline)" />
+            {runs.map((r) => (
+              <ReferenceArea key={r.from} x1={from && r.from < from ? from : r.from} x2={r.to} {...BAND} fill={r.phase === "El Niño" ? WARM : COOL} fillOpacity={0.85} stroke="none" ifOverflow="hidden" />
+            ))}
+            <ReferenceLine y={0} stroke="var(--muted)" />
+            <XAxis dataKey="m" ticks={yearTicks(months)} tickFormatter={(m) => String(m).slice(0, 4)} tick={AXIS} stroke="var(--hairline)" minTickGap={8} />
+            <YAxis width={44} domain={[-100, 112]} ticks={[-100, -50, 0, 50, 100]} tickFormatter={(v) => `${Math.abs(v)}%`} tick={AXIS} stroke="var(--hairline)" />
+            <Tooltip
+              content={({ active, label }) => {
+                if (!active || !label) return null;
+                const r = rows.find((x) => x.m === label);
+                const i = r?.i ?? -1;
+                const ph = series.enso[i];
+                return (
+                  <div className="chart-tooltip">
+                    <b>{monthLabel(String(label))}</b>
+                    <span className="hint">SPI-{series.scale}: {windowLabel(String(label), series.scale)}</span>
+                    {series.d1[i] == null ? (
+                      <div>Mostly dry season: not assessed</div>
+                    ) : (
+                      <>
+                        <div>In drought (≤ −1): <b style={{ display: "inline" }}>{series.d1[i]}%</b></div>
+                        <div>Severe or worse: {series.d15[i]}% · extreme: {series.d2[i]}%</div>
+                        <div>Unusually wet (≥ +1): {series.w1[i]}%</div>
+                        <div className="hint">Assessed: {series.assessed[i]}% of Ethiopia</div>
+                      </>
+                    )}
+                    {ph && <div className="hint">ENSO: {ph}</div>}
+                  </div>
+                );
+              }}
+            />
+            <Area dataKey="ext" stackId="d" stroke="none" fill={EXT_D} fillOpacity={1} isAnimationActive={false} activeDot={false} />
+            <Area dataKey="sev" stackId="d" stroke="none" fill={SEV_D} fillOpacity={1} isAnimationActive={false} activeDot={false} />
+            <Area dataKey="mod" stackId="d" stroke="none" fill={MOD_D} fillOpacity={1} isAnimationActive={false} activeDot={false} />
+            <Area dataKey="wext" stackId="w" stroke="none" fill={EXT_W} fillOpacity={1} isAnimationActive={false} activeDot={false} />
+            <Area dataKey="wsev" stackId="w" stroke="none" fill={SEV_W} fillOpacity={1} isAnimationActive={false} activeDot={false} />
+            <Area dataKey="wmod" stackId="w" stroke="none" fill={MOD_W} fillOpacity={1} isAnimationActive={false} activeDot={false} />
+            {months.includes(selected) && <ReferenceLine x={selected} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 3" />}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </ChartFrame>
       <div className="plume-legend drought-history-legend">
         <span><i style={{ background: EXT_D }} /> Extreme</span>
         <span><i style={{ background: SEV_D }} /> Severe</span>
@@ -154,38 +162,47 @@ export function SpiPointChart({ point, from, selected }: { point: SpiPoint; from
     [point, from],
   );
   const months = rows.map((r) => r.m);
+  const valid = rows.filter((r): r is { m: string; v: number } => r.v != null);
+  const lo = valid.reduce<{ m: string; v: number } | null>((b, r) => (!b || r.v < b.v ? r : b), null);
+  const hi = valid.reduce<{ m: string; v: number } | null>((b, r) => (!b || r.v > b.v ? r : b), null);
+  const lastV = valid[valid.length - 1];
+  const summary = lastV
+    ? `SPI-${point.scale} here, ${monthLabel(rows[0].m)} to ${monthLabel(rows[rows.length - 1].m)}: ${signed(lastV.v, 2)} in ${monthLabel(lastV.m)} (${SPI_CLASSES[binIndex(lastV.v, SPI_SCALE)].name.toLowerCase()}); lowest ${signed(lo!.v, 2)} in ${monthLabel(lo!.m)}, highest ${signed(hi!.v, 2)} in ${monthLabel(hi!.m)}. −1 or below is drought.`
+    : "No SPI values here for this period (a dry season).";
   return (
-    <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={rows} margin={{ top: 8, right: 14, bottom: 4, left: 0 }} barCategoryGap={0}>
-        <CartesianGrid vertical={false} stroke="var(--hairline)" />
-        <XAxis dataKey="m" ticks={yearTicks(months)} tickFormatter={(m) => String(m).slice(0, 4)} tick={AXIS} stroke="var(--hairline)" minTickGap={8} />
-        <YAxis width={44} domain={[-3.5, 3.5]} ticks={[-3, -2, -1, 0, 1, 2, 3]} tickFormatter={(v) => signed(v, 0)} tick={AXIS} stroke="var(--hairline)" />
-        <ReferenceLine y={-1} stroke={MOD_D} strokeDasharray="3 3" />
-        <ReferenceLine y={-2} stroke={EXT_D} strokeDasharray="3 3" />
-        <ReferenceLine y={0} stroke="var(--muted)" />
-        <Tooltip
-          cursor={{ fill: "var(--hairline)" }}
-          content={({ active, label }) => {
-            if (!active || !label) return null;
-            const r = rows.find((x) => x.m === label);
-            const cls = r?.v != null ? SPI_CLASSES[binIndex(r.v, SPI_SCALE)].name : null;
-            return (
-              <div className="chart-tooltip">
-                <b>{monthLabel(String(label))}</b>
-                <span className="hint">{windowLabel(String(label), point.scale)}</span>
-                <div>{r?.v == null ? "Dry season: not assessed" : `SPI ${signed(r.v, 2)}: ${cls}`}</div>
-              </div>
-            );
-          }}
-        />
-        <Bar dataKey="v" isAnimationActive={false}>
-          {rows.map((r) => (
-            <Cell key={r.m} fill={r.v == null ? "transparent" : Math.abs(r.v) < 1 ? "var(--neutral-soft)" : SPI_SCALE.colors[binIndex(r.v, SPI_SCALE)]} />
-          ))}
-        </Bar>
-        {months.includes(selected) && <ReferenceLine x={selected} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 3" />}
-      </BarChart>
-    </ResponsiveContainer>
+    <ChartFrame summary={summary}>
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 14, bottom: 4, left: 0 }} barCategoryGap={0}>
+          <CartesianGrid vertical={false} stroke="var(--hairline)" />
+          <XAxis dataKey="m" ticks={yearTicks(months)} tickFormatter={(m) => String(m).slice(0, 4)} tick={AXIS} stroke="var(--hairline)" minTickGap={8} />
+          <YAxis width={44} domain={[-3.5, 3.5]} ticks={[-3, -2, -1, 0, 1, 2, 3]} tickFormatter={(v) => signed(v, 0)} tick={AXIS} stroke="var(--hairline)" />
+          <ReferenceLine y={-1} stroke={MOD_D} strokeDasharray="3 3" />
+          <ReferenceLine y={-2} stroke={EXT_D} strokeDasharray="3 3" />
+          <ReferenceLine y={0} stroke="var(--muted)" />
+          <Tooltip
+            cursor={{ fill: "var(--hairline)" }}
+            content={({ active, label }) => {
+              if (!active || !label) return null;
+              const r = rows.find((x) => x.m === label);
+              const cls = r?.v != null ? SPI_CLASSES[binIndex(r.v, SPI_SCALE)].name : null;
+              return (
+                <div className="chart-tooltip">
+                  <b>{monthLabel(String(label))}</b>
+                  <span className="hint">{windowLabel(String(label), point.scale)}</span>
+                  <div>{r?.v == null ? "Dry season: not assessed" : `SPI ${signed(r.v, 2)}: ${cls}`}</div>
+                </div>
+              );
+            }}
+          />
+          <Bar dataKey="v" isAnimationActive={false}>
+            {rows.map((r) => (
+              <Cell key={r.m} fill={r.v == null ? "transparent" : Math.abs(r.v) < 1 ? "var(--neutral-soft)" : SPI_SCALE.colors[binIndex(r.v, SPI_SCALE)]} />
+            ))}
+          </Bar>
+          {months.includes(selected) && <ReferenceLine x={selected} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 3" />}
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartFrame>
   );
 }
 

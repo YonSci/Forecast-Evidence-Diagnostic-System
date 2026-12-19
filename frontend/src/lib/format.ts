@@ -12,3 +12,8 @@ export function sign(v: number | null | undefined): string {
 export function titleCase(s: string): string {
   return s.replace(/_/g, " ");
 }
+
+/** "a, b and c". */
+export function listText(xs: string[]): string {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+}

@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { listText } from "../../lib/format";
+import { ChartFrame } from "../charts/ChartFrame";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EnsoDiagnostics } from "../../api/outlook";
 import { monthLabel } from "../../api/outlook";
@@ -97,40 +99,42 @@ export function CouplingMeter({ data }: { data: EnsoDiagnostics }) {
             ))}
           </div>
         </div>
-        <ResponsiveContainer width="100%" height={250}>
-          <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--hairline)" />
-            <ReferenceLine y={0} stroke="var(--muted)" />
-            <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-            <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-            <XAxis dataKey="m" ticks={ticks} tickFormatter={(m) => monthLabel(m, true)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-            <YAxis width={36} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" tickFormatter={(v) => signed(v, 0)} />
-            <Tooltip
-              content={({ active, label }) => {
-                if (!active || !label) return null;
-                const r = rows.find((x) => x.m === label);
-                return (
-                  <div className="chart-tooltip">
-                    <b>{monthLabel(String(label))}</b>
-                    {data.atmosphere.map((a, i) => {
-                      const v = r?.[a.key] as number | null;
-                      return (
-                        <div key={a.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ width: 10, height: 2, background: SERIES[i], display: "inline-block" }} />
-                          {a.short}: {v == null ? "—" : `${signed(v * a.el_nino_sign, 1)} σ`}
-                          <span className="hint">(as published)</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              }}
-            />
-            {data.atmosphere.map((a, i) => (
-              <Line key={a.key} dataKey={a.key} name={a.short} stroke={SERIES[i]} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
+        <ChartFrame summary={`The last ${rows.length} months of ${listText(data.atmosphere.map((a) => a.short))}, each turned so that positive means El Niño-like. Latest: ${data.atmosphere.map((a) => { const v = rows[rows.length - 1]?.[a.key]; return `${a.short} ${typeof v === "number" ? signed(v, 1) : "no value"}`; }).join(", ")}.`}>
+          <ResponsiveContainer width="100%" height={250}>
+            <LineChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--hairline)" />
+              <ReferenceLine y={0} stroke="var(--muted)" />
+              <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+              <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+              <XAxis dataKey="m" ticks={ticks} tickFormatter={(m) => monthLabel(m, true)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+              <YAxis width={36} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" tickFormatter={(v) => signed(v, 0)} />
+              <Tooltip
+                content={({ active, label }) => {
+                  if (!active || !label) return null;
+                  const r = rows.find((x) => x.m === label);
+                  return (
+                    <div className="chart-tooltip">
+                      <b>{monthLabel(String(label))}</b>
+                      {data.atmosphere.map((a, i) => {
+                        const v = r?.[a.key] as number | null;
+                        return (
+                          <div key={a.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ width: 10, height: 2, background: SERIES[i], display: "inline-block" }} />
+                            {a.short}: {v == null ? "—" : `${signed(v * a.el_nino_sign, 1)} σ`}
+                            <span className="hint">(as published)</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                }}
+              />
+              {data.atmosphere.map((a, i) => (
+                <Line key={a.key} dataKey={a.key} name={a.short} stroke={SERIES[i]} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartFrame>
         <p className="hint">Up = El Niño-like, down = La Niña-like (signs flipped where needed; the tooltip gives published values).</p>
       </div>
     </div>

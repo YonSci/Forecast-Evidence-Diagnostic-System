@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { EnsoPhase, EnsoStrength } from "../api/drivers";
+import { mixFill } from "./contrast";
 
 // Warm/cool poles shared with the 12-month grid and the state cards; the
 // neutral midpoint is the theme's soft gray, so it works in dark mode too.
@@ -12,11 +13,7 @@ export const SHADE: Record<EnsoStrength, number> = { weak: 0.22, moderate: 0.42,
 /** Background + readable text color for a phase at a strength. */
 export function phaseFill(phase: EnsoPhase, strength: EnsoStrength | null): CSSProperties {
   if (phase === "Neutral" || !strength) return { background: "var(--neutral-soft)", color: "var(--ink)" };
-  const t = SHADE[strength];
-  return {
-    background: `color-mix(in oklab, ${phase === "El Niño" ? WARM : COOL} ${Math.round(t * 100)}%, var(--neutral-soft))`,
-    color: t > 0.55 ? "#ffffff" : "var(--ink)",
-  };
+  return mixFill(phase === "El Niño" ? WARM : COOL, SHADE[strength]);
 }
 
 export function capitalize(s: string): string {

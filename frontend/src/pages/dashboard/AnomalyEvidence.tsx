@@ -213,9 +213,9 @@ export function AnomalyEvidence() {
         Full {meta.variables[variable].toLowerCase()} anomaly readout — {initMeta.short_label}
       </h3>
       <div className="table-toolbar" style={{ marginBottom: 12 }}>
-        <div className="chip-toggle">
+        <div className="chip-toggle" role="group" aria-label="Table region">
           {regionChipOptions.map(([val, lab]) => (
-            <button key={val} className={tableRegion === val ? "on" : ""} onClick={() => setTableRegion(val)}>
+            <button key={val} className={tableRegion === val ? "on" : ""} aria-pressed={tableRegion === val} onClick={() => setTableRegion(val)}>
               {lab}
             </button>
           ))}

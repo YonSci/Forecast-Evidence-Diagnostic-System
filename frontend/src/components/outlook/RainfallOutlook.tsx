@@ -79,9 +79,9 @@ function nearest(arr: number[], v: number): number {
 /** 100% stacked bar: below | near | above normal. */
 export function TercileBar({ t, compact = false }: { t: Tercile; compact?: boolean }) {
   const segs = [
-    { k: "below", name: "Below normal", v: t.below, bg: DRY_HEX, ink: "#ffffff" },
+    { k: "below", name: "Below normal", v: t.below, bg: DRY_HEX, ink: "#0e1420" },
     { k: "near", name: "Near normal", v: t.near, bg: OUTLOOK_NEAR_HEX, ink: "#1f2328" },
-    { k: "above", name: "Above normal", v: t.above, bg: WET_HEX, ink: "#ffffff" },
+    { k: "above", name: "Above normal", v: t.above, bg: WET_HEX, ink: "#0e1420" },
   ];
   return (
     <div className={`prob-bar${compact ? " compact" : ""}`} role="img" aria-label={segs.map((s) => `${s.name} ${Math.round(s.v)}%`).join(", ")}>
@@ -255,7 +255,7 @@ export function RainfallOutlook() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {SEASON_KEYS.map((k) => (
               <button key={k} className={season === k ? "active" : ""} aria-pressed={season === k}
                 onClick={() => { setSeason(k); setCustom(null); setPoint(null); }}>
@@ -266,7 +266,7 @@ export function RainfallOutlook() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Map shows</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Map shows">
             {METRICS.map((m) => (
               <button key={m.key} className={metric === m.key ? "active" : ""} aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
                 {m.label}
@@ -304,12 +304,12 @@ export function RainfallOutlook() {
             </div>
             <div className="rain-outlook-sliders">
               <label>
-                <span style={{ color: WARM }}>El Niño</span>
+                <span style={{ color: "var(--warm-text)" }}>El Niño</span>
                 <input type="range" min={0} max={100} step={1} value={w.el_nino} onChange={(e) => setPhase("el_nino", +e.target.value)} />
                 <b>{w.el_nino}%</b>
               </label>
               <label>
-                <span style={{ color: COOL }}>La Niña</span>
+                <span style={{ color: "var(--cool-text)" }}>La Niña</span>
                 <input type="range" min={0} max={100} step={1} value={w.la_nina} onChange={(e) => setPhase("la_nina", +e.target.value)} />
                 <b>{w.la_nina}%</b>
               </label>

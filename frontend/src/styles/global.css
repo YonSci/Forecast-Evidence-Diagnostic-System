@@ -16,6 +16,8 @@ button, select, input { font-family: inherit; }
 .tnum { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* A date field's focus sits on its inner parts, which :focus-visible on the field misses. */
+input[type="date"]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .wrap { max-width: 1220px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 48px); }
 
@@ -24,9 +26,9 @@ button, select, input { font-family: inherit; }
   display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 100px;
   font-size: 0.8rem; font-weight: 600; white-space: nowrap; line-height: 1.3;
 }
-.pill-dry { background: var(--dry-soft); color: var(--dry); }
-.pill-wet { background: var(--wet-soft); color: var(--wet); }
-.pill-neutral { background: var(--neutral-soft); color: var(--neutral-ev); }
+.pill-dry { background: var(--dry-soft); color: var(--dry-text); }
+.pill-wet { background: var(--wet-soft); color: var(--wet-text); }
+.pill-neutral { background: var(--neutral-soft); color: var(--muted); }
 .pill-outline { background: transparent; border: 1px solid var(--border); color: var(--ink-2); font-weight: 500; }
 .pill-sm { padding: 2px 9px; font-size: 0.72rem; }
 
@@ -96,7 +98,7 @@ html:has(.tabs) { scroll-padding-top: 170px; }
 /* ---- panel layout ---- */
 .tabpanel { padding: 36px 0 80px; }
 .panel-head { max-width: 74ch; margin-bottom: 28px; }
-.panel-head h2 { font-size: 1.55rem; }
+.panel-head h2, .panel-head h1.panel-title { font-size: 1.55rem; }
 .panel-head .sub { margin-top: 10px; color: var(--ink-2); font-size: 0.98rem; }
 
 .callout {
@@ -143,7 +145,7 @@ html:has(.tabs) { scroll-padding-top: 170px; }
   border: none; background: none; padding: 4px 12px; font-size: 0.72rem; font-family: var(--sans); font-weight: 600;
   color: var(--muted); border-radius: 999px; cursor: pointer;
 }
-.scope-toggle button.active { background: var(--accent); color: #fff; }
+.scope-toggle button.active { background: var(--accent); color: var(--accent-ink); }
 .control-select {
   appearance: none; width: 100%;
   border: 1px solid var(--border); background: var(--surface-2) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23888" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>') no-repeat right 10px center / 14px 14px;
@@ -273,12 +275,12 @@ table.data-table td.diag { color: var(--ink); font-weight: 600; }
 .howitworks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--hairline); border-radius: var(--radius); overflow: hidden; background: var(--hairline); }
 .step { background: var(--surface); padding: 24px 22px; position: relative; }
 .step .num { font-family: var(--mono); font-size: 0.75rem; color: var(--accent); font-weight: 700; }
-.step h4 { margin-top: 10px; font-size: 0.98rem; font-family: var(--sans); font-weight: 700; }
+.step h3 { margin-top: 10px; font-size: 0.98rem; font-family: var(--sans); font-weight: 700; }
 .step p { margin-top: 8px; font-size: 0.86rem; color: var(--ink-2); }
 
 .landing-footer { border-top: 1px solid var(--hairline); padding: 36px 0 48px; color: var(--muted); font-size: 0.85rem; }
 .landing-footer .cols { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px; }
-.landing-footer h5 { font-family: var(--sans); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); margin-bottom: 10px; }
+.landing-footer h2 { font-family: var(--sans); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); margin-bottom: 10px; }
 .landing-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 
 /* ---- docs ---- */
@@ -408,7 +410,7 @@ table.heat-table { border-collapse: separate; border-spacing: 2px; font-family: 
 .enso-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .enso-chip:disabled { cursor: default; opacity: 0.6; }
 .enso-chip-transition { outline: 1px dashed var(--neutral-ev); outline-offset: -3px; }
-.enso-chip-tag { font-size: 0.62rem; font-weight: 700; opacity: 0.85; }
+.enso-chip-tag { font-size: 0.62rem; font-weight: 700; }
 .enso-details { margin-top: 12px; }
 .enso-details summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--ink); padding: 6px 0; }
 @media (max-width: 760px) { .enso-cols { grid-template-columns: 1fr; } }
@@ -507,7 +509,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .odds-table td button:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--accent); }
 .odds-table td button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .odds-table td.is-current button { box-shadow: 0 0 0 2.5px var(--ink); }
-.odds-n { font-size: 0.66rem; opacity: 0.85; }
+.odds-n { font-size: 0.66rem; }
 .analog-grid { align-items: start; margin-top: 14px; }
 .analog-next { display: table-cell; }
 .analog-next .analog-phase { display: inline-block; border-radius: 4px; padding: 1px 6px; font-size: 0.78rem; margin-bottom: 2px; }
@@ -1094,3 +1096,9 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .offline-bar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding-block: 8px; }
 .offline-bar b { color: var(--ink); }
 .install-btn { white-space: nowrap; }
+
+/* Screen-reader-only text, and the skip link (shown when focused). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 10px; }
+main:focus { outline: none; }

@@ -40,6 +40,7 @@ export function Home() {
 
   return (
     <div>
+      <main id="main">
       <div className="hero">
         <HeroBands />
         <div className="wrap hero-inner">
@@ -159,39 +160,40 @@ export function Home() {
           <div className="howitworks">
             <div className="step">
               <div className="num">01</div>
-              <h4>Read the anomaly</h4>
+              <h3>Read the anomaly</h3>
               <p>Pull ensemble-mean NMME fields and convert precipitation rate into mm/day, mm/month, and seasonal totals.</p>
             </div>
             <div className="step">
               <div className="num">02</div>
-              <h4>Score the atmosphere</h4>
+              <h3>Score the atmosphere</h3>
               <p>Classify TEJ strength, moisture flux, omega, and divergence as dry-supporting, wet-supporting, or neutral.</p>
             </div>
             <div className="step">
               <div className="num">03</div>
-              <h4>Score the ocean</h4>
+              <h3>Score the ocean</h3>
               <p>Build Ni&ntilde;o3.4 and IOD-style proxies from the NMME temperature field and classify the driver pattern.</p>
             </div>
             <div className="step">
               <div className="num">04</div>
-              <h4>Integrate &amp; weight</h4>
+              <h3>Integrate &amp; weight</h3>
               <p>Combine every diagnostic into one weighted evidence matrix, by period and by season.</p>
             </div>
           </div>
         </div>
       </section>
 
+      </main>
       <footer className="landing-footer">
         <div className="wrap cols">
           <div>
-            <h5>Forecast Evidence and Diagnostic System</h5>
+            <h2>Forecast Evidence and Diagnostic System</h2>
             <p style={{ maxWidth: "44ch" }}>
               Built for climate services, early-warning, agriculture, water-resource, and food-security decision support.
               Research-grade diagnostics &mdash; not an official seasonal outlook.
             </p>
           </div>
           <div>
-            <h5>Primary sources</h5>
+            <h2>Primary sources</h2>
             <ul>
               <li>CPC NMME ENSMEAN (May/Jun/Jul 2026 init.)</li>
               <li>ECMWF ERA5 (1991&ndash;2020)</li>
@@ -199,7 +201,7 @@ export function Home() {
             </ul>
           </div>
           <div>
-            <h5>Coverage</h5>
+            <h2>Coverage</h2>
             <ul>
               <li>Ethiopia</li>
               <li>Greater Horn of Africa</li>

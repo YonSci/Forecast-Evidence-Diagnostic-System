@@ -76,7 +76,7 @@ export function EnsoAfterEvents({ data }: { data: EnsoEvents }) {
       <div className="control-bar sst-controls" style={{ border: "none", padding: 0, background: "none" }}>
         <div className="control-field sst-control-narrow">
           <label>After a Kiremt with</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="After a Kiremt with">
             {(["El Niño", "La Niña"] as EventPhase[]).map((p) => (
               <button key={p} className={phase === p ? "active" : ""} aria-pressed={phase === p} onClick={() => setPhase(p)}>
                 {p}

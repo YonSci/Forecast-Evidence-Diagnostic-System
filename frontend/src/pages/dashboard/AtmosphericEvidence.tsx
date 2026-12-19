@@ -241,7 +241,7 @@ function CirculationMapCard({
         </h3>
         <span className="hint">ERA5 &middot; Reference climatology 1991&ndash;2020</span>
       </div>
-      <div className="scope-toggle" style={{ marginBottom: 12 }}>
+      <div className="scope-toggle" role="group" aria-label="Map extent" style={{ marginBottom: 12 }}>
         {(["large", "regional"] as const).map((s) => (
           <button
             key={s}

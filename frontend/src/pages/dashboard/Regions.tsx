@@ -234,7 +234,7 @@ export function Regions() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {RAIN_SEASONS.map((x) => (
               <button key={x.key} className={season === x.key ? "active" : ""} aria-pressed={season === x.key} onClick={() => setSeason(x.key)}>
                 {x.label}
@@ -244,7 +244,7 @@ export function Regions() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Map shows</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Map shows">
             {METRICS.map((m) => (
               <button key={m.key} className={metric === m.key ? "active" : ""} aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
                 {m.label}
@@ -299,7 +299,7 @@ export function Regions() {
 
           <div className="regions-top">
             <div>
-              <RegionMap values={values} selected={selected} onSelect={setPicked} version={`${season}|${metric}|${s.drought_month}`} />
+              <RegionMap values={values} selected={selected} onSelect={setPicked} version={`${season}|${metric}|${s.drought_month}`} label={`Ethiopia's regions coloured by ${METRICS.find((m) => m.key === metric)!.label.toLowerCase()}, ${seasonShort}`} />
               <div className="leaflet-map-card" style={{ marginTop: 10 }}>{legend}</div>
             </div>
 
@@ -382,7 +382,7 @@ export function Regions() {
 
           <div className="card-head" style={{ marginTop: 24 }}>
             <h3>All regions</h3>
-            <div className="scope-toggle">
+            <div className="scope-toggle" role="group" aria-label="Sort the table">
               <button className={sortBy === "value" ? "active" : ""} aria-pressed={sortBy === "value"} onClick={() => setSortBy("value")}>Sort by map value</button>
               <button className={sortBy === "name" ? "active" : ""} aria-pressed={sortBy === "name"} onClick={() => setSortBy("name")}>A–Z</button>
             </div>
@@ -407,7 +407,7 @@ export function Regions() {
                 {rows.map((r) => (
                   <tr key={r.pcode} className={r.pcode === selected ? "selected" : undefined} onClick={() => setPicked(r.pcode)}>
                     <td>
-                      <button type="button" className="link-btn" onClick={() => setPicked(r.pcode)}>{r.name}</button>
+                      <button type="button" className="link-btn" aria-current={r.pcode === selected ? "true" : undefined} onClick={() => setPicked(r.pcode)}>{r.name}</button>
                       {r.small && <span className="hint"> · small</span>}
                     </td>
                     <td>

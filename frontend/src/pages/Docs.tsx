@@ -107,7 +107,8 @@ const ENDPOINTS: { group: string; items: EndpointDoc[] }[] = [
 export function Docs() {
   return (
     <div>
-      <div className="topbar">
+      <a href="#main" className="skip-link">Skip to content</a>
+      <header className="topbar">
         <div className="wrap topbar-inner">
           <Link to="/" className="back-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -119,11 +120,11 @@ export function Docs() {
             Forecast Evidence &amp; Diagnostic System
           </Link>
         </div>
-      </div>
+      </header>
 
-      <div className="wrap tabpanel">
+      <main id="main" className="wrap tabpanel" tabIndex={-1}>
         <div className="panel-head">
-          <h2>Docs</h2>
+          <h1 className="panel-title">Docs</h1>
           <p className="sub">
             How this app is put together, and the API the React frontend talks to. For a live, interactive schema, see{" "}
             <a href={`${API_BASE}/docs`} target="_blank" rel="noreferrer">
@@ -155,6 +156,12 @@ export function Docs() {
             connection, or when the API is slow to wake, with a bar saying when their data was saved. Map tiles are
             not saved: offline maps show the region outlines without the base map.
           </p>
+          <p>
+            <b>Accessibility:</b> every chart has a one-sentence summary for screen readers, maps are labelled, and
+            the regions on the Regions map can be reached with Tab and picked with Enter. Each dashboard tab has a
+            <i> Skip to content</i> link, text and coloured cells meet WCAG AA contrast in light and dark mode, and the
+            same figures are always in a table or in the text beside the chart.
+          </p>
 
           <h2>API reference</h2>
           {ENDPOINTS.map((group) => (
@@ -184,7 +191,7 @@ export function Docs() {
             </li>
           </ul>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

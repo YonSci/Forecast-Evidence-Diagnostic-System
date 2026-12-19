@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChartFrame } from "../charts/ChartFrame";
 import { Area, CartesianGrid, ComposedChart, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EnsoDiagnostics } from "../../api/outlook";
 import { monthLabel } from "../../api/outlook";
@@ -50,30 +51,32 @@ export function HeatContent({ diag }: { diag: EnsoDiagnostics }) {
               : "Roughly steady over the last 3 months."}
         </p>
       )}
-      <ResponsiveContainer width="100%" height={230}>
-        <ComposedChart data={rows} margin={{ top: 10, right: 14, bottom: 4, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--hairline)" />
-          <ReferenceLine y={0} stroke="var(--muted)" />
-          <XAxis dataKey="m" ticks={yearTicks(diag.months)} tickFormatter={(m) => String(m).slice(0, 4)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-          <YAxis width={40} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" tickFormatter={(v) => signed(v, 1)} />
-          <Tooltip
-            content={({ active, label }) => {
-              if (!active || !label) return null;
-              const r = rows.find((x) => x.m === label);
-              return (
-                <div className="chart-tooltip">
-                  <b>{monthLabel(String(label))}</b>
-                  {r?.v == null ? "—" : `${signed(r.v, 2)} °C`}
-                </div>
-              );
-            }}
-          />
-          <Area dataKey="pos" stroke="none" fill={WARM} fillOpacity={0.14} isAnimationActive={false} activeDot={false} />
-          <Line dataKey="v" stroke="var(--ink)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-          {peak?.v != null && <ReferenceDot x={peak.m} y={peak.v} r={4} fill={WARM} stroke="var(--surface)" strokeWidth={2} />}
-          {last?.v != null && <ReferenceDot x={last.m} y={last.v} r={4} fill="var(--ink)" stroke="var(--surface)" strokeWidth={2} />}
-        </ComposedChart>
-      </ResponsiveContainer>
+      <ChartFrame summary={`Upper-300 m ocean heat content anomaly along the equator, ${REGION_LABEL[region] ?? region}, month by month.${last ? ` Latest ${signed(last.v!, 2)} °C in ${monthLabel(last.m)}.` : ""}${peak?.v != null ? ` Highest ${signed(peak.v, 2)} °C in ${monthLabel(peak.m)}.` : ""}`}>
+        <ResponsiveContainer width="100%" height={230}>
+          <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 10, right: 14, bottom: 4, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--hairline)" />
+            <ReferenceLine y={0} stroke="var(--muted)" />
+            <XAxis dataKey="m" ticks={yearTicks(diag.months)} tickFormatter={(m) => String(m).slice(0, 4)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+            <YAxis width={40} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" tickFormatter={(v) => signed(v, 1)} />
+            <Tooltip
+              content={({ active, label }) => {
+                if (!active || !label) return null;
+                const r = rows.find((x) => x.m === label);
+                return (
+                  <div className="chart-tooltip">
+                    <b>{monthLabel(String(label))}</b>
+                    {r?.v == null ? "—" : `${signed(r.v, 2)} °C`}
+                  </div>
+                );
+              }}
+            />
+            <Area dataKey="pos" stroke="none" fill={WARM} fillOpacity={0.14} isAnimationActive={false} activeDot={false} />
+            <Line dataKey="v" stroke="var(--ink)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+            {peak?.v != null && <ReferenceDot x={peak.m} y={peak.v} r={4} fill={WARM} stroke="var(--surface)" strokeWidth={2} />}
+            {last?.v != null && <ReferenceDot x={last.m} y={last.v} r={4} fill="var(--ink)" stroke="var(--surface)" strokeWidth={2} />}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </ChartFrame>
       <p className="hint">
         Mean temperature anomaly of the top 300 m of the equatorial Pacific, °C ({hc.base} base, NOAA CPC from GODAS). A build-up of
         warm water usually comes before an El Niño and its draining before the event ends; a deficit before La Niña.
@@ -108,31 +111,33 @@ export function RoniChart({ diag }: { diag: EnsoDiagnostics }) {
             ? "The rest of the tropics is cooler than usual, so the event is stronger against its surroundings than the ONI suggests."
             : "The two agree: the tropics as a whole are near their usual temperature."}
       </p>
-      <ResponsiveContainer width="100%" height={230}>
-        <LineChart data={rows} margin={{ top: 10, right: 14, bottom: 4, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--hairline)" />
-          <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-          <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-          <ReferenceLine y={0} stroke="var(--hairline)" />
-          <XAxis dataKey="m" ticks={yearTicks(rows.map((x) => x.m))} tickFormatter={(m) => String(m).slice(0, 4)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-          <YAxis width={40} domain={[lo, hi]} ticks={Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" tickFormatter={(v) => signed(v, 0)} />
-          <Tooltip
-            content={({ active, label }) => {
-              if (!active || !label) return null;
-              const x = rows.find((y) => y.m === label);
-              return (
-                <div className="chart-tooltip">
-                  <b>{x?.s} {String(label).slice(0, 4)}</b>
-                  <div>ONI: {x?.oni == null ? "—" : `${signed(x.oni, 1)} °C`}</div>
-                  <div>Relative ONI: {x?.roni == null ? "—" : `${signed(x.roni, 1)} °C`}</div>
-                </div>
-              );
-            }}
-          />
-          <Line dataKey="oni" stroke="var(--ink)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-          <Line dataKey="roni" stroke="var(--accent)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
+      <ChartFrame summary={`ONI and relative ONI, three-month season by season${rows.length ? ` from ${rows[0].s} to ${rows[rows.length - 1].s}` : ""}. ${r.latest_season}: ONI ${signed(r.latest_oni ?? 0, 1)} °C, relative ONI ${signed(r.latest ?? 0, 1)} °C.`}>
+        <ResponsiveContainer width="100%" height={230}>
+          <LineChart accessibilityLayer={false} data={rows} margin={{ top: 10, right: 14, bottom: 4, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--hairline)" />
+            <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={-0.5} stroke="var(--muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} stroke="var(--hairline)" />
+            <XAxis dataKey="m" ticks={yearTicks(rows.map((x) => x.m))} tickFormatter={(m) => String(m).slice(0, 4)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+            <YAxis width={40} domain={[lo, hi]} ticks={Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)} tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" tickFormatter={(v) => signed(v, 0)} />
+            <Tooltip
+              content={({ active, label }) => {
+                if (!active || !label) return null;
+                const x = rows.find((y) => y.m === label);
+                return (
+                  <div className="chart-tooltip">
+                    <b>{x?.s} {String(label).slice(0, 4)}</b>
+                    <div>ONI: {x?.oni == null ? "—" : `${signed(x.oni, 1)} °C`}</div>
+                    <div>Relative ONI: {x?.roni == null ? "—" : `${signed(x.roni, 1)} °C`}</div>
+                  </div>
+                );
+              }}
+            />
+            <Line dataKey="oni" stroke="var(--ink)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+            <Line dataKey="roni" stroke="var(--accent)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </ChartFrame>
       <p className="hint">
         The relative ONI is Niño 3.4 minus the average of the whole tropics (20°N–20°S), rescaled to the ONI&apos;s range. As the
         oceans warm, the traditional ONI drifts upward; NOAA now publishes both. Dashed lines: ±0.5 °C.

@@ -289,7 +289,7 @@ export function Advisory() {
   };
 
   return (
-    <div className="briefing policy-brief advisory">
+    <main className="briefing policy-brief advisory">
       <div className="briefing-bar no-print">
         <Link to={`/dashboard/decisions${pcode === "ET" ? "" : `?region=${pcode}`}`} className="back-link">← Decisions</Link>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -323,6 +323,6 @@ export function Advisory() {
           <SectorBody key={`${a.pcode}:${s.key}`} a={a} s={s} />
         </>
       )}
-    </div>
+    </main>
   );
 }

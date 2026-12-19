@@ -93,7 +93,7 @@ export function TrackRecord() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {RAIN_SEASONS.map((x) => (
               <button key={x.key} className={season === x.key ? "active" : ""} aria-pressed={season === x.key} onClick={() => setSeason(x.key)}>
                 {x.label}
@@ -112,7 +112,7 @@ export function TrackRecord() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>ENSO known</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="ENSO known">
             {VERSIONS.map((v) => (
               <button key={v} className={version === v ? "active" : ""} aria-pressed={version === v} onClick={() => setVersion(v)}>
                 {v === "beforehand" ? "Odds a month before" : "The actual phase"}
@@ -234,7 +234,7 @@ export function TrackRecord() {
                 {[o.areas[0], ...rows].map((a: TrackArea) => (
                   <tr key={a.pcode} className={a.pcode === region ? "selected" : undefined} onClick={() => setRegion(a.pcode)}>
                     <td>
-                      <button type="button" className="link-btn" onClick={() => setRegion(a.pcode)}>{a.name}</button>
+                      <button type="button" className="link-btn" aria-current={a.pcode === region ? "true" : undefined} onClick={() => setRegion(a.pcode)}>{a.name}</button>
                       {a.small && <span className="hint"> · small</span>}
                       {a.minor && <span className="hint"> · minor season</span>}
                     </td>

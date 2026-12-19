@@ -1,4 +1,5 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartFrame } from "./ChartFrame";
 import type { OceanIndexKey, OceanIndices } from "../../api/drivers";
 import { signed, monthLabel, dayLabel } from "../../lib/oceanFormat";
 
@@ -141,79 +142,82 @@ export function IndexHistoryChart({
   const ticks = ticksFor(first, last, shortTicks ? 24 : spanMonths);
   const y = yScale(rows, series.flatMap((s) => [s.key, s.key + LINK]), threshold);
 
+  const summary = `Monthly SST anomaly, ${rows.length ? `${monthLabel(all[start])} to ${monthLabel(all[all.length - 1])}` : "no data"}, with ±${threshold} °C thresholds. ${series.map((s) => { const v = data.monthly.anom[s.key].slice(start).filter((x): x is number => x != null); const lastV = data.monthly.anom[s.key][all.length - 1]; return v.length ? `${s.name}: latest ${signed(lastV)} °C, range ${signed(Math.min(...v))} to ${signed(Math.max(...v))} °C` : `${s.name}: no data`; }).join("; ")}${prov ? `. Provisional ${monthLabel(prov.month)}: ${series.map((s) => `${s.name} ${signed(prov.anom[s.key])} °C`).join(", ")}` : ""}.`;
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={rows} margin={{ top: 12, right: 18, bottom: 4, left: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--hairline)" />
-        <XAxis
-          dataKey="t"
-          type="number"
-          scale="time"
-          domain={[first - 15 * 864e5, last + 15 * 864e5]}
-          ticks={ticks}
-          tickFormatter={(t: number) => {
-            const d = new Date(t);
-            return shortTicks
-              ? d.toLocaleString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" })
-              : String(d.getUTCFullYear());
-          }}
-          axisLine={{ stroke: "var(--hairline)" }}
-          tickLine={false}
-          tick={{ fontFamily: "var(--mono)", fontSize: 10.5, fill: "var(--muted)" }}
-        />
-        <YAxis
-          width={44}
-          axisLine={false}
-          tickLine={false}
-          domain={y.domain}
-          ticks={y.ticks}
-          tickFormatter={(v: number) => signed(v, Number.isInteger(v * 2) ? 1 : 2)}
-          tick={{ fontFamily: "var(--mono)", fontSize: 10.5, fill: "var(--muted)" }}
-          allowDecimals
-        />
-        <ReferenceLine y={0} stroke="var(--muted)" />
-        <ReferenceLine y={threshold} stroke="var(--neutral-ev)" strokeDasharray="4 4" />
-        <ReferenceLine y={-threshold} stroke="var(--neutral-ev)" strokeDasharray="4 4" />
-        <Tooltip
-          cursor={{ stroke: "var(--muted)", strokeDasharray: "3 3" }}
-          content={<TooltipContent series={series} provThrough={prov?.through} />}
-        />
-        {series.map((s) => (
-          <Line
-            key={s.key}
-            type="linear"
-            dataKey={s.key}
-            name={s.name}
-            stroke={s.color}
-            strokeWidth={2}
-            dot={showDots ? { r: 4, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 } : false}
-            activeDot={{ r: 5, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 }}
-            isAnimationActive={false}
+    <ChartFrame summary={summary}>
+      <ResponsiveContainer width="100%" height={height}>
+        <LineChart accessibilityLayer={false} data={rows} margin={{ top: 12, right: 18, bottom: 4, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--hairline)" />
+          <XAxis
+            dataKey="t"
+            type="number"
+            scale="time"
+            domain={[first - 15 * 864e5, last + 15 * 864e5]}
+            ticks={ticks}
+            tickFormatter={(t: number) => {
+              const d = new Date(t);
+              return shortTicks
+                ? d.toLocaleString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" })
+                : String(d.getUTCFullYear());
+            }}
+            axisLine={{ stroke: "var(--hairline)" }}
+            tickLine={false}
+            tick={{ fontFamily: "var(--mono)", fontSize: 10.5, fill: "var(--muted)" }}
           />
-        ))}
-        {prov &&
-          series.map((s) => (
+          <YAxis
+            width={44}
+            axisLine={false}
+            tickLine={false}
+            domain={y.domain}
+            ticks={y.ticks}
+            tickFormatter={(v: number) => signed(v, Number.isInteger(v * 2) ? 1 : 2)}
+            tick={{ fontFamily: "var(--mono)", fontSize: 10.5, fill: "var(--muted)" }}
+            allowDecimals
+          />
+          <ReferenceLine y={0} stroke="var(--muted)" />
+          <ReferenceLine y={threshold} stroke="var(--neutral-ev)" strokeDasharray="4 4" />
+          <ReferenceLine y={-threshold} stroke="var(--neutral-ev)" strokeDasharray="4 4" />
+          <Tooltip
+            cursor={{ stroke: "var(--muted)", strokeDasharray: "3 3" }}
+            content={<TooltipContent series={series} provThrough={prov?.through} />}
+          />
+          {series.map((s) => (
             <Line
-              key={s.key + LINK}
+              key={s.key}
               type="linear"
-              dataKey={s.key + LINK}
+              dataKey={s.key}
+              name={s.name}
               stroke={s.color}
               strokeWidth={2}
-              strokeDasharray="2 4"
-              legendType="none"
-              tooltipType="none"
-              activeDot={false}
+              dot={showDots ? { r: 4, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 } : false}
+              activeDot={{ r: 5, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 }}
               isAnimationActive={false}
-              dot={(props: { cx?: number; cy?: number; index?: number; payload?: Row }) =>
-                props.payload?.prov && props.cx != null && props.cy != null ? (
-                  <circle key={`${s.key}-prov`} cx={props.cx} cy={props.cy} r={5} fill="var(--surface)" stroke={s.color} strokeWidth={2} />
-                ) : (
-                  <g key={`${s.key}-nodot-${props.index}`} />
-                )
-              }
             />
           ))}
-      </LineChart>
-    </ResponsiveContainer>
+          {prov &&
+            series.map((s) => (
+              <Line
+                key={s.key + LINK}
+                type="linear"
+                dataKey={s.key + LINK}
+                stroke={s.color}
+                strokeWidth={2}
+                strokeDasharray="2 4"
+                legendType="none"
+                tooltipType="none"
+                activeDot={false}
+                isAnimationActive={false}
+                dot={(props: { cx?: number; cy?: number; index?: number; payload?: Row }) =>
+                  props.payload?.prov && props.cx != null && props.cy != null ? (
+                    <circle key={`${s.key}-prov`} cx={props.cx} cy={props.cy} r={5} fill="var(--surface)" stroke={s.color} strokeWidth={2} />
+                  ) : (
+                    <g key={`${s.key}-nodot-${props.index}`} />
+                  )
+                }
+              />
+            ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
   );
 }

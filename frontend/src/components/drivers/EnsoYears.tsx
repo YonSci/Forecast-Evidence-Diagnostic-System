@@ -63,7 +63,7 @@ export function EnsoYears({
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {(Object.keys(data.seasons) as EnsoSeasonKey[]).map((k) => (
               <button key={k} className={season === k ? "active" : ""} aria-pressed={season === k} onClick={() => onSeason(k)}>
                 {data.seasons[k].label} ({data.seasons[k].months_label})

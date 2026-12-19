@@ -15,6 +15,7 @@ import { EnsoAfterEvents } from "../../components/drivers/EnsoAfterEvents";
 import { useFetch } from "../../hooks/useFetch";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
+import { mixFill } from "../../lib/contrast";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
 import type { Codec } from "../../hooks/useUrlState";
@@ -64,11 +65,7 @@ const WARM = "#b8292a";
 const COOL = "#1757ac";
 function anomalyFill(v: number | null, scale: number): CSSProperties {
   if (v == null) return { background: "var(--surface-3)", color: "var(--muted)" };
-  const t = Math.min(Math.abs(v) / scale, 1);
-  return {
-    background: `color-mix(in oklab, ${v >= 0 ? WARM : COOL} ${Math.round(t * 100)}%, var(--neutral-soft))`,
-    color: t > 0.55 ? "#ffffff" : "var(--ink)",
-  };
+  return mixFill(v >= 0 ? WARM : COOL, Math.min(Math.abs(v) / scale, 1));
 }
 
 // ---------------------------------------------------------------------------

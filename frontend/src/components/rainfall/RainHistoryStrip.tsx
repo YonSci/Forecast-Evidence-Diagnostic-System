@@ -1,10 +1,12 @@
 import { useMemo } from "react";
+import { ChartFrame } from "../charts/ChartFrame";
 import type { CSSProperties } from "react";
 import { CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import type { EnsoPhase } from "../../api/drivers";
 import type { IodPhase, RainHistory, RainHistoryRow } from "../../api/rainfall";
 import { COOL, WARM, phaseName } from "../../lib/ensoStyle";
 import { DRY_HEX, WET_HEX } from "../../lib/rainScales";
+import { mixFill } from "../../lib/contrast";
 import { signed } from "../../lib/oceanFormat";
 
 const GROUPS: EnsoPhase[] = ["El Niño", "Neutral", "La Niña"];
@@ -71,51 +73,53 @@ export function RainHistoryStrip({
           Normal {history.normal_mm} mm ({history.base}). Shaded band: near normal ({signed(history.below_pct, 0)}% to{" "}
           {signed(history.above_pct, 0)}%). Bars: each group&apos;s median. Ringed: the years on the map.
         </p>
-        <ResponsiveContainer width="100%" height={300}>
-          <ScatterChart margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--hairline)" />
-            <ReferenceArea y1={history.below_pct} y2={history.above_pct} fill="var(--neutral-soft)" fillOpacity={0.8} stroke="none" />
-            <ReferenceLine y={0} stroke="var(--muted)" />
-            {medians.map((m, i) =>
-              m == null ? null : (
-                <ReferenceLine key={i} segment={[{ x: i - 0.36, y: m }, { x: i + 0.36, y: m }]} stroke="var(--ink)" strokeWidth={2.5} />
-              ),
-            )}
-            <XAxis
-              type="number"
-              dataKey="x"
-              domain={[-0.6, 2.6]}
-              ticks={[0, 1, 2]}
-              tickFormatter={(x) => `${GROUPS[x]} (${counts[x]})`}
-              tick={{ fontSize: 12, fill: "var(--ink-2)" }}
-              stroke="var(--hairline)"
-            />
-            <YAxis type="number" dataKey="y" domain={[-lim, lim]} tickFormatter={(v) => `${signed(v, 0)}%`} width={48}
-              tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
-            <Tooltip
-              cursor={false}
-              content={({ active, payload }) => {
-                const p = active && payload?.[0]?.payload as Pt | undefined;
-                if (!p) return null;
-                return (
-                  <div className="chart-tooltip">
-                    <b>
-                      {history.season_label.split(" ")[0]} {p.year}
-                    </b>
-                    <div>
-                      {p.total} mm · {signed(p.anom_pct, 0)}% ({p.tercile == null ? "—" : TERCILE[String(p.tercile)]})
+        <ChartFrame summary={`${history.season_label} rainfall every year in ${history.where.label}, as % above or below normal, grouped by ENSO phase. Median: ${GROUPS.map((g, i) => `${g} ${medians[i] == null ? "no value" : `${signed(medians[i]!, 0)}%`} (${counts[i]} years)`).join(", ")}.`}>
+          <ResponsiveContainer width="100%" height={300}>
+            <ScatterChart accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--hairline)" />
+              <ReferenceArea y1={history.below_pct} y2={history.above_pct} fill="var(--neutral-soft)" fillOpacity={0.8} stroke="none" />
+              <ReferenceLine y={0} stroke="var(--muted)" />
+              {medians.map((m, i) =>
+                m == null ? null : (
+                  <ReferenceLine key={i} segment={[{ x: i - 0.36, y: m }, { x: i + 0.36, y: m }]} stroke="var(--ink)" strokeWidth={2.5} />
+                ),
+              )}
+              <XAxis
+                type="number"
+                dataKey="x"
+                domain={[-0.6, 2.6]}
+                ticks={[0, 1, 2]}
+                tickFormatter={(x) => `${GROUPS[x]} (${counts[x]})`}
+                tick={{ fontSize: 12, fill: "var(--ink-2)" }}
+                stroke="var(--hairline)"
+              />
+              <YAxis type="number" dataKey="y" domain={[-lim, lim]} tickFormatter={(v) => `${signed(v, 0)}%`} width={48}
+                tick={{ fontSize: 11, fill: "var(--muted)" }} stroke="var(--hairline)" />
+              <Tooltip
+                cursor={false}
+                content={({ active, payload }) => {
+                  const p = active && payload?.[0]?.payload as Pt | undefined;
+                  if (!p) return null;
+                  return (
+                    <div className="chart-tooltip">
+                      <b>
+                        {history.season_label.split(" ")[0]} {p.year}
+                      </b>
+                      <div>
+                        {p.total} mm · {signed(p.anom_pct, 0)}% ({p.tercile == null ? "—" : TERCILE[String(p.tercile)]})
+                      </div>
+                      <div>
+                        ENSO: {phaseName(p.enso!, p.strength)} ({signed(p.enso_value ?? 0, 1)} °C)
+                      </div>
+                      <div>IOD: {p.iod ? `${p.iod} (DMI ${signed(p.dmi ?? 0, 1)} °C)` : "no DMI before 1982"}</div>
                     </div>
-                    <div>
-                      ENSO: {phaseName(p.enso!, p.strength)} ({signed(p.enso_value ?? 0, 1)} °C)
-                    </div>
-                    <div>IOD: {p.iod ? `${p.iod} (DMI ${signed(p.dmi ?? 0, 1)} °C)` : "no DMI before 1982"}</div>
-                  </div>
-                );
-              }}
-            />
-            <Scatter data={pts} shape={<Dot />} isAnimationActive={false} />
-          </ScatterChart>
-        </ResponsiveContainer>
+                  );
+                }}
+              />
+              <Scatter data={pts} shape={<Dot />} isAnimationActive={false} />
+            </ScatterChart>
+          </ResponsiveContainer>
+        </ChartFrame>
       </div>
       <OddsTable rows={history.rows} current={current} onPick={onPickCell} seasonLabel={history.season_label} />
     </div>
@@ -128,11 +132,7 @@ const ENSO_ROWS: (EnsoPhase | "any")[] = ["El Niño", "Neutral", "La Niña", "an
 function cellStyle(below: number, above: number, n: number): CSSProperties {
   if (!n) return { background: "var(--surface-3)", color: "var(--muted)" };
   const d = (above - below) / 100; // -1 (all dry) .. +1 (all wet)
-  const t = Math.min(Math.abs(d), 1);
-  return {
-    background: `color-mix(in oklab, ${d < 0 ? DRY_HEX : WET_HEX} ${Math.round(t * 85)}%, var(--surface-2))`,
-    color: t > 0.5 ? "#ffffff" : "var(--ink)",
-  };
+  return mixFill(d < 0 ? DRY_HEX : WET_HEX, Math.min(Math.abs(d), 1) * 0.85, "surface");
 }
 
 function OddsTable({
@@ -157,7 +157,7 @@ function OddsTable({
         <table className="odds-table">
           <thead>
             <tr>
-              <th />
+              <th scope="col"><span className="sr-only">ENSO phase</span></th>
               {IOD_COLS.map((c) => (
                 <th key={c}>{c === "any" ? "Any IOD" : `${c} IOD`}</th>
               ))}

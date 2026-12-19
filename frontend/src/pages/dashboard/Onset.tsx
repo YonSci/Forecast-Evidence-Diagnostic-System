@@ -191,7 +191,7 @@ export function Onset() {
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Season</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Season">
             {RAIN_SEASONS.map((x) => (
               <button key={x.key} className={p?.season === x.key ? "active" : ""} aria-pressed={p?.season === x.key} onClick={() => { setSeason(x.key); setYear(null); }}>
                 {x.label}
@@ -209,7 +209,7 @@ export function Onset() {
         </div>
         <div className="control-field sst-control-narrow">
           <label>Map shows</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Map shows">
             <button className={layer === "status" ? "active" : ""} aria-pressed={layer === "status"} onClick={() => setLayer("status")}>Early / late</button>
             <button className={layer === "date" ? "active" : ""} aria-pressed={layer === "date"} onClick={() => setLayer("date")}>Start date</button>
             <button className={layer === "usual" ? "active" : ""} aria-pressed={layer === "usual"} onClick={() => setLayer("usual")}>Usual start</button>
@@ -370,7 +370,7 @@ export function Onset() {
                 {rows.map((r: OnsetArea) => (
                   <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
                     <td>
-                      <button type="button" className="link-btn" onClick={() => pick(r.pcode)}>{r.name}</button>
+                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{r.name}</button>
                       {r.small && <span className="hint"> · small</span>}
                     </td>
                     {r.stats ? (

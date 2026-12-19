@@ -397,6 +397,7 @@ export function AnomalyLeafletMap({
   marker,
   showRegions = false,
   hoverFormat,
+  label,
 }: {
   overlay: OverlayInfo | null;
   grid?: GridResponse | null;
@@ -434,6 +435,8 @@ export function AnomalyLeafletMap({
   /** Hover text for a grid value (cell i, j) in place of "value unit";
    * null hides the tooltip. Plain text: it is inserted as HTML. */
   hoverFormat?: (value: number, i: number, j: number) => string | null;
+  /** What the map shows, for screen readers; by default the legend title and range. */
+  label?: string;
 }) {
   if (!overlay || !overlay.available || !overlay.bounds) {
     return (
@@ -448,10 +451,12 @@ export function AnomalyLeafletMap({
   }
 
   const bounds = overlay.bounds as LatLngBoundsExpression;
+  const range = overlay.vmin != null && overlay.vmax != null ? `, ${overlay.vmin} to ${overlay.vmax}${overlay.unit ? ` ${overlay.unit}` : ""}` : "";
+  const name = `${label ?? `${legendTitle} map${range}`}. Hover the map for the value at a point${onMapClick ? ", click to pick a place" : ""}; the figures are also in the text on this page.`;
 
   return (
     <div className="leaflet-map-card">
-      <div className="leaflet-map-wrap" style={height ? { height } : undefined}>
+      <div className="leaflet-map-wrap" style={height ? { height } : undefined} role="region" aria-label={name}>
         <MapContainer
           bounds={bounds}
           style={{ height: "100%", width: "100%" }}

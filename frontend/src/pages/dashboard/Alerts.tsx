@@ -118,7 +118,7 @@ export function Alerts() {
         </div>
         <div className="control-field">
           <label>Show</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="Show">
             {ALERT_GROUPS.map((g) => (
               <button key={g.key} className={group === g.key ? "active" : ""} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>
                 {g.label}

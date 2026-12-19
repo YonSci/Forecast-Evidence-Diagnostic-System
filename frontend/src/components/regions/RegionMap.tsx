@@ -31,12 +31,15 @@ export function RegionMap({
   onSelect,
   version,
   height = 460,
+  label = "Map of Ethiopia's regions",
 }: {
   values: Record<string, RegionValue>;
   selected: string | null;
   onSelect: (pcode: string) => void;
   version: string;
   height?: number;
+  /** What the map shows, for screen readers. */
+  label?: string;
 }) {
   const [geo, setGeo] = useState<GeoJSON.FeatureCollection | null>(null);
   useEffect(() => {
@@ -62,7 +65,7 @@ export function RegionMap({
   };
 
   return (
-    <div className="leaflet-map-wrap region-map" style={{ height }}>
+    <div className="leaflet-map-wrap region-map" style={{ height }} role="region" aria-label={`${label}. Hover a region for its value, click to select it; the same values are in the table.`}>
       <MapContainer bounds={BOUNDS} style={{ height: "100%", width: "100%" }} scrollWheelZoom={false} zoomSnap={0.25}>
         <TileLayer url={TILES} attribution={ATTR} />
         {geo && (
@@ -77,6 +80,24 @@ export function RegionMap({
                 ? "Marked as contested by OCHA; not included in the summaries"
                 : v?.text ?? "No data";
               layer.bindTooltip(`<b>${esc(String(p.name))}</b><br/>${esc(body)}`, { sticky: true, direction: "top" });
+              // Leaflet makes each region focusable: name it, and let Enter or Space select it.
+              layer.on("add", () => {
+                const el = (layer as L.Path).getElement();
+                if (!el) return;
+                if (p.contested) {
+                  el.setAttribute("aria-hidden", "true");
+                  return;
+                }
+                el.setAttribute("role", "button");
+                el.setAttribute("aria-label", `${p.name}: ${body}`);
+                el.setAttribute("aria-pressed", String(p.pcode === selected));
+                el.addEventListener("keydown", (e) => {
+                  if ((e as KeyboardEvent).key === "Enter" || (e as KeyboardEvent).key === " ") {
+                    e.preventDefault();
+                    onSelect(String(p.pcode));
+                  }
+                });
+              });
               if (!p.contested) {
                 layer.on("click", () => onSelect(String(p.pcode)));
                 layer.on("mouseover", () => (layer as L.Path).setStyle({ weight: 2.5 }));

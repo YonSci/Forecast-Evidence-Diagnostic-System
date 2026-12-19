@@ -130,6 +130,7 @@ function YearMap({
           height={MAP_HEIGHT[domain]}
           hideLegend
           signedValues={field === "anom"}
+          label={`Sea surface temperature${field === "anom" ? " anomaly" : ""}, ${year}${data ? ` (${fmtDay(data.start)}–${fmtDay(data.end, true)})` : ""}`}
           emptyReason="No map for this period."
         />
       )}
@@ -233,16 +234,16 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
           <label>Field</label>
-          <div className="scope-toggle">
-            <button className={field === "anom" ? "active" : ""} onClick={() => setField("anom")}>Anomaly</button>
-            <button className={field === "sst" ? "active" : ""} onClick={() => setField("sst")}>Absolute SST</button>
+          <div className="scope-toggle" role="group" aria-label="Field">
+            <button className={field === "anom" ? "active" : ""} aria-pressed={field === "anom"} onClick={() => setField("anom")}>Anomaly</button>
+            <button className={field === "sst" ? "active" : ""} aria-pressed={field === "sst"} onClick={() => setField("sst")}>Absolute SST</button>
           </div>
         </div>
         <div className="control-field sst-control-narrow">
           <label>Period</label>
-          <div className="scope-toggle">
-            <button className={res === "week" ? "active" : ""} onClick={() => setRes("week")}>Weekly</button>
-            <button className={res === "month" ? "active" : ""} onClick={() => setRes("month")}>Monthly</button>
+          <div className="scope-toggle" role="group" aria-label="Period">
+            <button className={res === "week" ? "active" : ""} aria-pressed={res === "week"} onClick={() => setRes("week")}>Weekly</button>
+            <button className={res === "month" ? "active" : ""} aria-pressed={res === "month"} onClick={() => setRes("month")}>Monthly</button>
           </div>
         </div>
         <div className="control-field">
@@ -279,7 +280,7 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
         </div>
         <div className="control-field sst-control-narrow">
           <label>View</label>
-          <div className="scope-toggle">
+          <div className="scope-toggle" role="group" aria-label="View">
             <button className={!animating ? "active" : ""} aria-pressed={!animating} onClick={() => setView("still")}>Maps</button>
             <button className={animating ? "active" : ""} aria-pressed={animating} onClick={() => setView("animate")}>▶ Animation</button>
           </div>
