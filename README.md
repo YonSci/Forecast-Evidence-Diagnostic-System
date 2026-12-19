@@ -390,8 +390,10 @@ deploy needs no bump, as each page opened online refreshes the saved app. The ic
 from `public/icon.svg` and `public/icon-maskable.svg`.
 
 **Loading** (`src/pages/load.ts`, `vite.config.ts`) — each page and dashboard tab is its own file,
-downloaded the first time it is opened; a tab's file is fetched ahead when the pointer or keyboard
-reaches its link, and the old tab stays on screen until the new one is ready. React, the chart
+downloaded the first time it is opened. A small script the build puts at the top of `index.html`
+(the `pageFiles` plugin in `vite.config.ts`, which reads the pages from `load.ts`) starts the opened
+page's files downloading alongside React rather than after the app starts; a tab's file is also
+fetched ahead when the pointer or keyboard reaches its link, and the old tab stays on screen until the new one is ready. React, the chart
 library and the map library are separate files that change rarely and stay cached across deploys;
 the home page loads only React and the app's frame (about 80 kB compressed, against 357 kB when
 everything was one file). If a page's file cannot be fetched (a deploy replaced it while the page
