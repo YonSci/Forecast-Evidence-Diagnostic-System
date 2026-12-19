@@ -154,7 +154,9 @@ export function Docs() {
             dashboard&apos;s top bar, when the browser offers it; on iPhone, Share &rarr; Add to Home Screen). A service
             worker saves the app and every API answer as it arrives, so pages opened before still open without a
             connection, or when the API is slow to wake, with a bar saying when their data was saved. Map tiles are
-            not saved: offline maps show the region outlines without the base map.
+            not saved: offline maps show the region outlines without the base map. Each page is its own file, so a
+            phone downloads only the page it opens; after the first visit the rest are saved in the background (not
+            with the browser&apos;s data saver on), so pages never opened also work offline.
           </p>
           <p>
             <b>Accessibility:</b> every chart has a one-sentence summary for screen readers, maps are labelled, and

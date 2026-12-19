@@ -1,3 +1,4 @@
+import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import { loadRegions } from "../../lib/regionsGeo";
 import { MapContainer, TileLayer, ImageOverlay, GeoJSON, Rectangle, Tooltip, LayersControl, Pane, useMap, useMapEvents, CircleMarker } from "react-leaflet";

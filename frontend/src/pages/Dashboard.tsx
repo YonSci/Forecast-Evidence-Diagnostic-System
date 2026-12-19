@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { ApiHealthBanner } from "../components/ui/ApiHealthBanner";
 import { InstallButton } from "../components/ui/InstallButton";
+import { PageBoundary } from "../components/ui/PageBoundary";
+import { prefetchTab } from "./load";
 
 type Tab = { to: string; label: string; icon: string };
 type Group = { key: string; label: string; tabs: Tab[] };
@@ -118,6 +120,8 @@ export function Dashboard() {
               to={withSearch((g.key === group.key ? tab : lastTab[g.key]) ?? g.tabs[0].to)}
               className={`tab-group${g.key === group.key ? " active" : ""}`}
               aria-current={g.key === group.key ? "true" : undefined}
+              onPointerEnter={() => prefetchTab(lastTab[g.key] ?? g.tabs[0].to)}
+              onFocus={() => prefetchTab(lastTab[g.key] ?? g.tabs[0].to)}
             >
               {g.label}
               <span className="tab-group-count" aria-hidden="true">{g.tabs.length}</span>
@@ -126,7 +130,8 @@ export function Dashboard() {
         </div>
         <div className="wrap tabs-inner">
           {group.tabs.map((t) => (
-            <NavLink key={t.to} to={t.to === tab ? { pathname: t.to, search } : withSearch(t.to)} className={({ isActive }) => `tab-btn${isActive ? " active" : ""}`}>
+            <NavLink key={t.to} to={t.to === tab ? { pathname: t.to, search } : withSearch(t.to)} className={({ isActive }) => `tab-btn${isActive ? " active" : ""}`}
+              onPointerEnter={() => prefetchTab(t.to)} onFocus={() => prefetchTab(t.to)}>
               <span dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>` }} />
               <span>{t.label}</span>
             </NavLink>
@@ -138,7 +143,9 @@ export function Dashboard() {
         {/* Each tab's own title is an h2; this names the page for screen readers. */}
         <h1 className="sr-only">{tabLabel}</h1>
         <ApiHealthBanner />
-        <Outlet />
+        <PageBoundary resetKey={pathname}>
+          <Outlet />
+        </PageBoundary>
       </main>
     </div>
   );

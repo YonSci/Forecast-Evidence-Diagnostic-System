@@ -377,8 +377,10 @@ each entry links to what it is about. Set `PUBLIC_SITE_URL` on the backend if th
 **Install and offline** (`frontend/public/sw.js`, `public/manifest.webmanifest`,
 `src/lib/offline.ts`) — the site can be installed as an app (an "Install app" button in the
 dashboard's top bar when the browser offers it; on iPhone, Share → Add to Home Screen). A service
-worker, registered in production builds only, saves the app itself on the first visit and the
-answer to every API request as it comes in (the last 400). Without a connection, on a server error,
+worker, registered in production builds only, saves the app itself on the first visit (every
+file in `/asset-list.json`, written by the build, so pages never opened work offline too; with
+the browser's data saver on, only pages as they are opened) and the answer to every API request
+as it comes in (the last 400). Without a connection, on a server error,
 or when the API takes more than 12 s (Render's free tier sleeps), pages opened before show their
 saved data and a bar says when it was saved, with a link to load the latest. Pages never opened
 need a connection, and map tiles and backend images are not saved, so maps show the region
@@ -386,6 +388,15 @@ outlines without the base map. CSV downloads, the alerts feed and `/api/health` 
 from saved copies. Bump `VERSION` in `sw.js` to drop everything saved by an older worker; a new
 deploy needs no bump, as each page opened online refreshes the saved app. The icons are rendered
 from `public/icon.svg` and `public/icon-maskable.svg`.
+
+**Loading** (`src/pages/load.ts`, `vite.config.ts`) — each page and dashboard tab is its own file,
+downloaded the first time it is opened; a tab's file is fetched ahead when the pointer or keyboard
+reaches its link, and the old tab stays on screen until the new one is ready. React, the chart
+library and the map library are separate files that change rarely and stay cached across deploys;
+the home page loads only React and the app's frame (about 80 kB compressed, against 357 kB when
+everything was one file). If a page's file cannot be fetched (a deploy replaced it while the page
+was open, or offline before it was saved), the page reloads once, then `PageBoundary` says what
+happened. `vercel.json` sends a 404 for a missing `/assets/` file rather than the app's page.
 
 **Accessibility** — each chart is wrapped in `components/charts/ChartFrame.tsx`, which gives
 screen readers one sentence on what it shows, built from the chart's own data (Recharts'

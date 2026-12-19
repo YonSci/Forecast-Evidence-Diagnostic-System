@@ -1,8 +1,8 @@
 // Offline support for the Forecast Evidence dashboard.
 //
-// - The app itself (index.html and its hashed /assets/ files) is saved on
-//   install and refreshed whenever a page is opened online, so the site opens
-//   without a connection.
+// - The app itself (index.html and every hashed /assets/ file listed in
+//   /asset-list.json, one per page) is saved on install and refreshed whenever
+//   a page is opened online, so the site opens without a connection.
 // - API answers (GET /api/...) are network-first: each good answer is saved
 //   with the time it was saved (X-Saved-At). Without a connection, on a server
 //   error, or when the server takes longer than API_WAIT_MS, the saved copy is
@@ -57,23 +57,42 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-/** Save index.html and the assets it names; drop assets it no longer names. */
+/**
+ * Save index.html and the assets it names, then every other file of the
+ * build listed in /asset-list.json (each page is its own file, which
+ * index.html does not name), so pages never opened also work offline. With
+ * the browser's data saver on, only the first set is saved ahead; other pages
+ * are saved when opened. Saved assets the current build no longer lists are
+ * dropped; without the list, nothing is dropped.
+ */
 async function saveShell(res) {
   const cache = await caches.open(SHELL);
   const html = await res.clone().text();
   await cache.put("/index.html", res);
-  const assets = new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]));
-  for (const a of assets) {
+  const named = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
+  await saveAll(cache, named);
+  let listed = null;
+  try {
+    const r = await fetch("/asset-list.json", { cache: "no-store" });
+    if (r.ok) listed = (await r.json()).files;
+  } catch { /* offline: keep what is saved */ }
+  if (!Array.isArray(listed)) return;
+  const keep = new Set([...named, ...listed]);
+  if (!self.navigator.connection?.saveData) await saveAll(cache, listed);
+  for (const k of await cache.keys()) {
+    const p = new URL(k.url).pathname;
+    if (p.startsWith("/assets/") && !keep.has(p)) await cache.delete(k);
+  }
+}
+
+async function saveAll(cache, paths) {
+  for (const a of paths) {
     if (!(await cache.match(a, { ignoreVary: true }))) {
       try {
         const r = await fetch(a);
         if (r.ok) await cache.put(a, r);
       } catch { /* fetched again when the page asks for it */ }
     }
-  }
-  for (const k of await cache.keys()) {
-    const p = new URL(k.url).pathname;
-    if (p.startsWith("/assets/") && !assets.has(p)) await cache.delete(k);
   }
 }
 
@@ -102,7 +121,8 @@ async function asset(req) {
   const hit = await cache.match(req, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) await cache.put(req, res.clone());
+  // An HTML answer to an asset is a fallback page, not the file: never save it.
+  if (res.ok && !(res.headers.get("Content-Type") || "").includes("text/html")) await cache.put(req, res.clone());
   return res;
 }
 
