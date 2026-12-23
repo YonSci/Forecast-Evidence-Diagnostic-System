@@ -22,7 +22,7 @@ from app.config import (
     OCEAN_INCLUDE_PROVISIONAL,
     OCEAN_REFRESH_HOURS,
 )
-from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall, alerts, decision, advisory, data_status, downloads
+from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall, alerts, changes, decision, advisory, data_status, downloads
 from app.services.ocean import updater as ocean_updater
 
 logger = logging.getLogger(__name__)
@@ -48,6 +48,7 @@ async def lifespan(_app: FastAPI):
     # The Drought Monitor's SPI takes seconds to compute on a small server:
     # do it in the background now rather than on the first visitor's request.
     from app.services import alerts as alerts_service
+    from app.services import changes as changes_service
     from app.services import decision as decision_service
     from app.services.rainfall import bulletin, drought, dry_spells, onset, season_end, season_progress, track_record
 
@@ -61,6 +62,7 @@ async def lifespan(_app: FastAPI):
             bulletin.prewarm()
             track_record.prewarm()
             alerts_service.prewarm()
+            changes_service.prewarm()
             decision_service.prewarm()
             _memory.trim()
         finally:
@@ -139,6 +141,7 @@ app.include_router(data_status.router)
 app.include_router(downloads.router)
 app.include_router(rainfall.router)
 app.include_router(alerts.router)
+app.include_router(changes.router)
 app.include_router(decision.router)
 app.include_router(advisory.router)
 

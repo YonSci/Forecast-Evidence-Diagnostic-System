@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
+import { WhatChanged } from "../components/changes/WhatChanged";
 import type { EvidenceSummaryRow } from "../api/types";
 import { titleCase } from "../lib/format";
 
@@ -88,6 +89,8 @@ export function Home() {
           </div>
         </div>
       </div>
+
+      <WhatChanged place="home" />
 
       <section className="section" id="purpose">
         <div className="wrap">

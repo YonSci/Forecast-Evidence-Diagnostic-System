@@ -374,6 +374,17 @@ for several regions into one. Season so far and Season onset open on `?season=&y
 each entry links to what it is about. Set `PUBLIC_SITE_URL` on the backend if the frontend moves
 (the feed's links point there).
 
+**What changed since the last update** (home page and ENSO briefing; `GET /api/changes?limit=`;
+`app/services/changes.py`) — the latest CHIRPS dekad against the one before it, for Ethiopia and
+each region: rain so far moving into another third of 1991–2020 (from the season's fourth dekad);
+the rains starting over half the onset area, or 15 points more of it (both sides as the data out
+then showed it, since a start is only confirmed by the dekads after it); the started area in a dry
+spell crossing a third or moving 20 points; the area in drought (SPI-3 ≤ −1) crossing half or
+moving 20 points, month on month; and a new ONI season or NOAA alert since the previous dekad was
+out. Ethiopia's numbers both times, then the items ranked worse first, then better, then news, each
+labelled with what it compares ("1–10 Dec vs 21–30 Nov", "Nov vs Oct"). Like the alerts, nothing is
+stored: both sides are worked out from today's data.
+
 **Install and offline** (`frontend/public/sw.js`, `public/manifest.webmanifest`,
 `src/lib/offline.ts`) — the site can be installed as an app (an "Install app" button in the
 dashboard's top bar when the browser offers it; on iPhone, Share → Add to Home Screen). A service

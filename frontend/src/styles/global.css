@@ -639,6 +639,30 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .briefing-list li { margin-bottom: 6px; }
 .briefing-note { font-size: 0.84rem; color: var(--ink-2); margin-bottom: 10px; }
 .briefing-foot { border-top: 1px solid var(--hairline); padding-top: 10px; font-size: 0.74rem; color: var(--muted); }
+/* What changed since the last update (Home and Briefing) */
+.changes-home { padding: clamp(32px, 5vw, 52px) 0 0; }
+.changes-home .kicker { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); margin-bottom: 8px; display: block; }
+.changes-home h2 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); }
+.changes-sub { margin-top: 4px; font-size: 0.86rem; color: var(--ink-2); }
+.changes-strip { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); border-radius: var(--radius); overflow: hidden; }
+.changes-cell { background: var(--surface); padding: 12px 14px; }
+.changes-cell .k { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-family: var(--mono); }
+.changes-cell .v { margin-top: 4px; font-family: var(--serif); font-size: 1.08rem; font-weight: 600; }
+.changes-cell .was { margin-top: 2px; font-size: 0.78rem; color: var(--muted); }
+.changes-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 8px 22px; }
+.changes-item { display: grid; grid-template-columns: 18px 1fr; gap: 4px; font-size: 0.9rem; padding: 6px 0; border-top: 1px solid var(--hairline); }
+.changes-item a { font-weight: 600; color: var(--ink); }
+.changes-mark { font-size: 0.8rem; line-height: 1.5; }
+.changes-item.is-worse .changes-mark { color: var(--dry-text); }
+.changes-item.is-better .changes-mark { color: var(--wet-text); }
+.changes-item.is-news .changes-mark { color: var(--accent); }
+.changes-period { margin-left: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+.changes-text { color: var(--ink-2); font-size: 0.84rem; margin-top: 2px; }
+.changes-none { margin-top: 14px; font-size: 0.9rem; color: var(--ink-2); }
+.changes-note { margin-top: 12px; font-size: 0.76rem; color: var(--muted); max-width: 110ch; }
+.changes-briefing .changes-strip { margin-top: 6px; }
+.changes-briefing h2 { margin-bottom: 0; }
+@media (max-width: 600px) { .changes-cell:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media print {
   :root, :root[data-theme="dark"] {
     color-scheme: light;
@@ -656,6 +680,8 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
   .briefing .outlook-seasons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .briefing .prob-row { grid-template-columns: 150px 1fr; }
   .briefing-section { margin-bottom: 14px; }
+  .changes-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .changes-briefing a { color: inherit; text-decoration: none; }
   .briefing-head { margin-bottom: 12px; }
   .briefing .card { box-shadow: none; break-inside: avoid; }
   .briefing a { color: inherit; text-decoration: none; }

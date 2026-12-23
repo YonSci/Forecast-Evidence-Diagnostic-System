@@ -7,6 +7,7 @@ import { EnsoTracker } from "../components/drivers/EnsoTracker";
 import { OutlookProbabilities } from "../components/outlook/OutlookProbabilities";
 import { TercileBar, TercileLegend } from "../components/outlook/RainfallOutlook";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
+import { WhatChanged } from "../components/changes/WhatChanged";
 import type { RainOutlookSummary, RainSeason } from "../api/rainfall";
 import { combineEthiopia, likelyText, nmmeWeights } from "../lib/rainOutlook";
 import { signed } from "../lib/oceanFormat";
@@ -83,6 +84,8 @@ export function Briefing() {
         <h2>Now</h2>
         {ev.data ? <EnsoTracker data={ev.data} /> : <p className="hint">{ev.error ?? "Loading…"}</p>}
       </section>
+
+      <WhatChanged place="briefing" />
 
       {d && (
         <section className="briefing-section">
