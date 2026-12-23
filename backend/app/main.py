@@ -77,7 +77,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Forecast Evidence and Diagnostic System API",
+    title="Oceanic Forecast Evidence and Diagnostic System API",
     description=(
         "Serves NMME/ERA5/CFSv2-derived rainfall, temperature, and circulation "
         "diagnostics for Ethiopia's Kiremt/JJAS 2026 rainfall outlook, across "
@@ -163,7 +163,7 @@ def health() -> dict:
 @app.get("/", tags=["health"])
 def root() -> dict:
     return {
-        "name": "Forecast Evidence and Diagnostic System API",
+        "name": "Oceanic Forecast Evidence and Diagnostic System API",
         "docs": "/docs",
         "health": "/api/health",
     }

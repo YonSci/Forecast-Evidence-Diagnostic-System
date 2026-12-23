@@ -28,9 +28,6 @@ const GROUPS: Group[] = [
     key: "evidence",
     label: "groupEvidence",
     tabs: [
-      { to: "anomaly", label: "Anomaly", icon: '<path d="M12 3v11"/><path d="M7 9l5 5 5-5"/><path d="M5 21h14"/>' },
-      { to: "atmospheric", label: "Atmospheric", icon: '<path d="M3 10c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/><path d="M3 16c2-3.5 4-3.5 6 0s4 3.5 6 0 4-3.5 6 0"/>' },
-      { to: "oceanic", label: "Oceanic", icon: '<path d="M2 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6-1"/><circle cx="17" cy="6" r="3"/>' },
       { to: "drivers", label: "Oceanic drivers", icon: '<path d="M3 17l5-6 4 3 5-7 4 4"/><circle cx="21" cy="11" r="0.6"/><path d="M3 21h18"/>' },
       { to: "enso-outlook", label: "ENSO outlook", icon: '<path d="M3 12h4l3-7 4 14 3-7h4"/>' },
       { to: "enso-rainfall", label: "ENSO & rainfall", icon: '<path d="M7 16a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5 3.5 3.5 0 0 1 0 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>' },
@@ -64,6 +61,9 @@ const lastTab: Record<string, string> = {};
 // tab from the menu returns to the view left there.
 const lastSearch: Record<string, string> = {};
 const withSearch = (to: string) => ({ pathname: to, search: lastSearch[to] ?? "" });
+
+// Tabs whose own text is translated (the others note they're in English).
+const TRANSLATED = new Set(["season", "onset", "dry-spells", "drought"]);
 
 function groupOf(pathname: string): { group: Group; tab?: string } {
   const seg = pathname.replace(/^\/dashboard\/?/, "").split("/")[0];
@@ -149,7 +149,7 @@ export function Dashboard() {
       <main id="main" className="wrap" tabIndex={-1}>
         {/* Each tab's own title is an h2; this names the page for screen readers. */}
         <h1 className="sr-only">{tabLabel}</h1>
-        {m.englishOnly && <p className="lang-note">{m.englishOnly}</p>}
+        {m.englishOnly && !TRANSLATED.has(tab ?? "") && <p className="lang-note">{m.englishOnly}</p>}
         <ApiHealthBanner />
         <PageBoundary resetKey={pathname}>
           <Outlet />

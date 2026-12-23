@@ -18,9 +18,9 @@ export function MapsDiagnostics() {
       <div className="panel-head">
         <h2>Maps and diagnostics</h2>
         <p className="sub">
-          Report-style diagnostic maps behind the evidence matrix, grouped by evidence stream. For an interactive,
-          selectable rainfall map across every region, period, and initialization, see the Anomaly Evidence tab. Click
-          any map here to enlarge.
+          Report-style diagnostic maps behind the evidence matrix, grouped by evidence stream. For live,
+          interactive maps see the Oceanic drivers tab (sea-surface temperature) and the Season monitoring tabs
+          (rainfall). Click any map here to enlarge.
         </p>
       </div>
 

@@ -1,4 +1,4 @@
-"""Pydantic response models for the Forecast Evidence and Diagnostic System API."""
+"""Pydantic response models for the Oceanic Forecast Evidence and Diagnostic System API."""
 from typing import Optional
 
 from pydantic import BaseModel

@@ -15,14 +15,10 @@ import { signed } from "../../lib/oceanFormat";
 import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { drought as msgs } from "../../i18n/tabs/drought";
 
-const SCALE_HELP: Record<SpiScale, string> = {
-  1: "one month: short dry spells",
-  3: "three months: soil moisture and crops",
-  4: "four months: a whole Belg (to May) or Kiremt (to September)",
-  6: "six months: pasture, rivers and reservoirs",
-  12: "twelve months: groundwater and long droughts",
-};
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 type Range = "all" | "10y";
 const SCALE = numberOf<SpiScale>(SPI_SCALES, 3);
@@ -57,6 +53,8 @@ export function DroughtMonitor() {
   const [point, setPoint, pointName] = useUrlPoint();
   const [range, setRange] = useUrlState("range", RANGE);
   const mapRef = useRef<HTMLDivElement | null>(null);
+  const t = useMsgs(msgs);
+  const c = useMsgs(common);
 
   const map = useFetch<SpiMap>("/api/rainfall/spi", { scale: String(scale), month: month ?? undefined });
   const series = useFetch<SpiSeries>("/api/rainfall/spi/series", { scale: String(scale) });
@@ -101,10 +99,10 @@ export function DroughtMonitor() {
   const e = m?.ethiopia;
   const shortcuts = last
     ? [
-        { label: "Latest month", scale: scale, month: null as string | null },
-        { label: `Last Belg (SPI-4 to May)`, scale: 4 as SpiScale, month: latestEnding(last, 5) },
-        { label: `Last Kiremt (SPI-4 to Sep)`, scale: 4 as SpiScale, month: latestEnding(last, 9) },
-        { label: `Last Bega (SPI-3 to Dec)`, scale: 3 as SpiScale, month: latestEnding(last, 12) },
+        { key: "latest", label: t.latestMonth, scale: scale, month: null as string | null },
+        { key: "belg", label: t.lastBelg, scale: 4 as SpiScale, month: latestEnding(last, 5) },
+        { key: "kiremt", label: t.lastKiremt, scale: 4 as SpiScale, month: latestEnding(last, 9) },
+        { key: "bega", label: t.lastBega, scale: 3 as SpiScale, month: latestEnding(last, 12) },
       ]
     : [];
 
@@ -112,16 +110,12 @@ export function DroughtMonitor() {
     <div className="tabpanel">
       <div className="panel-head outlook-head">
         <div>
-          <h2>Drought monitor</h2>
-          <p className="sub">
-            Where Ethiopia is drier or wetter than normal, measured by the Standardized Precipitation Index (SPI) from CHIRPS satellite
-            rainfall. An SPI of −1 means about a 1-in-6 dry spell for that place and time of year; −2 about 1-in-40. Pick a timescale
-            and any month since 1981, compare it with past droughts, and click the map or find a town for a location&apos;s history.
-          </p>
+          <h2>{t.title}</h2>
+          <p className="sub">{t.intro}</p>
         </div>
         <div className="head-actions">
           <ShareLink />
-          <DownloadCsv name="spi" params={{ scale }} label={`Download SPI-${scale} (CSV)`} what={`Ethiopia's monthly SPI-${scale} since 1981`} />
+          <DownloadCsv name="spi" params={{ scale }} label={t.csvLabel(scale)} what={t.csvWhat(scale)} />
         </div>
       </div>
 
@@ -129,23 +123,23 @@ export function DroughtMonitor() {
 
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
-          <label>Timescale</label>
-          <div className="scope-toggle" role="group" aria-label="Timescale">
+          <label>{t.timescale}</label>
+          <div className="scope-toggle" role="group" aria-label={t.timescale}>
             {SPI_SCALES.map((k) => (
-              <button key={k} className={scale === k ? "active" : ""} aria-pressed={scale === k} onClick={() => setScale(k)} title={SCALE_HELP[k]}>
+              <button key={k} className={scale === k ? "active" : ""} aria-pressed={scale === k} onClick={() => setScale(k)} title={t.scaleHelp[k]}>
                 SPI-{k}
               </button>
             ))}
           </div>
-          <span className="hint drought-scale-help">{SCALE_HELP[scale]}</span>
+          <span className="hint drought-scale-help">{t.scaleHelp[scale]}</span>
         </div>
         <div className="control-field sst-control-narrow">
-          <label htmlFor="spi-year">Month</label>
+          <label htmlFor="spi-year">{t.month}</label>
           <div className="drought-month-picker">
-            <button type="button" className="btn btn-sm" onClick={() => step(-1)} disabled={!first || shown <= first} aria-label="Previous month">◀</button>
-            <select className="control-select" aria-label="Month of the year" value={shown ? Number(shown.slice(5, 7)) : ""} onChange={(ev) => setYM(Number(shown.slice(0, 4)), Number(ev.target.value))}>
+            <button type="button" className="btn btn-sm" onClick={() => step(-1)} disabled={!first || shown <= first} aria-label={t.prevMonth}>◀</button>
+            <select className="control-select" aria-label={t.monthOfYear} value={shown ? Number(shown.slice(5, 7)) : ""} onChange={(ev) => setYM(Number(shown.slice(0, 4)), Number(ev.target.value))}>
               {MONTH_NAMES.map((n, i) => (
-                <option key={n} value={i + 1}>{n}</option>
+                <option key={n} value={i + 1}>{t.monthName(n)}</option>
               ))}
             </select>
             <select id="spi-year" className="control-select" value={shown ? Number(shown.slice(0, 4)) : ""} onChange={(ev) => setYM(Number(ev.target.value), Number(shown.slice(5, 7)))}>
@@ -153,18 +147,18 @@ export function DroughtMonitor() {
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
-            <button type="button" className="btn btn-sm" onClick={() => step(1)} disabled={!last || shown >= last} aria-label="Next month">▶</button>
+            <button type="button" className="btn btn-sm" onClick={() => step(1)} disabled={!last || shown >= last} aria-label={t.nextMonth}>▶</button>
           </div>
         </div>
-        <div className="control-field">
-          <label>Jump to</label>
-          <div className="chip-toggle" role="group" aria-label="Shortcuts">
-            {shortcuts.map((c) => {
-              const on = c.scale === scale && (c.month ?? last) === shown;
+        <div className="control-field drought-jump">
+          <label>{t.jumpTo}</label>
+          <div className="chip-toggle" role="group" aria-label={t.shortcuts}>
+            {shortcuts.map((sc) => {
+              const on = sc.scale === scale && (sc.month ?? last) === shown;
               return (
-                <button key={c.label} className={on ? "on" : undefined} aria-pressed={on}
-                  onClick={() => { setScale(c.scale); setMonth(c.month === last ? null : c.month); }}>
-                  {c.label}
+                <button key={sc.key} className={on ? "on" : undefined} aria-pressed={on}
+                  onClick={() => { setScale(sc.scale); setMonth(sc.month === last ? null : sc.month); }}>
+                  {sc.label}
                 </button>
               );
             })}
@@ -178,33 +172,27 @@ export function DroughtMonitor() {
       <div ref={mapRef} style={{ scrollMarginTop: 150 }}>
         {map.error ? (
           <div className="card map-empty-card">
-            <p>{map.error.includes("404") ? `No SPI-${scale} for ${monthLabel(shown)}: it needs ${scale} months of data.` : `Could not load the drought map (${map.error}).`}</p>
+            <p>{map.error.includes("404") ? t.noSpi(scale, monthLabel(shown)) : t.loadFailed(map.error)}</p>
           </div>
         ) : !m ? (
-          <p className="hint">Loading the drought map…</p>
+          <p className="hint">{t.loadingMap}</p>
         ) : (
           <>
             <div className="rain-summary">
               <div className="rain-summary-text">
-                <b>{monthLabel(m.month)}, SPI-{m.scale}</b> (rainfall over {windowLabel(m.month, m.scale)} against {m.base})
-                {e ? (
-                  <>
-                    : <b>{e.d1}%</b> of Ethiopia&apos;s rainy area in drought
-                    {m.drought_rank && rankText(m.drought_rank, MONTH_NAMES[Number(m.month.slice(5, 7)) - 1])}
-                    .
-                  </>
-                ) : (
-                  ": most of Ethiopia is in its dry season at this timescale, so there is no country summary."
-                )}
-                {m.enso && m.enso !== "Neutral" && <> ENSO at the time: <b>{m.enso}</b>.</>}
-                {map.loading && <span className="hint"> Updating…</span>}
+                <b>{t.summaryHead(monthLabel(m.month), m.scale)}</b>{t.summaryWindow(windowLabel(m.month, m.scale), m.base)}
+                {e
+                  ? t.summaryShare(e.d1, m.drought_rank ? t.rank(m.drought_rank.rank, m.drought_rank.of, t.monthName(MONTH_NAMES[Number(m.month.slice(5, 7)) - 1])) : "")
+                  : t.summaryDry}
+                {m.enso && m.enso !== "Neutral" && t.summaryEnso(c.enso(m.enso))}
+                {map.loading && <span className="hint"> {c.updating}</span>}
               </div>
               {e && (
                 <div className="rain-stats">
-                  <StatTile tone="dry" value={`${e.d1}%`} label="in drought (SPI ≤ −1)" />
-                  <StatTile tone="dry" value={`${e.d15}% / ${e.d2}%`} label="severe or worse (≤ −1.5) / extreme (≤ −2)" />
-                  <StatTile tone="wet" value={`${e.w1}%`} label="unusually wet (SPI ≥ +1)" />
-                  <StatTile value={signed(e.mean, 2)} label={`average SPI; assessed over ${Math.round(e.assessed)}% of Ethiopia`} />
+                  <StatTile tone="dry" value={`${e.d1}%`} label={t.tileDrought} />
+                  <StatTile tone="dry" value={`${e.d15}% / ${e.d2}%`} label={t.tileSevere} />
+                  <StatTile tone="wet" value={`${e.w1}%`} label={t.tileWet} />
+                  <StatTile value={signed(e.mean, 2)} label={t.tileMean(Math.round(e.assessed))} />
                 </div>
               )}
             </div>
@@ -217,101 +205,74 @@ export function DroughtMonitor() {
               signedValues
               onMapClick={(lat, lon) => setPoint([lat, lon])}
               marker={point}
-              emptyReason="No map for this month."
+              emptyReason={t.noMap}
+              label={t.mapLabel}
             />
             <div className="leaflet-map-card" style={{ marginTop: 10 }}>
               <SpiLegend />
             </div>
             <p className="hint" style={{ marginTop: 6 }}>
-              Hover for the SPI; click a location for its history below. Blank: sea, or the dry season there (under {m.min_mm_per_month} mm a
-              month normally falls over the window).
+              {t.mapHint(m.min_mm_per_month)}
             </p>
           </>
         )}
       </div>
 
       <div className="card-head" style={{ marginTop: 26 }}>
-        <h3>How much of Ethiopia was in drought, month by month</h3>
-        <div className="scope-toggle" role="group" aria-label="Period shown">
-          <button className={range === "all" ? "active" : ""} aria-pressed={range === "all"} onClick={() => setRange("all")}>Since 1981</button>
-          <button className={range === "10y" ? "active" : ""} aria-pressed={range === "10y"} onClick={() => setRange("10y")}>Last 10 years</button>
+        <h3>{t.historyTitle}</h3>
+        <div className="scope-toggle" role="group" aria-label={t.periodShown}>
+          <button className={range === "all" ? "active" : ""} aria-pressed={range === "all"} onClick={() => setRange("all")}>{t.since1981}</button>
+          <button className={range === "10y" ? "active" : ""} aria-pressed={range === "10y"} onClick={() => setRange("10y")}>{t.last10}</button>
         </div>
       </div>
       {series.error ? (
-        <p className="hint">Not available ({series.error}).</p>
+        <p className="hint">{t.notAvailable(series.error)}</p>
       ) : !s ? (
-        <p className="hint">Loading…</p>
+        <p className="hint">{c.loading}</p>
       ) : (
         <div className="card drought-card">
           <DroughtHistory series={s} from={from} selected={shown} onPick={(ym) => pick(ym, false)} />
-          <p className="hint">
-            Share of the part of Ethiopia in its rainy season at SPI-{scale} with SPI ≤ −1 (up) or ≥ +1 (down). In a typical month
-            about 16% is at each. Gaps: most of the country in its dry season. The band along the top marks NOAA El Niño and La Niña
-            episodes. Click a month to map it.
-          </p>
+          <p className="hint">{t.historyHint(scale)}</p>
         </div>
       )}
 
       <div className="card-head" style={{ marginTop: 26 }}>
-        <h3>Worst droughts on record (SPI-{scale})</h3>
-        <span className="hint">The months with the most area in drought, one per 12 months</span>
+        <h3>{t.worstTitle(scale)}</h3>
+        <span className="hint">{t.worstHint}</span>
       </div>
       {s && <DroughtEvents events={s.events} scale={scale} widespread={s.widespread_pct} onPick={(ym) => pick(ym)} />}
 
       <div className="card-head" style={{ marginTop: 26 }}>
         <h3>
-          {point && pt.data ? `SPI-${scale} at ${pointName ?? `${pt.data.lat.toFixed(2)}°N, ${pt.data.lon.toFixed(2)}°E`}` : "A location's history"}
+          {point && pt.data ? t.pointTitle(scale, pointName ?? t.latLon(pt.data.lat.toFixed(2), pt.data.lon.toFixed(2))) : t.locationHistory}
         </h3>
         {point && (
           <button type="button" className="btn btn-sm" onClick={() => setPoint(null)}>
-            Clear
+            {t.clear}
           </button>
         )}
       </div>
       {!point ? (
-        <p className="hint">Click the map, or find a town above, to see the SPI at that location for every month since 1981.</p>
+        <p className="hint">{t.pointPrompt}</p>
       ) : pt.error ? (
-        <p className="hint">{pt.error.includes("404") ? "No SPI there: sea, outside the map, or too dry all year at this timescale." : pt.error}</p>
+        <p className="hint">{pt.error.includes("404") ? t.noSpiThere : pt.error}</p>
       ) : !pt.data ? (
-        <p className="hint">Loading…</p>
+        <p className="hint">{c.loading}</p>
       ) : (
         <div className="card drought-card">
           <SpiPointChart point={pt.data} from={from} selected={shown} />
           {pt.data.mean_monthly_mm.some((v) => v != null) && (
             <p className="hint">
-              Normal rainfall here (mm per month, Jan–Dec):{" "}
+              {t.normalHere}
               {pt.data.mean_monthly_mm.map((v) => (v == null ? "–" : v)).join(" · ")}
-              {!pt.data.in_ethiopia && ". This point is outside Ethiopia."}
+              {!pt.data.in_ethiopia && t.outsideEthiopia}
             </p>
           )}
         </div>
       )}
 
-      <Callout title="Reading the SPI.">
-        The SPI compares rainfall with what is normal for that place and time of year, so a dry spell in a dry region counts as much as
-        one in a wet region. It measures rainfall only, not temperature, soil or crop conditions, and CHIRPS can miss very local rain.
-        Use it with field reports, the Ethiopian Meteorology Institute&apos;s bulletins and FEWS NET.
-      </Callout>
-      <p className="hint">
-        Source: {m?.source ?? "CHIRPS v2.0"}. SPI by a gamma fit at each 0.25° cell for each calendar month (McKee et al. 1993; WMO
-        2012), zero totals following Stagge et al. (2015).
-        {m?.live_from && ` Months from ${monthLabel(m.live_from)} were added automatically from the IRI Data Library.`} CHIRPS for a
-        month usually appears in the third week of the next month.
-      </p>
+      <Callout title={t.readingTitle}>{t.reading}</Callout>
+      <p className="hint">{t.source(t.sourceName(m?.source ?? "CHIRPS v2.0"), m?.live_from ? monthLabel(m.live_from) : null)}</p>
     </div>
   );
-}
-
-/** ", the 3rd-largest for October in 46 years" near the top or bottom; nothing in between. */
-function rankText(r: { rank: number; of: number }, monthName: string): string {
-  if (r.rank === 1) return `, the largest for ${monthName} in ${r.of} years`;
-  if (r.rank <= 10) return `, the ${ordinal(r.rank)}-largest for ${monthName} in ${r.of} years`;
-  if (r.rank > r.of - 10) return `, less than in most years for ${monthName} (${ordinal(r.rank)} of ${r.of})`;
-  return "";
-}
-
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }

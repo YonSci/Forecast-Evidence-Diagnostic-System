@@ -6,7 +6,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { SEASON_OR_NULL, YEAR_OR_NULL } from "../../hooks/useSeasonParams";
 import { oneOf, useUrlPlace, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { OnsetArea, OnsetAreaStats, OnsetOverview, OnsetPointSeries, OnsetSeries, OnsetStatus } from "../../api/onset";
+import type { OnsetArea, OnsetAreaStats, OnsetOverview, OnsetPointSeries, OnsetSeries } from "../../api/onset";
 import { isPointSeries, ONSET_STATUSES, posLabel } from "../../api/onset";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
@@ -18,20 +18,15 @@ import { ONSET_HEX } from "../../lib/rainScales";
 import { dekadText } from "../../api/seasonProgress";
 import { CsvGroup, DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
+import { months, regionName, useLang, useMsgs } from "../../i18n";
+import type { Lang } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { onset as msgs } from "../../i18n/tabs/onset";
+
+type M = ReturnType<typeof useMsgs<typeof msgs.en>>;
 
 type Layer = "status" | "date" | "usual";
 const LAYER = oneOf<Layer>(["status", "date", "usual"], "status");
-
-const STATUS_NAME: Record<OnsetStatus, string> = {
-  early: "Early (more than a dekad)",
-  normal: "About on time (within a dekad)",
-  late: "Late (more than a dekad)",
-  late_waiting: "Not started yet, already late",
-  failed: "No onset this season",
-  pending: "Possible start, not yet confirmed",
-  waiting: "Not started yet, not due",
-  continuing: "Rains usually under way when the season starts",
-};
 
 const STATUS_SCALE: BinScale = {
   edges: ONSET_STATUSES.slice(1).map((_, k) => k + 0.5),
@@ -56,11 +51,6 @@ function dateScale(S: number): BinScale {
 
 function pct(v: number | null | undefined): string {
   return v == null ? "–" : `${v}%`;
-}
-
-function dekadsText(a: number): string {
-  const n = Math.abs(a);
-  return `${n % 1 ? n.toFixed(1) : n} dekad${n === 1 ? "" : "s"}`;
 }
 
 function lateShare(st: OnsetAreaStats): number {
@@ -88,6 +78,10 @@ export function Onset() {
   const [year, setYear] = useUrlState("year", YEAR_OR_NULL); // null = the latest
   const [layer, setLayer] = useUrlState("layer", LAYER);
   const [place, setPlace] = useUrlPlace();
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
+  const L = (t: string | null) => (t == null ? null : months(t, lang));
 
   const ov = useFetch<OnsetOverview>("/api/rainfall/onset", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
@@ -124,28 +118,28 @@ export function Onset() {
       const st = ONSET_STATUSES[v];
       const o = p.onset[i][j];
       const u = p.usual[i][j];
-      const usual = u == null ? "" : ` (usually ${posLabel(p, u)})`;
+      const usual = u == null ? "" : m.usualParen(months(posLabel(p, u), lang));
       switch (st) {
         case "continuing":
-          return "Rains usually already under way when the season starts";
+          return m.hoverContinuing;
         case "early":
         case "normal":
         case "late": {
           const a = o != null && u != null ? o - Math.floor(u) : 0;
-          return `Started ${posLabel(p, o)}${a ? `, ${dekadsText(a)} ${a < 0 ? "early" : "late"}` : ""}${usual}`;
+          return m.hoverStarted(months(posLabel(p, o), lang), a, usual);
         }
         case "failed":
-          return `No onset this season${usual}`;
+          return m.hoverFailed(usual);
         case "pending":
-          return `Possible start in the latest dekads${usual}`;
+          return m.hoverPending(usual);
         default:
-          return `Not started yet${usual}`;
+          return m.hoverWaiting(usual);
       }
     },
-    [p],
+    [p, m, lang],
   );
 
-  const seasonShort = p ? RAIN_SEASONS.find((x) => x.key === p.season)!.short : "";
+  const seasonShort = p ? c.seasonShort[p.season] ?? RAIN_SEASONS.find((x) => x.key === p.season)!.short : "";
   const e = p?.ethiopia.stats ?? null;
   const prelimDekads = p && p.prelim_from != null ? p.reached - p.prelim_from : 0;
   const rows = useMemo(
@@ -159,51 +153,47 @@ export function Onset() {
     <div className="tabpanel">
       <div className="panel-head outlook-head">
         <div>
-          <h2>Season onset</h2>
-          <p className="sub">
-            When the rains started this season at every location, against the usual date, with the share of each region where they have
-            started, false starts and dry dekads after the start, and how early or late the rains came in past El Niño, La Niña and neutral
-            seasons. From CHIRPS 10-day rainfall, updated every dekad.
-          </p>
+          <h2>{m.title}</h2>
+          <p className="sub">{m.intro}</p>
         </div>
         <div className="head-actions">
           <ShareLink />
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
-            Rainfall bulletin (print / PDF)
+            {m.bulletin}
           </Link>
           <CsvGroup>
             <DownloadCsv
               plain
               name="onset-dekads"
               params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
-              label="Dekads"
-              what="where the rains had started, dekad by dekad"
+              label={m.csvDekads}
+              what={m.csvDekadsWhat}
             />
             <DownloadCsv
               plain
               name="onset-years"
               params={{ season, year, region: place.region, lat: place.lat, lon: place.lon }}
-              label="Years"
-              what="the onset in every year since 1981"
+              label={m.csvYears}
+              what={m.csvYearsWhat}
             />
-            <DownloadCsv plain name="onset-regions" params={{ season, year }} label="Regions" what="every region's onset" />
+            <DownloadCsv plain name="onset-regions" params={{ season, year }} label={m.csvRegions} what={m.csvRegionsWhat} />
           </CsvGroup>
         </div>
       </div>
 
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">
-          <label>Season</label>
-          <div className="scope-toggle" role="group" aria-label="Season">
+          <label>{c.season}</label>
+          <div className="scope-toggle" role="group" aria-label={c.season}>
             {RAIN_SEASONS.map((x) => (
               <button key={x.key} className={p?.season === x.key ? "active" : ""} aria-pressed={p?.season === x.key} onClick={() => { setSeason(x.key); setYear(null); }}>
-                {x.label}
+                {c.seasonLabel[x.key] ?? x.label}
               </button>
             ))}
           </div>
         </div>
         <div className="control-field sst-control-narrow">
-          <label htmlFor="onset-year">Year</label>
+          <label htmlFor="onset-year">{c.year}</label>
           <select id="onset-year" className="control-select" value={p?.year ?? ""} onChange={(ev) => setYear(Number(ev.target.value))} disabled={!p}>
             {[...(p?.years ?? [])].reverse().map((y) => (
               <option key={y} value={y}>{y}</option>
@@ -211,11 +201,11 @@ export function Onset() {
           </select>
         </div>
         <div className="control-field sst-control-narrow">
-          <label>Map shows</label>
-          <div className="scope-toggle" role="group" aria-label="Map shows">
-            <button className={layer === "status" ? "active" : ""} aria-pressed={layer === "status"} onClick={() => setLayer("status")}>Early / late</button>
-            <button className={layer === "date" ? "active" : ""} aria-pressed={layer === "date"} onClick={() => setLayer("date")}>Start date</button>
-            <button className={layer === "usual" ? "active" : ""} aria-pressed={layer === "usual"} onClick={() => setLayer("usual")}>Usual start</button>
+          <label>{c.mapShows}</label>
+          <div className="scope-toggle" role="group" aria-label={c.mapShows}>
+            <button className={layer === "status" ? "active" : ""} aria-pressed={layer === "status"} onClick={() => setLayer("status")}>{m.layerStatus}</button>
+            <button className={layer === "date" ? "active" : ""} aria-pressed={layer === "date"} onClick={() => setLayer("date")}>{m.layerDate}</button>
+            <button className={layer === "usual" ? "active" : ""} aria-pressed={layer === "usual"} onClick={() => setLayer("usual")}>{m.layerUsual}</button>
           </div>
         </div>
         <div className="control-field sst-control-narrow">
@@ -225,50 +215,46 @@ export function Onset() {
 
       {ov.error ? (
         <div className="card map-empty-card">
-          <p>{ov.error.includes("404") ? "No dekadal rainfall for that season and year." : `Could not load the onset (${ov.error}).`}</p>
+          <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
         </div>
       ) : !p ? (
-        <p className="hint">Loading the season onset…</p>
+        <p className="hint">{m.loadingPage}</p>
       ) : (
         <>
           <div className="rain-summary">
             <div className="rain-summary-text">
-              <b>{seasonShort} {p.year}</b>, data to {p.through} ({p.reached} of {p.n_dekads} dekads
-              {prelimDekads > 0 && `, the last ${prelimDekads === 1 ? "one" : prelimDekads} preliminary`})
-              {e ? (
-                <>
-                  : the rains {complete ? "started" : "have started"} over <b>{e.started_pct}%</b> of the area with a regular {seasonShort} onset
-                  {e.half_label ? (
-                    <>, reaching half of it by <b>{e.half_label}</b></>
-                  ) : (
-                    <>, under half of it{complete ? "" : " so far"}</>
-                  )}
-                  {e.usual_half_label && <> against {e.usual_half_label} usually</>}. Early over {pct(e.shares_pct.early)}, about on time over{" "}
-                  {pct(e.shares_pct.normal)}, late over {pct(e.shares_pct.late)}
-                  {!complete && <>; not started and already late over {pct(e.shares_pct.late_waiting)}</>}
-                  {complete && !!e.shares_pct.failed && <>; no onset at all over {pct(e.shares_pct.failed)}</>}.
-                  {e.continuing_pct != null && e.continuing_pct > 0 && (
-                    <span className="hint">
-                      {" "}Over {e.continuing_pct}% of Ethiopia&apos;s {seasonShort} rainy area the rains are usually already under way when the season
-                      starts, so there is no onset to date there.
-                    </span>
-                  )}
-                </>
-              ) : (
-                ": no area with a regular onset this season."
-              )}
-              {p.enso && p.enso !== "Neutral" && <> ENSO this season: <b>{p.enso}</b>.</>}
-              {ov.loading && <span className="hint"> Updating…</span>}
+              {m.summary({
+                season: seasonShort,
+                year: p.year,
+                through: months(p.through, lang),
+                reached: p.reached,
+                nDekads: p.n_dekads,
+                prelim: prelimDekads,
+                complete,
+                e: e
+                  ? {
+                      started: e.started_pct,
+                      half: L(e.half_label),
+                      usualHalf: L(e.usual_half_label),
+                      early: pct(e.shares_pct.early),
+                      normal: pct(e.shares_pct.normal),
+                      late: pct(e.shares_pct.late),
+                      lateWaiting: pct(e.shares_pct.late_waiting),
+                      failed: pct(e.shares_pct.failed),
+                      anyFailed: !!e.shares_pct.failed,
+                      continuing: e.continuing_pct,
+                    }
+                  : null,
+                enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
+              })}
+              {ov.loading && <span className="hint"> {c.updating}</span>}
             </div>
             {e && (
               <div className="rain-stats">
-                <Tile value={`${e.started_pct}%`} label={`of the onset area where the rains ${complete ? "started" : "have started"}`} />
-                <Tile
-                  value={e.half_label ?? "not yet"}
-                  label={`half the area started${e.half_anom ? ` (${dekadsText(e.half_anom)} ${e.half_anom < 0 ? "early" : "late"})` : e.half_anom === 0 ? " (on time)" : ""}; usually ${e.usual_half_label ?? "–"}`}
-                />
-                <Tile value={pct(e.shares_pct.early)} label="started early (over a dekad before the usual date)" />
-                <Tile value={`${lateShare(e)}%`} label={complete ? "late or no onset" : "late, or not started and already late"} />
+                <Tile value={`${e.started_pct}%`} label={m.tileStarted(complete)} />
+                <Tile value={L(e.half_label) ?? m.notYet} label={m.tileHalf(e.half_anom, L(e.usual_half_label))} />
+                <Tile value={pct(e.shares_pct.early)} label={m.tileEarly} />
+                <Tile value={`${lateShare(e)}%`} label={m.tileLate(complete)} />
               </div>
             )}
           </div>
@@ -284,13 +270,13 @@ export function Onset() {
                 hoverFormat={hover}
                 onMapClick={(lat, lon) => setPlace({ lat, lon })}
                 marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
-                emptyReason="No map for this season."
+                emptyReason={m.noMap}
               />
               <div className="leaflet-map-card" style={{ marginTop: 10 }}>
                 {layer === "status" ? (
                   <div className="prob-legend onset-legend">
                     {legend.map((x) => (
-                      <span key={x}><i style={{ background: ONSET_HEX[x] }} /> {STATUS_NAME[x]}</span>
+                      <span key={x}><i style={{ background: ONSET_HEX[x] }} /> {m.status[x]}</span>
                     ))}
                   </div>
                 ) : (
@@ -298,53 +284,51 @@ export function Onset() {
                 )}
               </div>
               <p className="hint" style={{ marginTop: 6 }}>
-                Hover for the start date; click a location for its dekads. Onset: {p.rule.charAt(0).toLowerCase() + p.rule.slice(1)}, searched from{" "}
-                {p.pre_dekad} to {p.search_last}; usual date: the {p.base} median. Blank: sea, outside the {seasonShort} rains (under{" "}
-                {p.min_clim_mm} mm a season) or no regular onset (the rule met in under half of {p.base}).
+                {m.mapHint(m.rule(p.rule, p.onset_mm, p.follow_mm), months(p.pre_dekad, lang), months(p.search_last, lang), p.base, seasonShort, p.min_clim_mm)}
               </p>
             </div>
 
             <div className="card season-detail">
               <div className="card-head">
-                <h3>{s ? s.place.name : "Ethiopia"}: {s?.place.kind === "point" ? "rain by dekad" : "where the rains have started"}</h3>
+                <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia, s?.place.kind === "point")}</h3>
                 <select
                   className="control-select"
-                  aria-label="Place"
+                  aria-label={c.place}
                   value={place.region ?? (place.lat != null ? "point" : "ET")}
                   onChange={(ev) => ev.target.value !== "point" && pick(ev.target.value)}
                 >
-                  <option value="ET">Ethiopia</option>
+                  <option value="ET">{c.ethiopia}</option>
                   {[...p.regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-                    <option key={r.pcode} value={r.pcode}>{r.name}</option>
+                    <option key={r.pcode} value={r.pcode}>{regionName(r.name, lang)}</option>
                   ))}
-                  {place.lat != null && <option value="point">{place.name ?? "Clicked location"}</option>}
+                  {place.lat != null && <option value="point">{place.name ?? c.clickedLocation}</option>}
                 </select>
               </div>
               {ser.error ? (
-                <p className="hint">{ser.error.includes("404") ? "No rainfall data there." : ser.error}</p>
+                <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
               ) : !s ? (
-                <p className="hint">Loading…</p>
+                <p className="hint">{c.loading}</p>
               ) : isPointSeries(s) ? (
                 <>
-                  <p className="season-place-text">{pointText(s, seasonShort, complete)}</p>
+                  <p className="season-place-text">{pointText(m, lang, s, seasonShort, complete)}</p>
                   <OnsetRainChart s={s} />
                   {s.place.has_onset && (
                     <>
-                      <h4 className="onset-subhead">Start date in every {seasonShort} since {s.years[0]}</h4>
+                      <h4 className="onset-subhead">{m.pointHistory(seasonShort, s.years[0])}</h4>
                       <OnsetHistory s={s} />
-                      <OnsetByEnsoTable rows={s.by_enso} what="Start" />
+                      <OnsetByEnsoTable rows={s.by_enso} what={m.byEnsoStart} />
                     </>
                   )}
                 </>
               ) : (
                 <>
-                  <p className="season-place-text">{areaText(s.stats, s.place.name, seasonShort, complete)}</p>
+                  <p className="season-place-text">{areaText(m, lang, s.stats, regionName(s.place.name, lang), seasonShort, complete)}</p>
                   {s.stats ? (
                     <>
                       <OnsetSpreadChart s={s} />
-                      <h4 className="onset-subhead">Dekad the rains reached half the area, every {seasonShort} since {s.years[0]}</h4>
+                      <h4 className="onset-subhead">{m.areaHistory(seasonShort, s.years[0])}</h4>
                       <OnsetHistory s={s} />
-                      <OnsetByEnsoTable rows={s.by_enso} what="Half the area started" />
+                      <OnsetByEnsoTable rows={s.by_enso} what={m.byEnsoHalf} />
                     </>
                   ) : null}
                 </>
@@ -353,45 +337,45 @@ export function Onset() {
           </div>
 
           <div className="card-head" style={{ marginTop: 24 }}>
-            <h3>All regions, {seasonShort} {p.year}</h3>
-            <span className="hint">Latest first · shares of each region&apos;s onset area · click a region for its chart</span>
+            <h3>{m.allRegions(seasonShort, p.year)}</h3>
+            <span className="hint">{m.regionsHint}</span>
           </div>
           <div className="table-scroll">
             <table className="regions-table">
               <thead>
                 <tr>
-                  <th>Region</th>
-                  <th className="num">Onset area</th>
-                  <th className="num">Started</th>
-                  <th>Half started by</th>
-                  <th>Usually</th>
-                  <th className="num">Early</th>
-                  <th className="num">On time</th>
-                  <th className="num">Late</th>
-                  {!complete && <th className="num">Not started, late</th>}
-                  {complete && <th className="num">No onset</th>}
+                  <th>{c.region}</th>
+                  <th className="num">{m.thOnsetArea}</th>
+                  <th className="num">{m.thStarted}</th>
+                  <th>{m.thHalfBy}</th>
+                  <th>{m.thUsually}</th>
+                  <th className="num">{m.thEarly}</th>
+                  <th className="num">{m.thOnTime}</th>
+                  <th className="num">{m.thLate}</th>
+                  {!complete && <th className="num">{m.thNotStartedLate}</th>}
+                  {complete && <th className="num">{m.thNoOnset}</th>}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r: OnsetArea) => (
                   <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
                     <td>
-                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{r.name}</button>
-                      {r.small && <span className="hint"> · small</span>}
+                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
+                      {r.small && <span className="hint"> · {c.small}</span>}
                     </td>
                     {r.stats ? (
                       <>
-                        <td className="num" title="% of the region's rainy-season area with a regular onset">{pct(r.stats.onset_area_pct)}</td>
+                        <td className="num" title={m.onsetAreaTitle}>{pct(r.stats.onset_area_pct)}</td>
                         <td className="num">{r.stats.started_pct}%</td>
-                        <td>{r.stats.half_label ?? <span className="hint">not yet</span>}</td>
-                        <td>{r.stats.usual_half_label ?? "–"}</td>
+                        <td>{L(r.stats.half_label) ?? <span className="hint">{m.notYet}</span>}</td>
+                        <td>{L(r.stats.usual_half_label) ?? "–"}</td>
                         <td className="num">{pct(r.stats.shares_pct.early)}</td>
                         <td className="num">{pct(r.stats.shares_pct.normal)}</td>
                         <td className="num">{pct(r.stats.shares_pct.late)}</td>
                         <td className="num">{pct(complete ? r.stats.shares_pct.failed : r.stats.shares_pct.late_waiting)}</td>
                       </>
                     ) : (
-                      <td colSpan={8} className="hint">No regular {seasonShort} onset</td>
+                      <td colSpan={8} className="hint">{m.noRegular(seasonShort)}</td>
                     )}
                   </tr>
                 ))}
@@ -399,18 +383,15 @@ export function Onset() {
             </table>
           </div>
 
-          <Callout title="Reading the onset.">
-            The onset here is a rainfall rule, not a planting date: local practice and soils decide when farmers plant, and one rule cannot
-            fit both the highlands and the lowlands. Dekads are 10 days, so a start one dekad off the usual date is within normal spread. A
-            start found in the latest dekads is provisional until the dekads after it are out, and the newest ones are CHIRPS{" "}
-            <i>preliminary</i> estimates. See the <Link to="/dashboard/season">Season so far</Link> tab for the rainfall totals and the{" "}
-            <Link to="/dashboard/enso-rainfall">ENSO &amp; Rainfall</Link> tab for ENSO&apos;s effect on the season&apos;s totals.
+          <Callout title={m.readingTitle}>
+            {m.reading(<Link to="/dashboard/season">{m.seasonLink}</Link>, <Link to="/dashboard/enso-rainfall">{m.ensoLink}</Link>)}
           </Callout>
           <p className="hint">
-            Source: {p.source}. Final dekads to {dekadText(p.last_final_dekad)}
-            {p.last_dekad !== p.last_final_dekad && `; preliminary dekads to ${dekadText(p.last_dekad)} from the Climate Hazards Center`}. Region figures
-            count the cells with a regular onset; the &quot;half started by&quot; date is the first dekad by which the rains had started over half
-            of them.
+            {m.source(
+              p.source,
+              months(dekadText(p.last_final_dekad), lang),
+              p.last_dekad !== p.last_final_dekad ? months(dekadText(p.last_dekad), lang) : null,
+            )}
           </p>
         </>
       )}
@@ -419,51 +400,64 @@ export function Onset() {
 }
 
 function DateLegend({ p, S, showNotStarted }: { p: OnsetOverview; S: number; showNotStarted: boolean }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   const colors = ramp(DATE_RAMP, S + 1);
   return (
-    <div className="binned-legend" aria-label="Color scale">
-      <div className="binned-legend-title">{showNotStarted ? `Dekad the rains started, ${p.year}` : `Usual start dekad (${p.base} median)`}</div>
+    <div className="binned-legend" aria-label={c.colorScale}>
+      <div className="binned-legend-title">{showNotStarted ? m.legDateTitle(p.year) : m.legUsualTitle(p.base)}</div>
       <div className="binned-legend-row">
-        {colors.map((c, k) => {
-          const label = posLabel(p, k - 1);
+        {colors.map((col, k) => {
+          const raw = posLabel(p, k - 1);
+          const label = months(raw, lang);
           return (
-            <div key={k} className="binned-legend-cell" title={k === 0 ? `${label} (before the season)` : label}>
-              <span className="binned-legend-swatch" style={{ background: c }} />
-              <span className="binned-legend-tick onset-date-tick">{k === 0 ? "before" : label.startsWith("1–") ? label.split(" ")[1] : ""}</span>
+            <div key={k} className="binned-legend-cell" title={k === 0 ? `${label}${m.beforeSeason}` : label}>
+              <span className="binned-legend-swatch" style={{ background: col }} />
+              <span className="binned-legend-tick onset-date-tick">{k === 0 ? m.before : raw.startsWith("1–") ? months(raw.split(" ")[1], lang) : ""}</span>
             </div>
           );
         })}
       </div>
       <div className="prob-legend onset-legend" style={{ marginTop: 6 }}>
-        {showNotStarted && <span><i style={{ background: ONSET_HEX.waiting }} /> Not started</span>}
-        <span><i style={{ background: ONSET_HEX.continuing }} /> {STATUS_NAME.continuing}</span>
+        {showNotStarted && <span><i style={{ background: ONSET_HEX.waiting }} /> {m.notStarted}</span>}
+        <span><i style={{ background: ONSET_HEX.continuing }} /> {m.status.continuing}</span>
       </div>
     </div>
   );
 }
 
-function pointText(s: OnsetPointSeries, seasonShort: string, complete: boolean): string {
-  if (!s.place.rainy_season) return `${seasonShort} is not a rainy season here (under ${s.min_clim_mm} mm normally).`;
-  if (s.place.continuing) return `Here the rains are usually already under way when ${seasonShort} starts (${s.pre_dekad} or earlier), so there is no onset to date.`;
-  if (!s.place.has_onset) return `No regular ${seasonShort} onset here: the rule is met in under half of ${s.base}.`;
-  const usual = s.usual_label ? ` The usual start is ${s.usual_label}.` : "";
-  const dry = s.onset_pos != null
-    ? ` ${s.dry.length} dry dekad${s.dry.length === 1 ? "" : "s"} (under ${s.dry_mm} mm) since the start${s.dry_normal != null ? `, against ${s.dry_normal} on average over the same stretch` : ""}.`
-    : "";
-  const fs = s.false_starts.length ? ` ${s.false_starts.length === 1 ? "One false start" : `${s.false_starts.length} false starts`} before it.` : "";
-  if (s.onset_pos != null) {
-    const a = s.anom;
-    const when = a == null || Math.abs(a) <= s.tolerance_dekads ? "about on time" : `${dekadsText(a)} ${a < 0 ? "early" : "late"}`;
-    return `The rains started ${s.onset_label}${s.onset_pos < 0 ? " (before the season)" : ""}, ${when}.${usual}${fs}${dry}`;
-  }
-  if (s.pending_pos != null) return `A possible start in ${posLabel(s, s.pending_pos)}, to be confirmed by the next dekads.${usual}${fs}`;
-  return `${complete ? "No onset this season." : "The rains have not started yet."}${usual}${fs}`;
+function pointText(m: M, lang: Lang, s: OnsetPointSeries, seasonShort: string, complete: boolean): string {
+  const L = (t: string | null) => (t == null ? null : months(t, lang));
+  return m.pointText({
+    season: seasonShort,
+    rainy: s.place.rainy_season,
+    minClim: s.min_clim_mm,
+    continuing: s.place.continuing,
+    preDekad: months(s.pre_dekad, lang),
+    hasOnset: s.place.has_onset,
+    base: s.base,
+    usual: L(s.usual_label),
+    started: s.onset_pos != null,
+    onset: L(s.onset_label),
+    before: s.onset_pos != null && s.onset_pos < 0,
+    anom: s.anom,
+    tolerance: s.tolerance_dekads,
+    dry: s.dry.length,
+    dryMm: s.dry_mm,
+    dryNormal: s.dry_normal,
+    falseStarts: s.false_starts.length,
+    pending: s.pending_pos != null ? months(posLabel(s, s.pending_pos), lang) : null,
+    complete,
+  });
 }
 
-function areaText(st: OnsetAreaStats | null, name: string, seasonShort: string, complete: boolean): string {
-  if (!st) return `No part of ${name} has a regular ${seasonShort} onset.`;
-  const half = st.half_label
-    ? `half of it by ${st.half_label}${st.usual_half_label ? ` (usually ${st.usual_half_label})` : ""}`
-    : `under half of it${complete ? "" : " so far"}${st.usual_half_label ? ` (usually half by ${st.usual_half_label})` : ""}`;
-  return `The rains ${complete ? "started" : "have started"} over ${st.started_pct}% of ${name}'s onset area (${pct(st.onset_area_pct)} of its ${seasonShort} rainy area), ${half}.`;
+function areaText(m: M, lang: Lang, st: OnsetAreaStats | null, name: string, seasonShort: string, complete: boolean): string {
+  const L = (t: string | null) => (t == null ? null : months(t, lang));
+  return m.areaText({
+    name,
+    season: seasonShort,
+    complete,
+    st: st ? { started: st.started_pct, area: pct(st.onset_area_pct), half: L(st.half_label), usualHalf: L(st.usual_half_label) } : null,
+  });
 }

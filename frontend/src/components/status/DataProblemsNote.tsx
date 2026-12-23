@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import type { DataStatus } from "../../api/dataStatus";
 import { useFetch } from "../../hooks/useFetch";
 import { Callout } from "../ui/Callout";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
 
 /**
  * A warning above a page built on live data when a source it uses failed to
@@ -9,17 +11,18 @@ import { Callout } from "../ui/Callout";
  */
 export function DataProblemsNote({ tab }: { tab: string }) {
   const { data } = useFetch<DataStatus>("/api/data-status");
+  const c = useMsgs(common);
   const bad = (data?.sources ?? []).filter((s) => (s.status === "error" || s.status === "late") && s.feeds.includes(tab));
   if (!bad.length) return null;
   return (
     <div className="no-print freshness-note" role="status">
-      <Callout tone="warn" title={bad.length === 1 ? "Some data may be behind." : "Some data may be behind:"}>
+      <Callout tone="warn" title={bad.length === 1 ? c.dataBehind1 : c.dataBehindN}>
         {bad.map((s) => (
           <span key={s.key} className="data-problem">
             <b>{s.name}.</b> {s.text}{" "}
           </span>
         ))}
-        <Link to="/dashboard/methodology#data-status">Data status</Link>
+        <Link to="/dashboard/methodology#data-status">{c.dataStatus}</Link>
       </Callout>
     </div>
   );

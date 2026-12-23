@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { regionName, useLang, useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
 import { loadTowns, searchTowns, type Town, type TownMatch } from "../../lib/towns";
 
 /**
@@ -7,7 +9,9 @@ import { loadTowns, searchTowns, type Town, type TownMatch } from "../../lib/tow
  * click would. The town list downloads the first time the box is used.
  * The ARIA combobox pattern: the input keeps focus, the list is announced.
  */
-export function PlaceSearch({ onPick, label = "Find a town" }: { onPick: (town: Town) => void; label?: string }) {
+export function PlaceSearch({ onPick, label }: { onPick: (town: Town) => void; label?: string }) {
+  const c = useMsgs(common);
+  const lang = useLang();
   const id = useId();
   const [text, setText] = useState("");
   const [towns, setTowns] = useState<Awaited<ReturnType<typeof loadTowns>> | null>(null);
@@ -52,22 +56,22 @@ export function PlaceSearch({ onPick, label = "Find a town" }: { onPick: (town: 
   const status = !show
     ? ""
     : failed
-      ? "The town list could not load. Check the connection, or click the map instead."
+      ? c.townListFailed
       : !towns
-        ? "Loading the town list…"
+        ? c.townListLoading
         : matches.length === 0
-          ? "No town by that name. Try another spelling, or click the map."
-          : `${matches.length} ${matches.length === 1 ? "town" : "towns"} found; use the arrow keys and Enter to pick.`;
+          ? c.townNone
+          : c.townFound(matches.length);
 
   return (
     <div className="place-search">
-      <label htmlFor={`${id}-input`}>{label}</label>
+      <label htmlFor={`${id}-input`}>{label ?? c.findTown}</label>
       <input
         ref={input}
         id={`${id}-input`}
         className="control-select place-search-input"
         type="search"
-        placeholder="e.g. Gondar, Hawassa, Jijiga"
+        placeholder={c.townPlaceholder}
         autoComplete="off"
         spellCheck={false}
         role="combobox"
@@ -87,7 +91,7 @@ export function PlaceSearch({ onPick, label = "Find a town" }: { onPick: (town: 
         onBlur={() => setOpen(false)}
       />
       <div className="place-search-pop" hidden={!show || matches.length === 0}>
-      <ul id={`${id}-list`} role="listbox" aria-label="Towns" className="place-search-list">
+      <ul id={`${id}-list`} role="listbox" aria-label={c.townsLabel} className="place-search-list">
         {matches.map((m, i) => (
           <li
             key={`${m.town.name}|${m.town.lat}|${m.town.lon}`}
@@ -101,13 +105,13 @@ export function PlaceSearch({ onPick, label = "Find a town" }: { onPick: (town: 
           >
             <b>{m.town.name}</b>
             <span className="hint">
-              {m.town.region ?? "contested area"}
-              {m.via && ` · also ${m.via}`}
+              {m.town.region ? regionName(m.town.region, lang) : c.contested}
+              {m.via && c.townAlso(m.via)}
             </span>
           </li>
         ))}
       </ul>
-      <p className="place-search-credit hint">Towns: Wikidata, GeoNames (CC BY 4.0)</p>
+      <p className="place-search-credit hint">{c.townCredit}</p>
       </div>
       <span id={`${id}-status`} className="sr-only" aria-live="polite">{status}</span>
       {show && (failed || !towns || matches.length === 0) && <p className="hint place-search-note">{status}</p>}

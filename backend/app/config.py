@@ -1,5 +1,5 @@
 """
-Static configuration and metadata for the Forecast Evidence and Diagnostic
+Static configuration and metadata for the Oceanic Forecast Evidence and Diagnostic
 System API. Mirrors the REGION_META / INIT_META / VARIABLE_META / DOMAINS
 definitions already validated in the project's scripts (04, 05, 15, 19, 21)
 and in the earlier HTML-artifact build of this dashboard.

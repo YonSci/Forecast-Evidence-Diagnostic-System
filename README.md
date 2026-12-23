@@ -1,8 +1,13 @@
-# Forecast Evidence and Diagnostic System
+# Oceanic Forecast Evidence and Diagnostic System
 
-A web app testing whether NMME's Kiremt/JJAS 2026 rainfall forecast for Ethiopia and the
-Greater Horn of Africa is physically consistent with atmospheric circulation and ocean-state
-drivers — across three real NMME initialization cycles (May, June, July 2026).
+A web app that follows the ocean drivers of Ethiopia's rainy seasons — El Niño / La Niña and
+the Indian Ocean Dipole — from NOAA's live data, turns NMME's ENSO forecasts into the odds of a
+dry, near-normal or wet Belg, Kiremt and Bega at every location, shows how well that would have
+worked in past seasons, and tracks each season dekad by dekad (rain so far, onset, dry spells,
+drought), with decisions, regional profiles, alerts, briefings and bulletins built on top, in
+English and Amharic. It began as a test of whether NMME's Kiremt/JJAS 2026 forecast was
+physically consistent with the atmosphere and ocean (the May–July 2026 pipeline run behind the
+*Evidence matrix*).
 
 This repo has three parts:
 
@@ -27,9 +32,13 @@ Recharts (charts)                      tables/*.csv   (pipeline output CSVs)
                                         gallery/*.png  (report-style diagnostic figures)
 ```
 
-The Leaflet map on the Anomaly Evidence tab renders the pipeline's precipitation-anomaly
-rasters as geo-referenced `<ImageOverlay>` layers (positioned by their real lat/lon bounding
-box) over a CartoDB Positron basemap — not a custom tile server.
+The Leaflet maps (Season monitoring, ENSO & rainfall, Regions) draw gridded rasters as
+geo-referenced `<ImageOverlay>` layers (positioned by their real lat/lon bounding box) over a
+CartoDB Positron basemap — not a custom tile server. The dashboard opens on *Oceanic drivers*.
+The earlier *Anomaly*, *Atmospheric* and *Oceanic* evidence tabs (the static May–July 2026 NMME /
+ERA5 / CFSv2 pipeline run) were retired when the system turned to the live ocean drivers; their
+old links open *Oceanic drivers*, and the pipeline's scores still feed the *Evidence matrix* and
+the `/api/anomaly`, `/api/atmospheric` and `/api/oceanic` endpoints.
 
 ## Local development
 
@@ -407,9 +416,13 @@ Amharic. `en.tsx` holds every English string, `am.tsx` the Amharic, typed agains
 fails if a key is missing; `format.ts` writes month names, dates and region names in either
 language. Translated so far: the navigation and tab names, the home page, the offline and server
 bars, page-loading messages, the *Since the last update* panel (its items are worded in the browser
-from the `kind`, `now`, `before` and dates `/api/changes` gives each one) and the briefing's frame.
-The dashboard tabs' own text and the server's sentences stay in English for now, and the dashboard
-says so in Amharic. Ethiopic text uses the system fonts (Noto Sans Ethiopic, Nyala or Ebrima, Kefa).
+from the `kind`, `now`, `before` and dates `/api/changes` gives each one), the briefing's frame, and
+the four *Season monitoring* tabs (*Season so far*, *Season onset*, *Dry spells*, *Drought
+monitor*): headings, controls, map layers and legends, stat tiles, tables, chart summaries,
+tooltips and the shared town search, link and CSV buttons. Each tab's messages are an `{ en, am }`
+pair in `i18n/tabs/` (shared ones in `tabs/common.tsx`), read with `useMsgs()`; the tabs' summary
+sentences are worded in the browser from the figures the server sends. The other dashboard tabs
+stay in English for now, and say so in Amharic. Ethiopic text uses the system fonts (Noto Sans Ethiopic, Nyala or Ebrima, Kefa).
 The Amharic wording should be reviewed by a native-speaking climate specialist.
 
 **Server wake-up notice** (`frontend/src/lib/serverWake.ts`, `components/ui/ServerNotice.tsx`,
@@ -491,7 +504,7 @@ repo yet.
    ```
    Redeploy the backend for the CORS change to take effect.
 
-5. **Verify** — open the Vercel URL, go to the Anomaly Evidence tab, and confirm the map and
+5. **Verify** — open the Vercel URL, go to the Oceanic drivers tab, and confirm the map and
    charts load real data (not stuck on "Loading…", which usually means the `VITE_API_BASE_URL`
    or `FRONTEND_ORIGIN` values don't match).
 
@@ -513,7 +526,7 @@ repo yet.
   covers a narrower set of forecast months, since NMME real-time anomaly products skip the
   partially-elapsed initialization month (see the Methodology tab, or `scripts/13`-`22`'s
   docstrings, for the verification behind that).
-- The Atmospheric, Oceanic, and Integrated Evidence Matrix tabs are only backed by the
+- The Integrated Evidence Matrix is only backed by the
   May-init pipeline run (CFSv2/ERA5/evidence-scoring wasn't recomputed for June/July) — this is
   surfaced in the UI, not hidden.
 - This is a research-grade diagnostic tool, not an official seasonal outlook. See the

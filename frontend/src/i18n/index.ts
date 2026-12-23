@@ -67,3 +67,14 @@ export function useT(): Messages {
 export function messages(l: Lang = lang): Messages {
   return MESSAGES[l];
 }
+
+/** The type a page's Amharic messages must have: every key of its English ones. */
+export type Shape<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => R : T[K] };
+
+/**
+ * A page's own messages (an { en, am } pair kept beside the page's other
+ * text in i18n/tabs/), in the current language.
+ */
+export function useMsgs<T>(pair: { en: T; am: Shape<T> }): T {
+  return (useLang() === "am" ? pair.am : pair.en) as T;
+}

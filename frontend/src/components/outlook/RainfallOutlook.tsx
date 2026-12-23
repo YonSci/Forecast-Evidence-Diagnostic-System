@@ -4,6 +4,8 @@ import { useFetch } from "../../hooks/useFetch";
 import type { Codec } from "../../hooks/useUrlState";
 import { oneOf, useUrlPoint, useUrlState } from "../../hooks/useUrlState";
 import { Pill } from "../ui/Pill";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
 import { RAIN_SEASONS } from "../../api/rainfall";
 import type { OutlookPhaseKey, RainOutlook, RainSeason } from "../../api/rainfall";
 import type { GridResponse, OverlayInfo } from "../../api/types";
@@ -78,10 +80,11 @@ function nearest(arr: number[], v: number): number {
 
 /** 100% stacked bar: below | near | above normal. */
 export function TercileBar({ t, compact = false }: { t: Tercile; compact?: boolean }) {
+  const c = useMsgs(common);
   const segs = [
-    { k: "below", name: "Below normal", v: t.below, bg: DRY_HEX, ink: "#0e1420" },
-    { k: "near", name: "Near normal", v: t.near, bg: OUTLOOK_NEAR_HEX, ink: "#1f2328" },
-    { k: "above", name: "Above normal", v: t.above, bg: WET_HEX, ink: "#0e1420" },
+    { k: "below", name: c.catName.below, v: t.below, bg: DRY_HEX, ink: "#0e1420" },
+    { k: "near", name: c.catName.near, v: t.near, bg: OUTLOOK_NEAR_HEX, ink: "#1f2328" },
+    { k: "above", name: c.catName.above, v: t.above, bg: WET_HEX, ink: "#0e1420" },
   ];
   return (
     <div className={`prob-bar${compact ? " compact" : ""}`} role="img" aria-label={segs.map((s) => `${s.name} ${Math.round(s.v)}%`).join(", ")}>
@@ -95,17 +98,19 @@ export function TercileBar({ t, compact = false }: { t: Tercile; compact?: boole
 }
 
 export function TercileLegend() {
+  const c = useMsgs(common);
   return (
     <div className="prob-legend">
-      <span><i style={{ background: DRY_HEX }} /> Below normal (driest third of 1991–2020)</span>
-      <span><i style={{ background: OUTLOOK_NEAR_HEX }} /> Near normal</span>
-      <span><i style={{ background: WET_HEX }} /> Above normal (wettest third)</span>
+      <span><i style={{ background: DRY_HEX }} /> {c.legBelow}</span>
+      <span><i style={{ background: OUTLOOK_NEAR_HEX }} /> {c.legNear}</span>
+      <span><i style={{ background: WET_HEX }} /> {c.legAbove}</span>
     </div>
   );
 }
 
 /** Legend of the "most likely" map: below bins | near | above bins. */
 export function LikelyLegend() {
+  const m = useMsgs(common);
   const below = OUTLOOK_SCALE.colors.slice(0, 4).reverse();
   const above = OUTLOOK_SCALE.colors.slice(5);
   const group = (title: string, colors: string[]) => (
@@ -122,10 +127,10 @@ export function LikelyLegend() {
     </div>
   );
   return (
-    <div className="binned-legend rain-outlook-legend" aria-label="Color scale">
-      {group("Below normal most likely (%)", below)}
+    <div className="binned-legend rain-outlook-legend" aria-label={m.colorScale}>
+      {group(m.likelyBelow, below)}
       <div className="rain-outlook-legend-group">
-        <div className="binned-legend-title">Near normal</div>
+        <div className="binned-legend-title">{m.legNear}</div>
         <div className="binned-legend-row">
           <div className="binned-legend-cell">
             <span className="binned-legend-swatch" style={{ background: OUTLOOK_NEAR_HEX }} />
@@ -133,8 +138,8 @@ export function LikelyLegend() {
           </div>
         </div>
       </div>
-      {group("Above normal most likely (%)", above)}
-      <div className="hint rain-outlook-legend-note">Clear: no category reaches {LIKELY_MIN}% (equal chances), sea, or the dry season.</div>
+      {group(m.likelyAbove, above)}
+      <div className="hint rain-outlook-legend-note">{m.likelyClear(LIKELY_MIN)}</div>
     </div>
   );
 }

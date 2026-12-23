@@ -7,6 +7,9 @@ import {
 import type { OnsetAreaSeries, OnsetByEnso, OnsetMeta, OnsetPointSeries, OnsetSeries } from "../../api/onset";
 import { isPointSeries, posLabel } from "../../api/onset";
 import { COOL, ensoColor, WARM } from "../../lib/ensoStyle";
+import { months, regionName, useLang, useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { onset as msgs } from "../../i18n/tabs/onset";
 
 const AXIS = { fontSize: 11, fill: "var(--muted)" };
 const THIS_YEAR = "var(--accent)";
@@ -30,6 +33,10 @@ const month = (label: string) => label.split(" ")[1];
  * and its usual date, false starts and dry dekads after the onset.
  */
 export function OnsetRainChart({ s }: { s: OnsetPointSeries }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
+  const mm = lang === "am" ? "ሚሜ" : "mm";
   const pf = s.prelim_from;
   const rows = useMemo(
     () =>
@@ -53,18 +60,28 @@ export function OnsetRainChart({ s }: { s: OnsetPointSeries }) {
   const yTicks = Array.from({ length: Math.ceil(top / step) + 1 }, (_, i) => i * step);
   const onsetLabel = s.onset_pos != null ? posLabel(s, s.onset_pos) : null;
   const usualLabel = s.usual_pos != null ? posLabel(s, s.usual_pos) : null;
-  const flag = (r: (typeof rows)[number]) => (r.dry ? "dry" : r.falseStart ? "false start" : r.pending ? "?" : "");
+  const flag = (r: (typeof rows)[number]) => (r.dry ? m.flagDry : r.falseStart ? m.flagFalse : r.pending ? "?" : "");
 
   const got = s.rain.flatMap((v, k) => (v == null ? [] : [[v, s.normal_rain[k] ?? 0]]));
-  const summary = `Rain each dekad of the ${s.season_label.split(" ")[0]} ${s.year} season in ${s.place.name}, through ${s.through}. ${onsetLabel ? `The rains started in ${onsetLabel}` : "The rains have not started"}${usualLabel ? `; they usually start in ${usualLabel}` : ""}.${s.false_starts.length ? ` False starts: ${s.false_starts.length}.` : ""}${s.dry.length ? ` Dry dekads after the onset: ${s.dry.length}.` : ""}${got.length ? ` Rain so far ${Math.round(got.reduce((a, g) => a + g[0], 0))} mm against a normal of ${Math.round(got.reduce((a, g) => a + g[1], 0))} mm.` : ""}`;
+  const summary = m.rainSummary({
+    season: c.seasonShort[s.season] ?? s.season_label.split(" ")[0],
+    year: s.year,
+    place: s.place.name,
+    through: months(s.through, lang),
+    onset: onsetLabel ? months(onsetLabel, lang) : null,
+    usual: usualLabel ? months(usualLabel, lang) : null,
+    falseStarts: s.false_starts.length,
+    dry: s.dry.length,
+    got: got.length ? { rain: Math.round(got.reduce((a, g) => a + g[0], 0)), normal: Math.round(got.reduce((a, g) => a + g[1], 0)) } : null,
+  });
   return (
     <div>
       <ChartFrame summary={summary}>
         <ResponsiveContainer width="100%" height={300}>
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 22, right: 16, bottom: 4, left: 0 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="var(--hairline)" />
-            <XAxis dataKey="label" ticks={monthTicks(rows)} tick={AXIS} stroke="var(--hairline)" tickFormatter={(d: string, i: number) => (i === 0 ? "before" : month(d))} />
-            <YAxis width={44} tick={AXIS} stroke="var(--hairline)" domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} label={{ value: "mm", position: "insideTopLeft", offset: 0, dy: -18, dx: 8, fontSize: 11, fill: "var(--muted)" }} />
+            <XAxis dataKey="label" ticks={monthTicks(rows)} tick={AXIS} stroke="var(--hairline)" tickFormatter={(d: string, i: number) => (i === 0 ? m.before : months(month(d), lang))} />
+            <YAxis width={44} tick={AXIS} stroke="var(--hairline)" domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} label={{ value: mm, position: "insideTopLeft", offset: 0, dy: -18, dx: 8, fontSize: 11, fill: "var(--muted)" }} />
             <Bar dataKey="rain" radius={[3, 3, 0, 0]} isAnimationActive={false}>
               {rows.map((r) => (
                 <Cell key={r.pos} fill={THIS_YEAR} fillOpacity={r.pos < 0 ? 0.35 : r.prelim ? 0.5 : 0.9} />
@@ -77,12 +94,12 @@ export function OnsetRainChart({ s }: { s: OnsetPointSeries }) {
               }} />
             </Bar>
             <Line dataKey="normal" stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-            <ReferenceLine y={s.onset_mm} stroke="var(--muted)" strokeDasharray="2 3" label={{ value: `${s.onset_mm} mm`, position: "insideTopRight", fontSize: 10, fill: "var(--muted)" }} />
+            <ReferenceLine y={s.onset_mm} stroke="var(--muted)" strokeDasharray="2 3" label={{ value: `${s.onset_mm} ${mm}`, position: "insideTopRight", fontSize: 10, fill: "var(--muted)" }} />
             {usualLabel && (
-              <ReferenceLine x={usualLabel} stroke="var(--muted)" strokeDasharray="4 3" label={{ value: "usual", position: "top", fontSize: 10, fill: "var(--muted)" }} />
+              <ReferenceLine x={usualLabel} stroke="var(--muted)" strokeDasharray="4 3" label={{ value: m.refUsual, position: "top", fontSize: 10, fill: "var(--muted)" }} />
             )}
             {onsetLabel && (
-              <ReferenceLine x={onsetLabel} stroke="var(--ink)" strokeWidth={1.5} label={{ value: "start", position: "insideTopLeft", fontSize: 10.5, fill: "var(--ink)", dy: -16 }} />
+              <ReferenceLine x={onsetLabel} stroke="var(--ink)" strokeWidth={1.5} label={{ value: m.refStart, position: "insideTopLeft", fontSize: 10.5, fill: "var(--ink)", dy: -16 }} />
             )}
             <Tooltip
               cursor={{ fill: "var(--neutral-soft)", fillOpacity: 0.5 }}
@@ -92,14 +109,14 @@ export function OnsetRainChart({ s }: { s: OnsetPointSeries }) {
                 if (!r) return null;
                 return (
                   <div className="chart-tooltip">
-                    <b>{r.label}{r.pos < 0 ? " (before the season)" : ""}</b>
-                    <div>{s.year}: <b>{r.rain ?? "–"} mm</b>{r.prelim && <span className="hint"> (preliminary)</span>}</div>
-                    {r.normal != null && <div>Normal: {r.normal} mm</div>}
-                    {r.label === onsetLabel && <div><b>The rains started</b></div>}
-                    {r.label === usualLabel && <div className="hint">Usual start ({s.base} median)</div>}
-                    {r.falseStart && <div className="hint">False start: under {s.follow_mm} mm in the next two dekads</div>}
-                    {r.pending && <div className="hint">Possible start: waiting for the next dekads</div>}
-                    {r.dry && <div className="hint">Dry dekad (under {s.dry_mm} mm) after the start</div>}
+                    <b>{months(r.label, lang)}{r.pos < 0 ? m.beforeSeason : ""}</b>
+                    <div>{s.year}: <b>{r.rain ?? "–"} {mm}</b>{r.prelim && <span className="hint">{m.tipPrelim}</span>}</div>
+                    {r.normal != null && <div>{m.tipNormal} {r.normal} {mm}</div>}
+                    {r.label === onsetLabel && <div><b>{m.tipStarted}</b></div>}
+                    {r.label === usualLabel && <div className="hint">{m.tipUsual(s.base)}</div>}
+                    {r.falseStart && <div className="hint">{m.tipFalse(s.follow_mm)}</div>}
+                    {r.pending && <div className="hint">{m.tipPending}</div>}
+                    {r.dry && <div className="hint">{m.tipDry(s.dry_mm)}</div>}
                   </div>
                 );
               }}
@@ -108,9 +125,9 @@ export function OnsetRainChart({ s }: { s: OnsetPointSeries }) {
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i style={{ background: THIS_YEAR, opacity: 0.9 }} /> {s.year}{pf != null && " (paler: preliminary)"}</span>
-        <span><i className="season-legend-dash" /> Normal ({s.base})</span>
-        <span><i className="onset-legend-rule" /> Onset threshold ({s.onset_mm} mm)</span>
+        <span><i style={{ background: THIS_YEAR, opacity: 0.9 }} /> {s.year}{pf != null && m.legPaler}</span>
+        <span><i className="season-legend-dash" /> {m.legNormal(s.base)}</span>
+        <span><i className="onset-legend-rule" /> {m.legThreshold(s.onset_mm)}</span>
       </div>
     </div>
   );
@@ -122,6 +139,9 @@ export function OnsetRainChart({ s }: { s: OnsetPointSeries }) {
  * confirmed), the 1991–2020 average and the range since 1981.
  */
 export function OnsetSpreadChart({ s }: { s: OnsetAreaSeries }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   const pf = s.provisional_from;
   const rows = useMemo(
     () =>
@@ -141,17 +161,25 @@ export function OnsetSpreadChart({ s }: { s: OnsetAreaSeries }) {
   );
   const lastRow = [...rows].reverse().find((r) => r.v != null);
   const st = s.stats;
-  const summary = `Share of ${s.place.name}'s onset area where the ${s.season_label.split(" ")[0]} ${s.year} rains had started, dekad by dekad.${lastRow ? ` ${lastRow.v}% by ${lastRow.label.split("–")[1]}, against an average of ${lastRow.normal ?? "–"}% by then.` : ""}${st ? ` Half the area ${st.half_label ? `had started by ${st.half_label}` : "has not started yet"}${st.usual_half_label ? `; usually by ${st.usual_half_label}` : ""}.` : ""}`;
+  const summary = m.spreadSummary({
+    place: regionName(s.place.name, lang),
+    season: c.seasonShort[s.season] ?? s.season_label.split(" ")[0],
+    year: s.year,
+    last: lastRow ? { v: lastRow.v, by: months(lastRow.label.split("–")[1], lang), normal: lastRow.normal } : null,
+    st: st
+      ? { half: st.half_label ? months(st.half_label, lang) : null, usual: st.usual_half_label ? months(st.usual_half_label, lang) : null }
+      : null,
+  });
   return (
     <div>
       <ChartFrame summary={summary}>
         <ResponsiveContainer width="100%" height={300}>
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 10, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--hairline)" />
-            <XAxis dataKey="label" ticks={monthTicks(rows)} tick={AXIS} stroke="var(--hairline)" tickFormatter={(d: string, i: number) => (i === 0 ? "before" : month(d))} />
+            <XAxis dataKey="label" ticks={monthTicks(rows)} tick={AXIS} stroke="var(--hairline)" tickFormatter={(d: string, i: number) => (i === 0 ? m.before : months(month(d), lang))} />
             <YAxis width={44} tick={AXIS} stroke="var(--hairline)" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} />
             <Area dataKey="range" stroke="none" fill={RANGE_FILL} fillOpacity={1} isAnimationActive={false} activeDot={false} />
-            <ReferenceLine y={50} stroke="var(--muted)" strokeDasharray="2 3" label={{ value: "half", position: "insideTopLeft", fontSize: 10, fill: "var(--muted)" }} />
+            <ReferenceLine y={50} stroke="var(--muted)" strokeDasharray="2 3" label={{ value: m.refHalf, position: "insideTopLeft", fontSize: 10, fill: "var(--muted)" }} />
             <Line dataKey="normal" stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
             <Line dataKey="final" stroke={THIS_YEAR} strokeWidth={2.5} dot={{ r: 2.5, fill: THIS_YEAR, strokeWidth: 0 }} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls={false} />
             <Line dataKey="prov" stroke={THIS_YEAR} strokeWidth={2.5} strokeDasharray="4 3" dot={{ r: 2.5, fill: THIS_YEAR, strokeWidth: 0 }} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls={false} />
@@ -163,10 +191,10 @@ export function OnsetSpreadChart({ s }: { s: OnsetAreaSeries }) {
                 if (!r) return null;
                 return (
                   <div className="chart-tooltip">
-                    <b>Started by {r.label.split("–")[1]}{r.pos < 0 ? " (before the season)" : ""}</b>
-                    {r.v != null && <div>{s.year}: <b>{r.v}%</b> of the area{pf != null && r.pos + 1 >= pf && <span className="hint"> (may still rise)</span>}</div>}
-                    <div>Average ({s.base}): {r.normal ?? "–"}%</div>
-                    {r.range && <div className="hint">Since 1981: {r.range[0]}–{r.range[1]}%</div>}
+                    <b>{m.tipStartedBy(months(r.label.split("–")[1], lang))}{r.pos < 0 ? m.beforeSeason : ""}</b>
+                    {r.v != null && <div>{s.year}: <b>{r.v}%</b>{m.tipOfArea}{pf != null && r.pos + 1 >= pf && <span className="hint">{m.tipMayRise}</span>}</div>}
+                    <div>{m.tipAverage(s.base)} {r.normal ?? "–"}%</div>
+                    {r.range && <div className="hint">{m.tipSince(r.range[0], r.range[1])}</div>}
                   </div>
                 );
               }}
@@ -175,9 +203,9 @@ export function OnsetSpreadChart({ s }: { s: OnsetAreaSeries }) {
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i style={{ background: THIS_YEAR }} /> {s.year}{pf != null && " (dashed: can still rise)"}</span>
-        <span><i className="season-legend-dash" /> Average ({s.base})</span>
-        <span><i style={{ background: RANGE_FILL }} /> Lowest to highest since 1981</span>
+        <span><i style={{ background: THIS_YEAR }} /> {s.year}{pf != null && m.legDashedRise}</span>
+        <span><i className="season-legend-dash" /> {m.legAverage(s.base)}</span>
+        <span><i style={{ background: RANGE_FILL }} /> {m.legLowHigh}</span>
       </div>
     </div>
   );
@@ -188,6 +216,9 @@ export function OnsetSpreadChart({ s }: { s: OnsetAreaSeries }) {
  * it), colored by the season's ENSO phase; seasons without one on top.
  */
 export function OnsetHistory({ s }: { s: OnsetSeries }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   const S = s.n_dekads - 2; // "none" is drawn one step after the last onset dekad
   const usual = isPointSeries(s) ? s.usual_pos : s.stats?.usual_half_pos ?? null;
   const data = s.history
@@ -195,10 +226,16 @@ export function OnsetHistory({ s }: { s: OnsetSeries }) {
     .map((h) => ({ ...h, y: h.pos ?? (h.done ? S : null), none: h.pos == null }))
     .filter((h) => h.y != null);
   const ticks = [-1, ...s.dekads.slice(0, S).flatMap((d, k) => (d.startsWith("1–") ? [k] : [])), S];
-  const tick = (v: number) => (v === S ? "none" : v < 0 ? "before" : month(posLabel(s, v)));
+  const tick = (v: number) => (v === S ? m.tickNone : v < 0 ? m.before : months(month(posLabel(s, v)), lang));
   const years = s.history.map((h) => h.year);
   const xTicks = Array.from({ length: 20 }, (_, k) => Math.ceil(years[0] / 5) * 5 + 5 * k).filter((y) => y <= years[years.length - 1]);
-  const summary = `Onset dekad in each year from ${years[0]} to ${years[years.length - 1]} in ${s.place.name}${usual != null ? `; usually ${posLabel(s, usual)}` : ""}. ${s.by_enso.filter((b) => b.n > 0).map((b) => `${b.enso} years: middle onset ${b.median_label ?? "none"} (${b.n} years)`).join("; ")}.`;
+  const summary = m.historySummary(
+    years[0],
+    years[years.length - 1],
+    regionName(s.place.name, lang),
+    usual != null ? months(posLabel(s, usual), lang) : null,
+    s.by_enso.filter((b) => b.n > 0).map((b) => ({ enso: c.enso(b.enso), median: b.median_label != null ? months(b.median_label, lang) : null, n: b.n })),
+  );
   return (
     <div>
       <ChartFrame summary={summary}>
@@ -207,7 +244,7 @@ export function OnsetHistory({ s }: { s: OnsetSeries }) {
             <CartesianGrid vertical={false} stroke="var(--hairline)" />
             <XAxis type="number" dataKey="year" domain={[years[0] - 1, years[years.length - 1] + 1]} tick={AXIS} stroke="var(--hairline)" allowDecimals={false} ticks={xTicks} />
             <YAxis type="number" dataKey="y" width={52} domain={[-1, S]} ticks={ticks} tickFormatter={tick} tick={AXIS} stroke="var(--hairline)" reversed />
-            {usual != null && <ReferenceLine y={usual} stroke="var(--ink-2)" strokeDasharray="5 4" label={{ value: "usual", position: "insideTopRight", fontSize: 10, fill: "var(--muted)" }} />}
+            {usual != null && <ReferenceLine y={usual} stroke="var(--ink-2)" strokeDasharray="5 4" label={{ value: m.refUsual, position: "insideTopRight", fontSize: 10, fill: "var(--muted)" }} />}
             <Scatter
               data={data}
               isAnimationActive={false}
@@ -233,9 +270,9 @@ export function OnsetHistory({ s }: { s: OnsetSeries }) {
                 if (!h) return null;
                 return (
                   <div className="chart-tooltip">
-                    <b>{s.season_label.split(" ")[0]} {h.year}</b>
-                    <div>{h.none ? "No onset" : `${s.place.kind === "point" ? "Started" : "Half the area started by"} ${posLabel(s, h.pos)}`}{!h.done && " (so far)"}</div>
-                    {h.enso && <div className="hint">ENSO: {h.enso}</div>}
+                    <b>{c.seasonShort[s.season] ?? s.season_label.split(" ")[0]} {h.year}</b>
+                    <div>{h.none ? m.tipNoOnset : m.tipStartedAt(s.place.kind === "point", months(posLabel(s, h.pos), lang))}{!h.done && m.tipSoFar}</div>
+                    {h.enso && <div className="hint">{m.tipEnso} {c.enso(h.enso)}</div>}
                   </div>
                 );
               }}
@@ -244,11 +281,11 @@ export function OnsetHistory({ s }: { s: OnsetSeries }) {
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i className="onset-dot" style={{ background: WARM }} /> El Niño</span>
-        <span><i className="onset-dot" style={{ background: COOL }} /> La Niña</span>
-        <span><i className="onset-dot" style={{ background: "var(--neutral-ev)" }} /> Neutral</span>
-        <span>× no onset</span>
-        <span><i className="season-legend-dash" /> Usual ({s.base} median)</span>
+        <span><i className="onset-dot" style={{ background: WARM }} /> {c.enso("El Niño")}</span>
+        <span><i className="onset-dot" style={{ background: COOL }} /> {c.enso("La Niña")}</span>
+        <span><i className="onset-dot" style={{ background: "var(--neutral-ev)" }} /> {c.enso("Neutral")}</span>
+        <span>{m.legNoOnset}</span>
+        <span><i className="season-legend-dash" /> {m.legUsualMedian(s.base)}</span>
       </div>
     </div>
   );
@@ -256,31 +293,36 @@ export function OnsetHistory({ s }: { s: OnsetSeries }) {
 
 /** Early / about usual / late counts by ENSO phase. */
 export function OnsetByEnsoTable({ rows, what }: { rows: OnsetByEnso[]; what: string }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   if (!rows.length || rows[0].early == null) return null;
   return (
-    <table className="season-analogs">
-      <thead>
-        <tr>
-          <th>{what}, by ENSO phase</th>
-          <th className="num">seasons</th>
-          <th className="num">early</th>
-          <th className="num">about usual</th>
-          <th className="num">late or none</th>
-          <th>median</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.enso}>
-            <td><i className="onset-dot" style={{ background: ensoColor(r.enso) }} /> {r.enso}</td>
-            <td className="num">{r.n}</td>
-            <td className="num">{r.early}</td>
-            <td className="num">{r.normal}</td>
-            <td className="num">{r.late}</td>
-            <td className="nowrap">{r.median_label ?? "no onset"}</td>
+    <div className="table-scroll">
+      <table className="season-analogs">
+        <thead>
+          <tr>
+            <th>{m.byEnsoHead(what)}</th>
+            <th className="num">{m.thSeasons}</th>
+            <th className="num">{m.thEarlyLc}</th>
+            <th className="num">{m.thAboutUsual}</th>
+            <th className="num">{m.thLateNone}</th>
+            <th>{m.thMedian}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.enso}>
+              <td><i className="onset-dot" style={{ background: ensoColor(r.enso) }} /> {c.enso(r.enso)}</td>
+              <td className="num">{r.n}</td>
+              <td className="num">{r.early}</td>
+              <td className="num">{r.normal}</td>
+              <td className="num">{r.late}</td>
+              <td className="nowrap">{r.median_label != null ? months(r.median_label, lang) : m.noOnsetCell}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

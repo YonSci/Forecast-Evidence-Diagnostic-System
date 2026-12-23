@@ -1,11 +1,14 @@
 import type { BinScale } from "../../lib/sstRaster";
 import { signed } from "../../lib/oceanFormat";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
 
 /** Discrete color-bin legend: one swatch per bin, the bin edges between them. */
 export function BinnedLegend({ scale, title, format }: { scale: BinScale; title: string; format?: (v: number) => string }) {
+  const c = useMsgs(common);
   const label = format ?? ((v: number) => (scale.signed ? signed(v, Number.isInteger(v) ? 0 : 1) : String(v)));
   return (
-    <div className="binned-legend" aria-label="Color scale">
+    <div className="binned-legend" aria-label={c.colorScale}>
       <div className="binned-legend-title">{title}</div>
       <div className="binned-legend-row">
         {scale.colors.map((c, i) => (

@@ -67,7 +67,7 @@ function pageFiles(): Plugin {
           })
         }
         if (!routes.some(([r]) => r.startsWith('/dashboard/'))) throw new Error('page-files: no dashboard tabs found in load.ts')
-        map['/dashboard'] = map['/dashboard/anomaly'] // the dashboard opens on Anomaly
+        map['/dashboard'] = map['/dashboard/drivers'] // the dashboard opens on Oceanic drivers
         const script =
           `(function(){var f=${JSON.stringify(files)},m=${JSON.stringify(map)},p=location.pathname.replace(/\\/+$/,"")||"/",n=m[p];` +
           `if(n)n.forEach(function(i){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=f[i];document.head.appendChild(l)})})()`

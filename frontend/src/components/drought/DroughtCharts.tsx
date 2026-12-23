@@ -8,6 +8,9 @@ import { SPI_CLASSES, SPI_SCALE } from "../../lib/rainScales";
 import { binIndex } from "../../lib/sstRaster";
 import { COOL, WARM } from "../../lib/ensoStyle";
 import { signed } from "../../lib/oceanFormat";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { drought as msgs } from "../../i18n/tabs/drought";
 
 const [EXT_D, SEV_D, MOD_D, , MOD_W, SEV_W, EXT_W] = SPI_CLASSES.map((c) => c.color);
 const AXIS = { fontSize: 11, fill: "var(--muted)" };
@@ -33,18 +36,19 @@ function ensoRuns(months: string[], enso: MonthPhase[]): { phase: "El Niño" | "
 
 /** WMO SPI classes as a swatch legend. */
 export function SpiLegend() {
+  const t = useMsgs(msgs);
   return (
-    <div className="spi-legend" aria-label="SPI classes">
+    <div className="spi-legend" aria-label={t.spiClasses}>
       {SPI_CLASSES.map((c) => (
         <span key={c.name} className="spi-legend-item">
           <i style={{ background: c.color }} className={c.name === "Near normal" ? "spi-near" : undefined} />
           <span>
-            {c.name} <span className="spi-legend-range">{c.range}</span>
+            {t.spiClass(c.name)} <span className="spi-legend-range">{t.spiRange(c.range)}</span>
           </span>
         </span>
       ))}
       <span className="spi-legend-item spi-legend-blank">
-        <i /> <span>No colour: dry season there (too little rain normally to judge)</span>
+        <i /> <span>{t.legendBlank}</span>
       </span>
     </div>
   );
@@ -56,6 +60,8 @@ export function SpiLegend() {
  * Clicking a month selects it on the map.
  */
 export function DroughtHistory({ series, from, selected, onPick }: { series: SpiSeries; from: string | null; selected: string; onPick: (m: string) => void }) {
+  const t = useMsgs(msgs);
+  const c = useMsgs(common);
   const rows = useMemo(() => {
     const out = [];
     for (let i = 0; i < series.months.length; i++) {
@@ -83,8 +89,14 @@ export function DroughtHistory({ series, from, selected, onPick }: { series: Spi
   const dPeak = rows.reduce<(typeof rows)[number] | null>((b, r) => (r.ext == null ? b : !b || (series.d1[r.i] ?? 0) > (series.d1[b.i] ?? 0) ? r : b), null);
   const dLast = [...rows].reverse().find((r) => r.ext != null) ?? null;
   const summary = rows.length
-    ? `Share of Ethiopia in drought (SPI-${series.scale} at or below −1) each month, ${monthLabel(rows[0].m)} to ${monthLabel(rows[rows.length - 1].m)}${dLast ? `: ${Math.round(series.d1[dLast.i] ?? 0)}% in ${monthLabel(dLast.m)}` : ""}${dPeak ? `; the most was ${Math.round(series.d1[dPeak.i] ?? 0)}% in ${monthLabel(dPeak.m)}` : ""}. Bars above the line show the share unusually wet.`
-    : "No drought index for this period.";
+    ? t.historySummary(
+        series.scale,
+        monthLabel(rows[0].m),
+        monthLabel(rows[rows.length - 1].m),
+        dLast ? { pct: Math.round(series.d1[dLast.i] ?? 0), month: monthLabel(dLast.m) } : null,
+        dPeak ? { pct: Math.round(series.d1[dPeak.i] ?? 0), month: monthLabel(dPeak.m) } : null,
+      )
+    : t.historyNone;
   return (
     <div className="drought-history">
       <ChartFrame summary={summary}>
@@ -114,19 +126,19 @@ export function DroughtHistory({ series, from, selected, onPick }: { series: Spi
                 const ph = series.enso[i];
                 return (
                   <div className="chart-tooltip">
-                    <b>{monthLabel(String(label))}</b>
-                    <span className="hint">SPI-{series.scale}: {windowLabel(String(label), series.scale)}</span>
+                    <b>{t.date(monthLabel(String(label)))}</b>
+                    <span className="hint">{t.tipWindow(series.scale, windowLabel(String(label), series.scale))}</span>
                     {series.d1[i] == null ? (
-                      <div>Mostly dry season: not assessed</div>
+                      <div>{t.tipDrySeason}</div>
                     ) : (
                       <>
-                        <div>In drought (≤ −1): <b style={{ display: "inline" }}>{series.d1[i]}%</b></div>
-                        <div>Severe or worse: {series.d15[i]}% · extreme: {series.d2[i]}%</div>
-                        <div>Unusually wet (≥ +1): {series.w1[i]}%</div>
-                        <div className="hint">Assessed: {series.assessed[i]}% of Ethiopia</div>
+                        <div>{t.tipInDrought}<b style={{ display: "inline" }}>{series.d1[i]}%</b></div>
+                        <div>{t.tipSevere(series.d15[i], series.d2[i])}</div>
+                        <div>{t.tipWet(series.w1[i])}</div>
+                        <div className="hint">{t.tipAssessed(series.assessed[i])}</div>
                       </>
                     )}
-                    {ph && <div className="hint">ENSO: {ph}</div>}
+                    {ph && <div className="hint">{t.tipEnso(c.enso(ph))}</div>}
                   </div>
                 );
               }}
@@ -142,14 +154,14 @@ export function DroughtHistory({ series, from, selected, onPick }: { series: Spi
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend drought-history-legend">
-        <span><i style={{ background: EXT_D }} /> Extreme</span>
-        <span><i style={{ background: SEV_D }} /> Severe</span>
-        <span><i style={{ background: MOD_D }} /> Moderate drought (up)</span>
-        <span><i style={{ background: MOD_W }} /> Moderately</span>
-        <span><i style={{ background: SEV_W }} /> Very</span>
-        <span><i style={{ background: EXT_W }} /> Extremely wet (down)</span>
-        <span><i style={{ background: WARM }} /> El Niño</span>
-        <span><i style={{ background: COOL }} /> La Niña (top band)</span>
+        <span><i style={{ background: EXT_D }} /> {t.legExtreme}</span>
+        <span><i style={{ background: SEV_D }} /> {t.legSevere}</span>
+        <span><i style={{ background: MOD_D }} /> {t.legModerate}</span>
+        <span><i style={{ background: MOD_W }} /> {t.legModeratelyWet}</span>
+        <span><i style={{ background: SEV_W }} /> {t.legVeryWet}</span>
+        <span><i style={{ background: EXT_W }} /> {t.legExtremelyWet}</span>
+        <span><i style={{ background: WARM }} /> {c.enso("El Niño")}</span>
+        <span><i style={{ background: COOL }} /> {t.legLaNina}</span>
       </div>
     </div>
   );
@@ -157,6 +169,7 @@ export function DroughtHistory({ series, from, selected, onPick }: { series: Spi
 
 /** SPI at one location, month by month, coloured by WMO class. */
 export function SpiPointChart({ point, from, selected }: { point: SpiPoint; from: string | null; selected: string }) {
+  const t = useMsgs(msgs);
   const rows = useMemo(
     () => point.months.map((m, i) => ({ m, v: point.spi[i] })).filter((r) => !from || r.m >= from),
     [point, from],
@@ -167,8 +180,19 @@ export function SpiPointChart({ point, from, selected }: { point: SpiPoint; from
   const hi = valid.reduce<{ m: string; v: number } | null>((b, r) => (!b || r.v > b.v ? r : b), null);
   const lastV = valid[valid.length - 1];
   const summary = lastV
-    ? `SPI-${point.scale} here, ${monthLabel(rows[0].m)} to ${monthLabel(rows[rows.length - 1].m)}: ${signed(lastV.v, 2)} in ${monthLabel(lastV.m)} (${SPI_CLASSES[binIndex(lastV.v, SPI_SCALE)].name.toLowerCase()}); lowest ${signed(lo!.v, 2)} in ${monthLabel(lo!.m)}, highest ${signed(hi!.v, 2)} in ${monthLabel(hi!.m)}. −1 or below is drought.`
-    : "No SPI values here for this period (a dry season).";
+    ? t.pointSummary(
+        point.scale,
+        monthLabel(rows[0].m),
+        monthLabel(rows[rows.length - 1].m),
+        signed(lastV.v, 2),
+        monthLabel(lastV.m),
+        t.spiClass(SPI_CLASSES[binIndex(lastV.v, SPI_SCALE)].name),
+        signed(lo!.v, 2),
+        monthLabel(lo!.m),
+        signed(hi!.v, 2),
+        monthLabel(hi!.m),
+      )
+    : t.pointNone;
   return (
     <ChartFrame summary={summary}>
       <ResponsiveContainer width="100%" height={220}>
@@ -184,12 +208,12 @@ export function SpiPointChart({ point, from, selected }: { point: SpiPoint; from
             content={({ active, label }) => {
               if (!active || !label) return null;
               const r = rows.find((x) => x.m === label);
-              const cls = r?.v != null ? SPI_CLASSES[binIndex(r.v, SPI_SCALE)].name : null;
+              const cls = r?.v != null ? t.spiClass(SPI_CLASSES[binIndex(r.v, SPI_SCALE)].name) : null;
               return (
                 <div className="chart-tooltip">
-                  <b>{monthLabel(String(label))}</b>
-                  <span className="hint">{windowLabel(String(label), point.scale)}</span>
-                  <div>{r?.v == null ? "Dry season: not assessed" : `SPI ${signed(r.v, 2)}: ${cls}`}</div>
+                  <b>{t.date(monthLabel(String(label)))}</b>
+                  <span className="hint">{t.date(windowLabel(String(label), point.scale))}</span>
+                  <div>{r?.v == null ? t.tipPointDry : t.tipPoint(signed(r.v, 2), cls ?? "")}</div>
                 </div>
               );
             }}
@@ -207,40 +231,42 @@ export function SpiPointChart({ point, from, selected }: { point: SpiPoint; from
 }
 
 function PhasePill({ phase }: { phase: MonthPhase }) {
+  const c = useMsgs(common);
   if (!phase) return <span className="hint">–</span>;
   const style = phase === "El Niño" ? { background: WARM, color: "#fff" } : phase === "La Niña" ? { background: COOL, color: "#fff" } : undefined;
   return (
     <span className={`pill pill-sm${phase === "Neutral" ? " pill-neutral" : ""}`} style={style}>
-      {phase}
+      {c.enso(phase)}
     </span>
   );
 }
 
 /** The worst droughts on record at this timescale (peak month of each). */
 export function DroughtEvents({ events, scale, widespread, onPick }: { events: SpiEvent[]; scale: number; widespread: number; onPick: (m: string) => void }) {
+  const t = useMsgs(msgs);
   return (
     <div className="table-scroll">
       <table className="drought-events">
         <thead>
           <tr>
-            <th>Peak month</th>
-            <th>Rain over</th>
-            <th className="num">In drought</th>
-            <th className="num">Severe+</th>
-            <th className="num">Extreme</th>
-            <th>Widespread (≥{widespread}%)</th>
-            <th>ENSO</th>
+            <th>{t.thPeak}</th>
+            <th>{t.thRainOver}</th>
+            <th className="num">{t.thInDrought}</th>
+            <th className="num">{t.thSevere}</th>
+            <th className="num">{t.thExtreme}</th>
+            <th>{t.thWidespread(widespread)}</th>
+            <th>{t.thEnso}</th>
           </tr>
         </thead>
         <tbody>
           {events.map((e) => (
             <tr key={e.month}>
               <td>
-                <button type="button" className="link-btn" onClick={() => onPick(e.month)} title="Show on the map">
-                  {monthLabel(e.month)}
+                <button type="button" className="link-btn" onClick={() => onPick(e.month)} title={t.showOnMap}>
+                  {t.date(monthLabel(e.month))}
                 </button>
               </td>
-              <td className="hint">{windowLabel(e.month, scale)}</td>
+              <td className="hint">{t.date(windowLabel(e.month, scale))}</td>
               <td className="num">
                 <span className="drought-bar" style={{ width: `${e.d1 * 0.6}px` }} /> {e.d1}%
               </td>
@@ -249,8 +275,8 @@ export function DroughtEvents({ events, scale, widespread, onPick }: { events: S
               <td>
                 {e.widespread_months
                   ? e.widespread_months === 1
-                    ? "1 month"
-                    : `${e.widespread_months} months (${monthLabel(e.widespread_from!, true)} – ${monthLabel(e.widespread_to!, true)})`
+                    ? t.oneMonth
+                    : t.nMonths(e.widespread_months, monthLabel(e.widespread_from!, true), monthLabel(e.widespread_to!, true))
                   : "–"}
               </td>
               <td><PhasePill phase={e.enso} /></td>

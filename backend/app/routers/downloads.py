@@ -167,7 +167,7 @@ def _notes(name: str, *lines: str | None, blank: str = "Blank cells: no value.",
         d["title"],
         *[x for x in lines if x],
         blank,
-        f"From the Forecast Evidence and Diagnostic System, {SITE_URL}{d['page']}{page_query}",
+        f"From the Oceanic Forecast Evidence and Diagnostic System, {SITE_URL}{d['page']}{page_query}",
         f"Downloaded {now}; values as the dashboard showed them then.",
     ]
 

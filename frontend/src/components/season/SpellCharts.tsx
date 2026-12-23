@@ -2,14 +2,22 @@ import { useMemo } from "react";
 import { ChartFrame } from "../charts/ChartFrame";
 import { Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { SpellAreaSeries, SpellMeta, SpellPointSeries, SpellSeries } from "../../api/drySpells";
-import { isSpellPoint, runText } from "../../api/drySpells";
+import { isSpellPoint } from "../../api/drySpells";
 import { COOL, ensoColor, WARM } from "../../lib/ensoStyle";
 import { SPELL_HEX } from "../../lib/rainScales";
+import { months, regionName, useLang, useMsgs, type Lang } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { spells as msgs } from "../../i18n/tabs/spells";
 
 const AXIS = { fontSize: 11, fill: "var(--muted)" };
 const THIS_YEAR = "var(--accent)";
 
-const month = (label: string) => label.split(" ")[1];
+const month = (label: string, lang: Lang) => months(label.split(" ")[1], lang);
+
+/** "Kiremt" from the season key, in the current language. */
+function shortSeason(s: SpellMeta, c: { seasonShort: Record<string, string> }): string {
+  return c.seasonShort[s.season] ?? s.season_label.split(" ")[0];
+}
 
 function monthTicks(m: SpellMeta): string[] {
   return m.dekads.filter((d) => d.startsWith("1–"));
@@ -29,6 +37,9 @@ function runAhead(s: SpellPointSeries, k: number): number {
  * start; the normal and the dry line (half of it) for the dekads that count.
  */
 export function SpellRainChart({ s }: { s: SpellPointSeries }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   const rows = useMemo(
     () =>
       s.dekads.map((label, k) => {
@@ -59,15 +70,26 @@ export function SpellRainChart({ s }: { s: SpellPointSeries }) {
   const fill = (r: (typeof rows)[number]) => (r.spell ? SPELL_HEX.two : r.dry ? SPELL_HEX.one : THIS_YEAR);
   const opacity = (r: (typeof rows)[number]) => (r.dry ? 1 : !r.counts || !r.after ? 0.3 : r.prelim ? 0.5 : 0.85);
 
-  const summary = `Rain each dekad of the ${s.season_label.split(" ")[0]} ${s.year} season in ${s.place.name}, through ${s.through}. ${s.place.continuing ? "Rains are usually already under way when the season starts." : onsetLabel ? `The rains started in ${onsetLabel}.` : "The rains have not started."} ${s.started ? `Longest dry spell so far: ${s.longest} dekad${s.longest === 1 ? "" : "s"}${s.normal_longest != null ? `, against a usual ${s.normal_longest}` : ""}${s.now > 0 ? `; dry for the last ${s.now}` : ""}.` : ""}`;
+  const summary = m.rainSummary({
+    season: shortSeason(s, c),
+    year: s.year,
+    place: s.place.name,
+    through: months(s.through, lang),
+    continuing: s.place.continuing,
+    onset: onsetLabel ? months(onsetLabel, lang) : null,
+    started: s.started,
+    longest: s.longest,
+    normalLongest: s.normal_longest,
+    now: s.now,
+  });
   return (
     <div>
       <ChartFrame summary={summary}>
         <ResponsiveContainer width="100%" height={300}>
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 22, right: 16, bottom: 4, left: 0 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="var(--hairline)" />
-            <XAxis dataKey="label" ticks={monthTicks(s)} tick={AXIS} stroke="var(--hairline)" tickFormatter={month} />
-            <YAxis width={44} tick={AXIS} stroke="var(--hairline)" domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} label={{ value: "mm", position: "insideTopLeft", offset: 0, dy: -18, dx: 8, fontSize: 11, fill: "var(--muted)" }} />
+            <XAxis dataKey="label" ticks={monthTicks(s)} tick={AXIS} stroke="var(--hairline)" tickFormatter={(d: string) => month(d, lang)} />
+            <YAxis width={44} tick={AXIS} stroke="var(--hairline)" domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} label={{ value: m.mm, position: "insideTopLeft", offset: 0, dy: -18, dx: 8, fontSize: 11, fill: "var(--muted)" }} />
             <Bar dataKey="rain" radius={[3, 3, 0, 0]} isAnimationActive={false}>
               {rows.map((r) => (
                 <Cell key={r.k} fill={fill(r)} fillOpacity={opacity(r)} />
@@ -75,13 +97,13 @@ export function SpellRainChart({ s }: { s: SpellPointSeries }) {
               <LabelList dataKey="k" content={(p: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
                 const r = p.index != null ? rows[p.index] : undefined;
                 if (!r?.dry || p.x == null || p.y == null) return null;
-                return <text x={Number(p.x) + Number(p.width ?? 0) / 2} y={Number(p.y) - 4} textAnchor="middle" fontSize={9.5} fill="var(--ink-2)">{r.spell ? "spell" : "dry"}</text>;
+                return <text x={Number(p.x) + Number(p.width ?? 0) / 2} y={Number(p.y) - 4} textAnchor="middle" fontSize={9.5} fill="var(--ink-2)">{r.spell ? m.barSpell : m.barDry}</text>;
               }} />
             </Bar>
             <Line dataKey="normal" stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
             <Line dataKey="half" stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="2 3" dot={false} connectNulls={false} isAnimationActive={false} />
             {onsetLabel && (
-              <ReferenceLine x={onsetLabel} stroke="var(--ink)" strokeWidth={1.5} label={{ value: "start", position: "insideTopLeft", fontSize: 10.5, fill: "var(--ink)", dy: -16 }} />
+              <ReferenceLine x={onsetLabel} stroke="var(--ink)" strokeWidth={1.5} label={{ value: m.startLabel, position: "insideTopLeft", fontSize: 10.5, fill: "var(--ink)", dy: -16 }} />
             )}
             <Tooltip
               cursor={{ fill: "var(--neutral-soft)", fillOpacity: 0.5 }}
@@ -91,13 +113,13 @@ export function SpellRainChart({ s }: { s: SpellPointSeries }) {
                 if (!r) return null;
                 return (
                   <div className="chart-tooltip">
-                    <b>{r.label}</b>
-                    <div>{s.year}: <b>{r.rain ?? "–"} mm</b>{r.prelim && <span className="hint"> (preliminary)</span>}</div>
-                    {r.normal != null && <div>Normal: {r.normal} mm{r.half != null && ` · dry under ${r.half} mm`}</div>}
-                    {r.label === onsetLabel && <div><b>The rains started</b></div>}
-                    {r.dry && <div><b>Dry dekad</b>{r.spell && ", part of a dry spell"}</div>}
-                    {!r.counts && <div className="hint">Normally under {s.wet_normal_mm} mm: not counted</div>}
-                    {r.counts && !r.after && r.rain != null && <div className="hint">Before the rains started: not counted</div>}
+                    <b>{months(r.label, lang)}</b>
+                    <div>{m.tipRain(s.year, r.rain)}{r.prelim && <span className="hint">{m.tipPrelim}</span>}</div>
+                    {r.normal != null && <div>{m.tipNormal(r.normal, r.half)}</div>}
+                    {r.label === onsetLabel && <div><b>{m.tipStarted}</b></div>}
+                    {r.dry && <div><b>{m.tipDry}</b>{r.spell && m.tipPartSpell}</div>}
+                    {!r.counts && <div className="hint">{m.tipNotCounted(s.wet_normal_mm)}</div>}
+                    {r.counts && !r.after && r.rain != null && <div className="hint">{m.tipBefore}</div>}
                   </div>
                 );
               }}
@@ -106,11 +128,11 @@ export function SpellRainChart({ s }: { s: SpellPointSeries }) {
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i style={{ background: THIS_YEAR, opacity: 0.85 }} /> {s.year} (pale: not counted{s.prelim_from != null ? " or preliminary" : ""})</span>
-        <span><i style={{ background: SPELL_HEX.one }} /> Dry dekad (under half the normal)</span>
-        <span><i style={{ background: SPELL_HEX.two }} /> Dry spell ({s.spell_dekads}+ in a row)</span>
-        <span><i className="season-legend-dash" /> Normal ({s.base})</span>
-        <span><i className="onset-legend-rule" /> Dry line (half the normal)</span>
+        <span><i style={{ background: THIS_YEAR, opacity: 0.85 }} /> {m.legYear(s.year, s.prelim_from != null)}</span>
+        <span><i style={{ background: SPELL_HEX.one }} /> {m.legDry}</span>
+        <span><i style={{ background: SPELL_HEX.two }} /> {m.legSpell(s.spell_dekads)}</span>
+        <span><i className="season-legend-dash" /> {m.legNormal(s.base)}</span>
+        <span><i className="onset-legend-rule" /> {m.legDryLine}</span>
       </div>
     </div>
   );
@@ -121,6 +143,9 @@ export function SpellRainChart({ s }: { s: SpellPointSeries }) {
  * year against the 1991–2020 average and past El Niño and La Niña seasons.
  */
 export function SpellAreaChart({ s }: { s: SpellAreaSeries }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   const rows = useMemo(
     () =>
       s.dekads.map((label, k) => ({
@@ -135,16 +160,23 @@ export function SpellAreaChart({ s }: { s: SpellAreaSeries }) {
   const top = Math.max(10, ...rows.flatMap((r) => [r.now ?? 0, r.normal ?? 0, r.el_nino ?? 0, r.la_nina ?? 0]));
   const step = [5, 10, 20, 25].find((x) => top / x <= 5) ?? 25;
   const yTicks = Array.from({ length: Math.min(Math.ceil(top / step), 100 / step) + 1 }, (_, i) => i * step);
-  const names: Record<string, string> = { now: String(s.year), normal: `Average ${s.base}`, el_nino: "El Niño seasons", la_nina: "La Niña seasons" };
+  const names: Record<string, string> = { now: String(s.year), normal: m.average(s.base), el_nino: m.elNinoSeasons, la_nina: m.laNinaSeasons };
   const lastRow = [...rows].reverse().find((r) => r.now != null);
-  const summary = `Share of ${s.place.name} in a dry spell, dekad by dekad, ${s.season_label.split(" ")[0]} ${s.year}.${lastRow ? ` ${lastRow.now}% in ${lastRow.label}, against an average of ${lastRow.normal ?? "–"}%.` : ""}${s.stats?.spell_pct != null ? ` ${s.stats.spell_pct}% has had a dry spell this season${s.stats.normal_spell_pct != null ? `, against a usual ${s.stats.normal_spell_pct}%` : ""}.` : ""}`;
+  const summary = m.areaSummary({
+    place: regionName(s.place.name, lang),
+    season: shortSeason(s, c),
+    year: s.year,
+    last: lastRow ? { now: lastRow.now, label: months(lastRow.label, lang), normal: lastRow.normal } : null,
+    spell: s.stats?.spell_pct ?? null,
+    normalSpell: s.stats?.normal_spell_pct ?? null,
+  });
   return (
     <div>
       <ChartFrame summary={summary}>
         <ResponsiveContainer width="100%" height={260}>
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 12, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--hairline)" />
-            <XAxis dataKey="label" ticks={monthTicks(s)} tick={AXIS} stroke="var(--hairline)" tickFormatter={month} />
+            <XAxis dataKey="label" ticks={monthTicks(s)} tick={AXIS} stroke="var(--hairline)" tickFormatter={(d: string) => month(d, lang)} />
             <YAxis width={44} tick={AXIS} stroke="var(--hairline)" domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} tickFormatter={(v: number) => `${v}%`} />
             <Line dataKey="la_nina" stroke={COOL} strokeWidth={1.5} dot={false} isAnimationActive={false} />
             <Line dataKey="el_nino" stroke={WARM} strokeWidth={1.5} dot={false} isAnimationActive={false} />
@@ -156,11 +188,11 @@ export function SpellAreaChart({ s }: { s: SpellAreaSeries }) {
                 const r = payload[0].payload as (typeof rows)[number];
                 return (
                   <div className="chart-tooltip">
-                    <b>{r.label}</b>
+                    <b>{months(r.label, lang)}</b>
                     {(["now", "normal", "el_nino", "la_nina"] as const).map((k) =>
-                      r[k] == null ? null : <div key={k}>{names[k]}: <b>{r[k]}%</b></div>,
+                      r[k] == null ? null : <div key={k}>{names[k]}{m.sep}<b>{r[k]}%</b></div>,
                     )}
-                    <div className="hint">Share of the started area in a dry spell</div>
+                    <div className="hint">{m.tipShare}</div>
                   </div>
                 );
               }}
@@ -170,9 +202,9 @@ export function SpellAreaChart({ s }: { s: SpellAreaSeries }) {
       </ChartFrame>
       <div className="plume-legend">
         <span><i style={{ background: THIS_YEAR }} /> {s.year}</span>
-        <span><i className="season-legend-dash" /> Average {s.base}</span>
-        <span><i style={{ background: WARM }} /> El Niño seasons</span>
-        <span><i style={{ background: COOL }} /> La Niña seasons</span>
+        <span><i className="season-legend-dash" /> {m.average(s.base)}</span>
+        <span><i style={{ background: WARM }} /> {m.elNinoSeasons}</span>
+        <span><i style={{ background: COOL }} /> {m.laNinaSeasons}</span>
       </div>
     </div>
   );
@@ -183,6 +215,9 @@ export function SpellAreaChart({ s }: { s: SpellAreaSeries }) {
  * of the started part that had a dry spell; for a point, its longest run.
  */
 export function SpellHistory({ s }: { s: SpellSeries }) {
+  const m = useMsgs(msgs);
+  const c = useMsgs(common);
+  const lang = useLang();
   const point = isSpellPoint(s);
   const data = useMemo(
     () =>
@@ -197,7 +232,15 @@ export function SpellHistory({ s }: { s: SpellSeries }) {
   const known = data.filter((d) => d.v != null);
   const peak = known.length ? known.reduce((a, d) => (d.v! > a.v! ? d : a)) : null;
   const mine = data.find((d) => d.year === s.year);
-  const summary = `${point ? "Longest dry spell, in dekads," : "Share of the area with a dry spell"} in each season from ${years[0]} to ${years[years.length - 1]} in ${s.place.name}.${peak ? ` Highest: ${peak.v}${point ? "" : "%"} in ${peak.year}.` : ""}${mine?.v != null ? ` ${s.year}: ${mine.v}${point ? "" : "%"}${mine.done ? "" : " so far"}.` : ""}`;
+  const summary = m.histSummary({
+    point,
+    from: years[0],
+    to: years[years.length - 1],
+    place: regionName(s.place.name, lang),
+    peak: peak ? { v: peak.v, year: peak.year } : null,
+    mine: mine?.v != null ? { v: mine.v, done: mine.done } : null,
+    year: s.year,
+  });
   return (
     <div>
       <ChartFrame summary={summary}>
@@ -218,13 +261,13 @@ export function SpellHistory({ s }: { s: SpellSeries }) {
                 if (!d) return null;
                 return (
                   <div className="chart-tooltip">
-                    <b>{s.season_label.split(" ")[0]} {d.year}{!d.done && " (so far)"}</b>
+                    <b>{shortSeason(s, c)} {d.year}{!d.done && m.tipSoFar}</b>
                     <div>
                       {point
-                        ? d.v == null ? "Rains did not start" : `Longest run of dry dekads: ${runText(d.v)}`
-                        : `${d.v ?? "–"}% of the started area had a dry spell`}
+                        ? d.v == null ? m.tipNoStart : m.tipLongest(m.run(d.v))
+                        : m.tipShareHad(d.v)}
                     </div>
-                    {d.enso && <div className="hint">ENSO: {d.enso}</div>}
+                    {d.enso && <div className="hint">{m.tipEnso(c.enso(d.enso))}</div>}
                   </div>
                 );
               }}
@@ -233,10 +276,10 @@ export function SpellHistory({ s }: { s: SpellSeries }) {
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i style={{ background: WARM }} /> El Niño</span>
-        <span><i style={{ background: COOL }} /> La Niña</span>
-        <span><i style={{ background: "var(--neutral-ev)" }} /> Neutral</span>
-        <span className="hint">{point ? "Bars: longest run of dry dekads (dekads)" : "Bars: % of the started area with a dry spell"}; outlined: {s.year}</span>
+        <span><i style={{ background: WARM }} /> {c.enso("El Niño")}</span>
+        <span><i style={{ background: COOL }} /> {c.enso("La Niña")}</span>
+        <span><i style={{ background: "var(--neutral-ev)" }} /> {c.enso("Neutral")}</span>
+        <span className="hint">{m.histLegend(point, s.year)}</span>
       </div>
     </div>
   );

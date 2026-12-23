@@ -121,7 +121,7 @@ export function Docs() {
             Overview
           </Link>
           <Link to="/dashboard" className="brand">
-            Forecast Evidence &amp; Diagnostic System
+            Oceanic Forecast Evidence &amp; Diagnostic System
           </Link>
         </div>
       </header>
@@ -177,8 +177,9 @@ export function Docs() {
             <b>Amharic (አማርኛ):</b> the <i>አማርኛ / English</i> button on the home page, the dashboard&apos;s top bar and the
             briefing switches the interface language, and the choice is kept on the device (a link can carry it with{" "}
             <code className="mono">?lang=am</code>; a browser set to Amharic starts in Amharic). The navigation, home page,
-            status bars, the <i>Since the last update</i> panel and the briefing&apos;s frame are translated, with region
-            names in Amharic; the dashboard tabs&apos; own text and the server&apos;s figures and sentences are still in English.
+            status bars, the <i>Since the last update</i> panel, the briefing&apos;s frame and the four <i>Season monitoring</i>{" "}
+            tabs (season so far, onset, dry spells, drought monitor, including their maps, charts and tables) are translated,
+            with region names and dates in Amharic; the other dashboard tabs are still in English.
           </p>
 
           <h2>API reference</h2>

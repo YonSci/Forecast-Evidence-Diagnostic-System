@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { downloadUrl, type DownloadParams } from "../../api/downloads";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
 
 /**
  * A link that downloads the page's table as CSV, built by the API from the
@@ -16,12 +18,13 @@ export function DownloadCsv({ name, params, label = "Download CSV", what, ghost 
   /** A bare text link, for use inside a CsvGroup. */
   plain?: boolean;
 }) {
+  const c = useMsgs(common);
   return (
     <a
       className={plain ? "csv-link" : ghost ? "btn btn-ghost" : "btn"}
       href={downloadUrl(name, params)}
       download
-      title={what ? `Download ${what} as a CSV file` : undefined}
+      title={what ? c.downloadWhat(what) : undefined}
     >
       {label}
     </a>
@@ -30,9 +33,10 @@ export function DownloadCsv({ name, params, label = "Download CSV", what, ghost 
 
 /** Several of a page's CSV files under one "Download CSV:" label, sized like the header links beside it. */
 export function CsvGroup({ children }: { children: ReactNode[] }) {
+  const c = useMsgs(common);
   return (
     <span className="btn csv-group">
-      <span className="csv-group-label">Download CSV:</span>
+      <span className="csv-group-label">{c.downloadCsv}</span>
       {children.map((c, i) => (
         <Fragment key={i}>
           {i > 0 && <span className="csv-group-sep" aria-hidden="true">·</span>}

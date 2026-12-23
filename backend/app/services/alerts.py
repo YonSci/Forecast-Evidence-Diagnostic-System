@@ -653,7 +653,7 @@ def atom(feed: dict, self_url: str) -> bytes:
     alt = f"{SITE_URL}/dashboard/alerts" + (f"?region={feed['region']}" if feed["region"] else "")
     el(root, "link", rel="alternate", type="text/html", href=alt)
     author = el(root, "author")
-    el(author, "name", "Forecast Evidence Diagnostic System")
+    el(author, "name", "Oceanic Forecast Evidence and Diagnostic System")
     el(root, "generator", "forecast-evidence-dashboard")
     for e in feed["entries"]:
         entry = el(root, "entry")

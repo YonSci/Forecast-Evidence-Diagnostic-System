@@ -43,7 +43,7 @@ export function ApiHealthBanner() {
   if (phase === "waking") return null; // the server bar says it is starting
 
   return (
-    <Callout tone="warn" title="Can't reach the Forecast Evidence API.">
+    <Callout tone="warn" title="Can't reach the Oceanic Forecast Evidence API.">
       This dashboard is configured to call <code className="mono">{API_BASE}</code>, but{" "}
       {status === "unreachable"
         ? "the request failed (no response, CORS block, or connection refused)."

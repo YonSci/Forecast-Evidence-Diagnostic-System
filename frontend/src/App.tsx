@@ -44,7 +44,11 @@ function AppRoutes() {
       <Route path="/policy-brief" element={page(<PolicyBrief />)} />
       <Route path="/advisory" element={page(<Advisory />)} />
       <Route path="/dashboard" element={<Dashboard />}>
-        <Route index element={<Navigate to="anomaly" replace />} />
+        <Route index element={<Navigate to="drivers" replace />} />
+        {/* The forecast-anomaly, atmospheric and oceanic evidence tabs were retired; old links open the ocean drivers. */}
+        {["anomaly", "atmospheric", "oceanic"].map((p) => (
+          <Route key={p} path={p} element={<Navigate to="/dashboard/drivers" replace />} />
+        ))}
         {Object.entries(TAB_PAGES).map(([path, Tab]) => (
           <Route key={path} path={path} element={<Tab />} />
         ))}

@@ -8,9 +8,6 @@ type Load = () => Promise<ComponentType>;
 /** Dashboard tabs by path. */
 const TAB_LOADS = {
   decisions: () => import("./dashboard/Decisions").then((m) => m.Decisions),
-  anomaly: () => import("./dashboard/AnomalyEvidence").then((m) => m.AnomalyEvidence),
-  atmospheric: () => import("./dashboard/AtmosphericEvidence").then((m) => m.AtmosphericEvidence),
-  oceanic: () => import("./dashboard/OceanicEvidence").then((m) => m.OceanicEvidence),
   drivers: () => import("./dashboard/OceanicDrivers").then((m) => m.OceanicDrivers),
   "enso-outlook": () => import("./dashboard/EnsoOutlook").then((m) => m.EnsoOutlook),
   "enso-rainfall": () => import("./dashboard/EnsoRainfall").then((m) => m.EnsoRainfall),

@@ -56,7 +56,7 @@ export function Methodology() {
         </p>
 
         <h3>Atmospheric diagnostics</h3>
-        <p>Two complementary streams feed the Atmospheric Evidence tab:</p>
+        <p>Two complementary streams feed the atmospheric rows of the Evidence matrix:</p>
         <ul>
           <li>
             <b>ERA5 climatology (1991&ndash;2020):</b> u/v wind at 200 and 850 hPa, specific humidity at 850 hPa, omega

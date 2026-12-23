@@ -1,4 +1,6 @@
 import "leaflet/dist/leaflet.css";
+import { useLang, useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
 import { useEffect, useRef } from "react";
 import { loadRegions } from "../../lib/regionsGeo";
 import { MapContainer, TileLayer, ImageOverlay, GeoJSON, Rectangle, Tooltip, LayersControl, Pane, useMap, useMapEvents, CircleMarker } from "react-leaflet";
@@ -19,9 +21,10 @@ export interface IndexBox {
 const INDEX_BOX_STYLE: L.PathOptions = { color: "#1f2430", weight: 1.5, fill: false, dashArray: "4 3" };
 
 function IndexBoxesOverlay({ boxes }: { boxes: IndexBox[] }) {
+  const c = useMsgs(common);
   if (boxes.length === 0) return null;
   return (
-    <LayersControl.Overlay name="Index boxes" checked>
+    <LayersControl.Overlay name={c.layerBoxes} checked>
       {/* Above the country-borders pane (450) so box outlines/labels never
           get hidden behind them. */}
       <Pane name="index-boxes-pane" style={{ zIndex: 460 }}>
@@ -62,6 +65,7 @@ function countryBorderStyle(feature?: GeoJSON.Feature): L.PathOptions {
 const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function CountryBordersOverlay() {
+  const c = useMsgs(common);
   // LayersControl only picks up an overlay it sees on its first render, so
   // <LayersControl.Overlay> and its <GeoJSON> child must be mounted from the
   // start (react-leaflet's GeoJSON also doesn't react to a changed `data`
@@ -82,7 +86,7 @@ function CountryBordersOverlay() {
   }, []);
 
   return (
-    <LayersControl.Overlay name="Country borders" checked>
+    <LayersControl.Overlay name={c.layerBorders} checked>
       {/* Own pane (z-index above the default overlayPane's 400) so the
           borders reliably paint above the anomaly ImageOverlay regardless
           of which mounts first -- more robust than relying on JSX order. */}
@@ -98,6 +102,7 @@ const CONTESTED_STYLE: L.PathOptions = { color: "#3d4350", weight: 0.9, opacity:
 
 function RegionBordersOverlay() {
   const geoJsonRef = useRef<L.GeoJSON | null>(null);
+  const c = useMsgs(common);
   useEffect(() => {
     let cancelled = false;
     loadRegions().then((d) => {
@@ -110,7 +115,7 @@ function RegionBordersOverlay() {
     };
   }, []);
   return (
-    <LayersControl.Overlay name="Ethiopia's regions" checked>
+    <LayersControl.Overlay name={c.layerRegions} checked>
       <Pane name="region-borders-pane" style={{ zIndex: 445 }}>
         <GeoJSON
           ref={geoJsonRef}
@@ -439,21 +444,19 @@ export function AnomalyLeafletMap({
   /** What the map shows, for screen readers; by default the legend title and range. */
   label?: string;
 }) {
+  const c = useMsgs(common);
+  const lang = useLang();
   if (!overlay || !overlay.available || !overlay.bounds) {
     return (
       <div className="card map-empty-card">
-        <p>{emptyReason ?? "No rendered map for this combination in this build."}</p>
-        <p>
-          The statistics on this page are computed directly from the underlying NMME anomaly grid, cosine-latitude-weighted
-          over this region&apos;s bounding box — only the map overlay is missing for this exact combination.
-        </p>
+        <p>{emptyReason ?? c.mapNoRender}</p>
       </div>
     );
   }
 
   const bounds = overlay.bounds as LatLngBoundsExpression;
   const range = overlay.vmin != null && overlay.vmax != null ? `, ${overlay.vmin} to ${overlay.vmax}${overlay.unit ? ` ${overlay.unit}` : ""}` : "";
-  const name = `${label ?? `${legendTitle} map${range}`}. Hover the map for the value at a point${onMapClick ? ", click to pick a place" : ""}; the figures are also in the text on this page.`;
+  const name = c.mapName(label ?? `${legendTitle} map${range}`, !!onMapClick);
 
   return (
     <div className="leaflet-map-card">
@@ -465,9 +468,9 @@ export function AnomalyLeafletMap({
           zoomSnap={0.1}
           zoomDelta={0.5}
         >
-          <LayersControl position="topright">
+          <LayersControl position="topright" key={lang}>
             {BASEMAPS.map((b) => (
-              <LayersControl.BaseLayer key={b.name} name={b.name} checked={b.checked}>
+              <LayersControl.BaseLayer key={b.name} name={c[`base${b.name}` as "baseLight"] ?? b.name} checked={b.checked}>
                 <TileLayer url={b.url} attribution={b.attribution} />
               </LayersControl.BaseLayer>
             ))}

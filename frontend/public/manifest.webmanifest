@@ -1,6 +1,6 @@
 {
-  "name": "Forecast Evidence & Diagnostic System",
-  "short_name": "Forecast Evidence",
+  "name": "Oceanic Forecast Evidence & Diagnostic System",
+  "short_name": "Ocean Evidence",
   "description": "Ethiopia's ENSO and rainfall evidence: drought, the season so far, onset, dry spells, outlooks and decision support.",
   "start_url": "/",
   "scope": "/",
