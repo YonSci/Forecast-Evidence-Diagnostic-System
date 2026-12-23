@@ -1149,3 +1149,23 @@ main:focus { outline: none; }
 .place-search-list li b { color: var(--ink); font-weight: 600; }
 .place-search-credit { margin: 0; padding: 6px 12px; border-top: 1px solid var(--hairline); font-size: 0.75rem; }
 .place-search-note { margin: 6px 0 0; }
+
+/* Amharic: Ethiopic fonts first (Noto on Android and Linux, Nyala and Ebrima
+   on Windows, Kefa on Apple), and no letter-spacing or monospace on labels. */
+:root:lang(am) {
+  --serif: "Noto Serif Ethiopic", "Abyssinica SIL", Nyala, Kefa, "Noto Sans Ethiopic", Ebrima, "Iowan Old Style", Georgia, serif;
+  --sans: "Noto Sans Ethiopic", Ebrima, Kefa, Nyala, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+:lang(am) :is(.eyebrow, .kicker, .pillar-tag, .snap-cell .k, .changes-cell .k, .changes-period, .briefing-kicker, .landing-footer h2, .server-wait-s, .tab-group, .topbar-meta) {
+  letter-spacing: normal;
+  font-family: var(--sans);
+}
+:lang(am) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.3; }
+:lang(am) :is(.snap-cell .k, .changes-cell .k) { font-size: 0.78rem; }
+:lang(am) :is(.eyebrow, .kicker, .briefing-kicker, .pillar-tag) { font-size: 0.82rem; }
+:lang(am) .changes-period { font-size: 0.76rem; }
+.topbar-meta { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
+.topbar-meta > span { white-space: nowrap; }
+.hero-tools { position: relative; z-index: 1; display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; }
+.lang-btn { font-family: var(--sans); min-width: 4.5em; }
+.lang-note { margin: 14px 0 0; font-size: 0.82rem; color: var(--ink-2); background: var(--surface-3); border-radius: var(--radius-sm); padding: 6px 12px; }

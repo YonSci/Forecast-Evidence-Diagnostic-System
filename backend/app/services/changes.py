@@ -77,6 +77,7 @@ def rain_item(name: str, pcode: str, now_pct: float, before_pct: float, cat_now:
         f"{now_pct:.0f}% of normal by {through}, {'down' if worse else 'up'} from {_CAT[cat_before]} "
         f"({before_pct:.0f}%) a dekad earlier.",
         link, pcode, name, now=round(now_pct), before=round(before_pct),
+        kind="rain_tercile", cat_now=cat_now, cat_before=cat_before, through=through,
     )
 
 
@@ -90,7 +91,8 @@ def onset_item(name: str, pcode: str, now_pct: float, before_pct: float, link: s
              else f"Rains started over {d:.0f} points more of {name}'s onset area")
     return _item("onset", "better", d + (25 if crossed else 0), title,
                  f"{now_pct:.0f}% of the area where they usually start, against {before_pct:.0f}% a dekad earlier.",
-                 link, pcode, name, now=round(now_pct), before=round(before_pct))
+                 link, pcode, name, now=round(now_pct), before=round(before_pct),
+                 kind="onset_half" if crossed else "onset_step")
 
 
 def spell_item(name: str, pcode: str, now_pct: float, before_pct: float, through: str, link: str) -> dict | None:
@@ -110,7 +112,8 @@ def spell_item(name: str, pcode: str, now_pct: float, before_pct: float, through
     return _item("dry_spell", "worse" if worse else "better", abs(d) + (25 if up or down else 0), title,
                  f"{now_pct:.0f}% of the part where the rains have started was in a dry spell as of {through}, "
                  f"against {before_pct:.0f}% a dekad earlier.",
-                 link, pcode, name, now=round(now_pct), before=round(before_pct))
+                 link, pcode, name, now=round(now_pct), before=round(before_pct), through=through,
+                 kind="spell_up" if up else "spell_down" if down else "spell_more" if worse else "spell_less")
 
 
 def drought_item(name: str, pcode: str, now_pct: float, before_pct: float, month: str, prev_month: str,
@@ -129,7 +132,8 @@ def drought_item(name: str, pcode: str, now_pct: float, before_pct: float, month
         title = f"Drought {'spreading' if worse else 'easing'} — {name}"
     return _item("drought", "worse" if worse else "better", abs(d) + (25 if up or down else 0), title,
                  f"{now_pct:.0f}% of the area at SPI-3 −1 or below in {month}, against {before_pct:.0f}% in {prev_month}.",
-                 link, pcode, name, now=round(now_pct), before=round(before_pct))
+                 link, pcode, name, now=round(now_pct), before=round(before_pct), month=month, previous_month=prev_month,
+                 kind="drought_enter" if up else "drought_leave" if down else "drought_more" if worse else "drought_less")
 
 
 def rank(items: list[dict]) -> list[dict]:
@@ -311,7 +315,9 @@ def enso_part(ev: dict, since: date) -> tuple[dict, list[dict]]:
         if out["stage_label"]:
             text += f" Stage: {out['stage_label']}."
         items.append(_item("enso", "news", abs(d), f"New ONI season: {out['oni']['season']}", text, link,
-                           now=round(now[1], 2), before=round(before[1], 2)))
+                           now=round(now[1], 2), before=round(before[1], 2), kind="oni",
+                           season=out["oni"]["season"], previous_season=out["oni_before"]["season"],
+                           stage_label=out["stage_label"]))
     try:
         issued = date.fromisoformat(a["issued"]) if a.get("issued") else None
     except ValueError:
@@ -320,7 +326,8 @@ def enso_part(ev: dict, since: date) -> tuple[dict, list[dict]]:
         out["noaa_new"] = True
         items.append(_item("noaa", "news", 0, f"NOAA: {a['status']}",
                            f"NOAA's ENSO alert status, issued {issued.day} {alerts._MONTH_ABBR[issued.month - 1]} {issued.year}.",
-                           a.get("url") or "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml"))
+                           a.get("url") or "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
+                           kind="noaa", status=a["status"], issued=a["issued"]))
     return out, items
 
 

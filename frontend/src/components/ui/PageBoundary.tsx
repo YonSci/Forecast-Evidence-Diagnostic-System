@@ -1,4 +1,5 @@
 import { Component, Suspense, type ReactNode } from "react";
+import { messages, useT } from "../../i18n";
 
 /**
  * Shows a page while its file downloads, and explains it if that fails
@@ -10,9 +11,13 @@ import { Component, Suspense, type ReactNode } from "react";
 export function PageBoundary({ resetKey, children }: { resetKey: string; children: ReactNode }) {
   return (
     <Catch resetKey={resetKey}>
-      <Suspense fallback={<p className="page-loading hint" role="status">Loading…</p>}>{children}</Suspense>
+      <Suspense fallback={<Loading />}>{children}</Suspense>
     </Catch>
   );
+}
+
+function Loading() {
+  return <p className="page-loading hint" role="status">{useT().loading}</p>;
 }
 
 type CatchProps = { resetKey: string; children: ReactNode };
@@ -32,16 +37,13 @@ class Catch extends Component<CatchProps, CatchState> {
   render() {
     if (!this.state.failed) return this.props.children;
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const m = messages();
     return (
       <div className="card page-failed" role="alert">
-        <h2>This page couldn&apos;t load</h2>
-        <p>
-          {offline
-            ? "You're offline, and this page wasn't saved on this device yet. Open it once with a connection and it will work offline after that."
-            : "Part of the page failed to download. Check the connection and try again."}
-        </p>
+        <h2>{m.pageFailedTitle}</h2>
+        <p>{offline ? m.pageFailedOffline : m.pageFailedNet}</p>
         <button type="button" className="btn btn-primary" onClick={() => location.reload()}>
-          Try again
+          {m.tryAgain}
         </button>
       </div>
     );

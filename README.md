@@ -400,6 +400,18 @@ from saved copies. Bump `VERSION` in `sw.js` to drop everything saved by an olde
 deploy needs no bump, as each page opened online refreshes the saved app. The icons are rendered
 from `public/icon.svg` and `public/icon-maskable.svg`.
 
+**Amharic interface** (`frontend/src/i18n/`) — an *አማርኛ / English* button on the home page, the
+dashboard's top bar and the briefing switches the interface language; the choice is kept in
+`localStorage`, `?lang=am` or `?lang=en` in a link sets it, and a browser set to Amharic starts in
+Amharic. `en.tsx` holds every English string, `am.tsx` the Amharic, typed against it so the build
+fails if a key is missing; `format.ts` writes month names, dates and region names in either
+language. Translated so far: the navigation and tab names, the home page, the offline and server
+bars, page-loading messages, the *Since the last update* panel (its items are worded in the browser
+from the `kind`, `now`, `before` and dates `/api/changes` gives each one) and the briefing's frame.
+The dashboard tabs' own text and the server's sentences stay in English for now, and the dashboard
+says so in Amharic. Ethiopic text uses the system fonts (Noto Sans Ethiopic, Nyala or Ebrima, Kefa).
+The Amharic wording should be reviewed by a native-speaking climate specialist.
+
 **Server wake-up notice** (`frontend/src/lib/serverWake.ts`, `components/ui/ServerNotice.tsx`,
 `backend/app/services/startup.py`) — when no API answer has come 4 s after the first request and
 `/api/health` does not answer within 2.5 s either, a bar at the top of every page says the server

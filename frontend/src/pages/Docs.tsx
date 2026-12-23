@@ -173,6 +173,13 @@ export function Docs() {
             <i> Skip to content</i> link, text and coloured cells meet WCAG AA contrast in light and dark mode, and the
             same figures are always in a table or in the text beside the chart.
           </p>
+          <p>
+            <b>Amharic (አማርኛ):</b> the <i>አማርኛ / English</i> button on the home page, the dashboard&apos;s top bar and the
+            briefing switches the interface language, and the choice is kept on the device (a link can carry it with{" "}
+            <code className="mono">?lang=am</code>; a browser set to Amharic starts in Amharic). The navigation, home page,
+            status bars, the <i>Since the last update</i> panel and the briefing&apos;s frame are translated, with region
+            names in Amharic; the dashboard tabs&apos; own text and the server&apos;s figures and sentences are still in English.
+          </p>
 
           <h2>API reference</h2>
           {ENDPOINTS.map((group) => (

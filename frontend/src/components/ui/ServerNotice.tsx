@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useOffline } from "../../lib/offline";
 import { useServerWake } from "../../lib/serverWake";
+import { dateTime, useLang, useT } from "../../i18n";
 
 const USUAL_S = 60;
-const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function useSeconds(since: number | null) {
   const [now, setNow] = useState(() => Date.now());
@@ -24,6 +24,8 @@ export function ServerNotice() {
   const { phase, since, startup, newer } = useServerWake();
   const { online, savedAt } = useOffline();
   const secs = useSeconds(phase === "waking" ? since : null);
+  const m = useT();
+  const lang = useLang();
   if (!online) return null; // the offline bar says it
 
   if (phase === "waking") {
@@ -32,13 +34,12 @@ export function ServerNotice() {
       <div className="offline-bar server-bar no-print" role="status">
         <div className="wrap offline-bar-inner">
           <span>
-            <b>Starting the server…</b> It sleeps after a quiet spell and takes about a minute to wake.
-            {savedAt ? ` Showing data saved on ${WHEN.format(savedAt)} meanwhile.` : " The page fills in once it answers."}
-            {secs > 2 * USUAL_S && " This is taking longer than usual."}
+            <b>{m.waking}</b> {m.wakingWhy} {savedAt ? m.wakingSaved(dateTime(savedAt, lang)) : m.wakingFills}
+            {secs > 2 * USUAL_S && ` ${m.wakingLong}`}
           </span>
           <span className="server-wait" aria-hidden="true">
             <span className="server-wait-bar"><span style={{ width: `${share * 100}%` }} /></span>
-            <span className="server-wait-s">{secs} s</span>
+            <span className="server-wait-s">{m.seconds(secs)}</span>
           </span>
         </div>
       </div>
@@ -50,10 +51,10 @@ export function ServerNotice() {
       <div className="offline-bar server-bar no-print" role="status">
         <div className="wrap offline-bar-inner">
           <span>
-            <b>Newer data is in:</b> rainfall now runs to {newer}.
+            <b>{m.newerIn}</b> {m.newerRuns(newer)}
           </span>
           <button type="button" className="link-btn" onClick={() => window.location.reload()}>
-            Reload the page
+            {m.reloadPage}
           </button>
         </div>
       </div>
@@ -65,10 +66,8 @@ export function ServerNotice() {
       <div className="offline-bar server-bar no-print" role="status">
         <div className="wrap offline-bar-inner">
           <span>
-            <b>The server has just started</b> and is checking for newer data, which takes a few minutes.{" "}
-            {startup.rain_through
-              ? `Until then rainfall runs to ${startup.rain_through}, the copy stored with the app.`
-              : "Until then some figures may be from the copy stored with the app."}
+            <b>{m.justStarted}</b> {m.justStartedChecking}{" "}
+            {startup.rain_through ? m.justStartedThrough(startup.rain_through) : m.justStartedSome}
           </span>
         </div>
       </div>

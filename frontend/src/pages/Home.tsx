@@ -2,7 +2,9 @@ import { Link } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { WhatChanged } from "../components/changes/WhatChanged";
 import type { EvidenceSummaryRow } from "../api/types";
-import { titleCase } from "../lib/format";
+import { LangToggle } from "../components/ui/LangToggle";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
+import { useT } from "../i18n";
 
 function HeroBands() {
   return (
@@ -38,52 +40,53 @@ function HeroBands() {
 export function Home() {
   const { data: summary } = useFetch<EvidenceSummaryRow[]>("/api/evidence/summary");
   const jjas = summary?.find((r) => r.period === "JJAS");
+  const m = useT();
 
   return (
     <div>
       <main id="main">
       <div className="hero">
         <HeroBands />
+        <div className="wrap hero-tools">
+          <LangToggle />
+          <ThemeToggle />
+        </div>
         <div className="wrap hero-inner">
           <div className="eyebrow">
             <span className="dot" />
-            Kiremt / JJAS 2026 &middot; Ethiopia &amp; the Greater Horn of Africa
+            {m.homeEyebrow}
           </div>
-          <h1>Forecast Evidence and Diagnostic System</h1>
-          <p className="lede">
-            A rainfall map answers &ldquo;what does the forecast show.&rdquo; This platform answers the harder question
-            underneath it: is that signal physically supported by the atmosphere and the ocean that are supposed to be
-            driving it &mdash; or is it sitting on thin evidence?
-          </p>
+          <h1>{m.homeTitle}</h1>
+          <p className="lede">{m.homeLede}</p>
           <div className="hero-cta-row">
             <Link className="btn btn-primary" to="/dashboard">
-              Open the dashboard
+              {m.openDashboard}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </Link>
             <a className="btn btn-ghost" href="#purpose">
-              How the evidence is built
+              {m.howBuilt}
             </a>
           </div>
 
           <div className="hero-snapshot">
             <div className="snap-cell">
-              <div className="k">Initialization</div>
-              <div className="v">May / Jun / Jul 2026</div>
+              <div className="k">{m.snapInit}</div>
+              <div className="v">{m.snapInitV}</div>
             </div>
             <div className="snap-cell">
-              <div className="k">Season</div>
-              <div className="v">Kiremt / JJAS 2026</div>
+              <div className="k">{m.snapSeason}</div>
+              <div className="v">{m.snapSeasonV}</div>
             </div>
             <div className="snap-cell">
-              <div className="k">Coverage</div>
-              <div className="v">Ethiopia &amp; Greater Horn</div>
+              <div className="k">{m.snapCoverage}</div>
+              <div className="v">{m.snapCoverageV}</div>
             </div>
             <div className="snap-cell">
-              <div className="k">Integrated signal</div>
+              <div className="k">{m.snapSignal}</div>
               <div className="v">
-                <span className="pill pill-dry">{jjas ? titleCase(jjas.overall_category) : "loading…"}</span>
+                <span className="pill pill-dry">{jjas ? m.category(jjas.overall_category) : m.loading}</span>
               </div>
             </div>
           </div>
@@ -95,15 +98,9 @@ export function Home() {
       <section className="section" id="purpose">
         <div className="wrap">
           <div className="section-head">
-            <span className="kicker">Why this exists</span>
-            <h2>One forecast map is not one piece of evidence</h2>
-            <p className="sub">
-              Ensemble-mean seasonal forecasts like NMME give a single rainfall anomaly map. On their own, they don&apos;t
-              say whether the signal is backed by upper-level winds, moisture transport, and ocean temperatures moving the
-              same direction &mdash; or whether it&apos;s a fragile ensemble-mean artifact. This system separates{" "}
-              <b>what the forecast shows</b> from <b>what physically supports it</b>, and scores both into one
-              transparent, traceable evidence trail.
-            </p>
+            <span className="kicker">{m.whyKicker}</span>
+            <h2>{m.whyTitle}</h2>
+            <p className="sub">{m.whySub}</p>
           </div>
 
           <div className="pillars">
@@ -115,12 +112,9 @@ export function Home() {
                   <path d="M5 21h14" />
                 </svg>
               </div>
-              <h3>Anomaly evidence</h3>
-              <p>
-                What the CPC NMME ensemble-mean forecast itself says: precipitation and surface-temperature anomalies
-                relative to the model&apos;s own climatology, across three real initialization cycles.
-              </p>
-              <div className="pillar-tag">Direct forecast signal</div>
+              <h3>{m.pAnomalyTitle}</h3>
+              <p>{m.pAnomalyText}</p>
+              <div className="pillar-tag">{m.pAnomalyTag}</div>
             </div>
             <div className="pillar-card">
               <div className="pillar-icon">
@@ -129,12 +123,9 @@ export function Home() {
                   <path d="M3 18c2-4 4-4 6 0s4 4 6 0 4-4 6 0" />
                 </svg>
               </div>
-              <h3>Atmospheric evidence</h3>
-              <p>
-                Whether the circulation is dynamically consistent with that signal: Tropical Easterly Jet strength,
-                850&nbsp;hPa moisture flux and convergence, vertical motion, and upper-level divergence.
-              </p>
-              <div className="pillar-tag">Dynamic consistency check</div>
+              <h3>{m.pAtmosTitle}</h3>
+              <p>{m.pAtmosText}</p>
+              <div className="pillar-tag">{m.pAtmosTag}</div>
             </div>
             <div className="pillar-card">
               <div className="pillar-icon">
@@ -143,12 +134,9 @@ export function Home() {
                   <circle cx="17" cy="6" r="3.2" />
                 </svg>
               </div>
-              <h3>Oceanic evidence</h3>
-              <p>
-                Whether ocean-driver proxies &mdash; a Ni&ntilde;o3.4-like signal and an Indian Ocean Dipole&ndash;like
-                gradient built from the NMME temperature field &mdash; point the same direction as the rainfall forecast.
-              </p>
-              <div className="pillar-tag">Ocean-forcing consistency check</div>
+              <h3>{m.pOceanTitle}</h3>
+              <p>{m.pOceanText}</p>
+              <div className="pillar-tag">{m.pOceanTag}</div>
             </div>
           </div>
         </div>
@@ -157,29 +145,29 @@ export function Home() {
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="wrap">
           <div className="section-head">
-            <span className="kicker">Method, in four steps</span>
-            <h2>From raw forecast fields to one integrated signal</h2>
+            <span className="kicker">{m.methodKicker}</span>
+            <h2>{m.methodTitle}</h2>
           </div>
           <div className="howitworks">
             <div className="step">
               <div className="num">01</div>
-              <h3>Read the anomaly</h3>
-              <p>Pull ensemble-mean NMME fields and convert precipitation rate into mm/day, mm/month, and seasonal totals.</p>
+              <h3>{m.step1Title}</h3>
+              <p>{m.step1Text}</p>
             </div>
             <div className="step">
               <div className="num">02</div>
-              <h3>Score the atmosphere</h3>
-              <p>Classify TEJ strength, moisture flux, omega, and divergence as dry-supporting, wet-supporting, or neutral.</p>
+              <h3>{m.step2Title}</h3>
+              <p>{m.step2Text}</p>
             </div>
             <div className="step">
               <div className="num">03</div>
-              <h3>Score the ocean</h3>
-              <p>Build Ni&ntilde;o3.4 and IOD-style proxies from the NMME temperature field and classify the driver pattern.</p>
+              <h3>{m.step3Title}</h3>
+              <p>{m.step3Text}</p>
             </div>
             <div className="step">
               <div className="num">04</div>
-              <h3>Integrate &amp; weight</h3>
-              <p>Combine every diagnostic into one weighted evidence matrix, by period and by season.</p>
+              <h3>{m.step4Title}</h3>
+              <p>{m.step4Text}</p>
             </div>
           </div>
         </div>
@@ -189,14 +177,11 @@ export function Home() {
       <footer className="landing-footer">
         <div className="wrap cols">
           <div>
-            <h2>Forecast Evidence and Diagnostic System</h2>
-            <p style={{ maxWidth: "44ch" }}>
-              Built for climate services, early-warning, agriculture, water-resource, and food-security decision support.
-              Research-grade diagnostics &mdash; not an official seasonal outlook.
-            </p>
+            <h2>{m.homeTitle}</h2>
+            <p style={{ maxWidth: "44ch" }}>{m.footAbout}</p>
           </div>
           <div>
-            <h2>Primary sources</h2>
+            <h2>{m.footSources}</h2>
             <ul>
               <li>CPC NMME ENSMEAN (May/Jun/Jul 2026 init.)</li>
               <li>ECMWF ERA5 (1991&ndash;2020)</li>
@@ -204,11 +189,11 @@ export function Home() {
             </ul>
           </div>
           <div>
-            <h2>Coverage</h2>
+            <h2>{m.footCoverage}</h2>
             <ul>
-              <li>Ethiopia</li>
-              <li>Greater Horn of Africa</li>
-              <li>Kiremt / JJAS 2026</li>
+              <li>{m.footEthiopia}</li>
+              <li>{m.footHorn}</li>
+              <li>{m.footSeason}</li>
             </ul>
           </div>
         </div>

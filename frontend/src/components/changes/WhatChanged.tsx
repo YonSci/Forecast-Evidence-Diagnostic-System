@@ -1,15 +1,13 @@
 import { Link } from "react-router-dom";
 import type { ChangeDirection, ChangeItem, Changes, NowBefore } from "../../api/changes";
 import { useFetch } from "../../hooks/useFetch";
+import { months, useLang, useT } from "../../i18n";
+import type { Messages } from "../../i18n/en";
 import { signed } from "../../lib/oceanFormat";
 
 const FETCH_OPTS = { retryUnavailable: true };
-const CATEGORY = { [-1]: "driest third", 0: "near normal", 1: "wettest third" } as Record<number, string>;
-const MARK: Record<ChangeDirection, { sign: string; label: string }> = {
-  worse: { sign: "▲", label: "Worse" },
-  better: { sign: "✓", label: "Better" },
-  news: { sign: "●", label: "News" },
-};
+const MARK: Record<ChangeDirection, string> = { worse: "▲", better: "✓", news: "●" };
+const category = (m: Messages, c: number) => (c < 0 ? m.cat_m1 : c > 0 ? m.cat_1 : m.cat_0);
 
 function pct(v: number | null | undefined) {
   return v == null ? "—" : `${v}%`;
@@ -25,59 +23,70 @@ function Cell({ k, v, was }: { k: string; v: string; was?: string }) {
   );
 }
 
-function wasText(p: NowBefore | null, when = "a dekad earlier") {
-  return p?.before == null ? undefined : `${pct(p.before)} ${when}`;
+function dekadEarlier(m: Messages, p: NowBefore | null) {
+  return p?.before == null ? undefined : m.chDekadEarlier(pct(p.before));
 }
 
 /** Ethiopia's numbers now and a dekad (or a month) earlier. */
 function Strip({ c }: { c: Changes }) {
+  const m = useT();
+  const lang = useLang();
   const e = c.ethiopia;
   const dr = "month" in c.drought ? c.drought : null;
   const enso = c.enso;
+  const rainWas = e.rain
+    ? [e.rain.category.now != null ? category(m, e.rain.category.now) : null, dekadEarlier(m, e.rain.pct_of_normal)].filter(Boolean).join(m.semi)
+    : undefined;
+  const short = (s: string) => s.split(" ")[0];
   return (
-    <div className="changes-strip" role="group" aria-label="Ethiopia now and before">
-      {e.rain && (
-        <Cell
-          k="Rain so far"
-          v={`${pct(e.rain.pct_of_normal.now)} of normal`}
-          was={
-            e.rain.category.now != null
-              ? `${CATEGORY[e.rain.category.now]}${e.rain.pct_of_normal.before != null ? `; ${pct(e.rain.pct_of_normal.before)} a dekad earlier` : ""}`
-              : wasText(e.rain.pct_of_normal)
-          }
-        />
-      )}
-      {e.onset_started_pct && <Cell k="Rains started" v={`${pct(e.onset_started_pct.now)} of onset area`} was={wasText(e.onset_started_pct)} />}
-      {e.dry_spell_pct && <Cell k="In a dry spell" v={pct(e.dry_spell_pct.now)} was={wasText(e.dry_spell_pct)} />}
+    <div className="changes-strip" role="group" aria-label={m.chStripLabel}>
+      {e.rain && <Cell k={m.chRain} v={m.chOfNormal(pct(e.rain.pct_of_normal.now))} was={rainWas || undefined} />}
+      {e.onset_started_pct && <Cell k={m.chStarted} v={m.chOfOnset(pct(e.onset_started_pct.now))} was={dekadEarlier(m, e.onset_started_pct)} />}
+      {e.dry_spell_pct && <Cell k={m.chSpell} v={pct(e.dry_spell_pct.now)} was={dekadEarlier(m, e.dry_spell_pct)} />}
       {e.drought_pct && dr && (
-        <Cell k={`In drought, ${dr.month_label}`} v={pct(e.drought_pct.now)} was={wasText(e.drought_pct, `in ${dr.previous_label.split(" ")[0]}`)} />
+        <Cell
+          k={m.chDrought(dr.month_label)}
+          v={pct(e.drought_pct.now)}
+          was={e.drought_pct.before == null ? undefined : m.chInMonth(pct(e.drought_pct.before), months(short(dr.previous_label), lang))}
+        />
       )}
       {enso?.oni && (
         <Cell
-          k={`ENSO, ${enso.oni.season}`}
-          v={`${enso.phase === "Neutral" || !enso.phase ? "Neutral" : enso.phase}${enso.stage_label && enso.phase !== "Neutral" ? `, ${enso.stage_label.toLowerCase()}` : ""}`}
-          was={`ONI ${signed(enso.oni.value, 1)} °C${enso.oni_before ? `; ${signed(enso.oni_before.value, 1)} in ${enso.oni_before.season.split(" ")[0]}` : ""}`}
+          k={m.chEnso(enso.oni.season)}
+          v={
+            !enso.phase || enso.phase === "Neutral"
+              ? m.phase_neutral
+              : `${m.phase(enso.phase, null)}${enso.stage_label ? `${m.comma}${m.stage(enso.stage_label)}` : ""}`
+          }
+          was={m.chOni(signed(enso.oni.value, 1), enso.oni_before ? signed(enso.oni_before.value, 1) : null, enso.oni_before ? short(enso.oni_before.season) : null)}
         />
       )}
     </div>
   );
 }
 
+function period(m: Messages, p: string) {
+  if (p === "New") return m.periodNew;
+  const [a, b] = p.split(" vs ");
+  return b ? m.periodVs(a, b) : p;
+}
+
 function Item({ i }: { i: ChangeItem }) {
-  const m = MARK[i.direction];
+  const m = useT();
+  const words = m.chItem(i) ?? { title: i.title, text: i.text };
   const external = /^https?:/.test(i.link);
   return (
     <li className={`changes-item is-${i.direction}`}>
-      <span className="changes-mark" aria-hidden="true">{m.sign}</span>
+      <span className="changes-mark" aria-hidden="true">{MARK[i.direction]}</span>
       <div>
-        <span className="sr-only">{m.label}: </span>
+        <span className="sr-only">{m[i.direction]}: </span>
         {external ? (
-          <a href={i.link} target="_blank" rel="noreferrer">{i.title}</a>
+          <a href={i.link} target="_blank" rel="noreferrer">{words.title}</a>
         ) : (
-          <Link to={i.link}>{i.title}</Link>
+          <Link to={i.link}>{words.title}</Link>
         )}
-        <span className="changes-period">{i.period}</span>
-        <div className="changes-text">{i.text}</div>
+        <span className="changes-period">{period(m, i.period)}</span>
+        <div className="changes-text">{words.text}</div>
       </div>
     </li>
   );
@@ -90,21 +99,21 @@ function Item({ i }: { i: ChangeItem }) {
  */
 export function WhatChanged({ place }: { place: "home" | "briefing" }) {
   const { data: c, error, waiting } = useFetch<Changes>("/api/changes", undefined, FETCH_OPTS);
+  const m = useT();
   const head = (
     <>
-      <h2 id={`changes-${place}`}>Since the last update</h2>
+      <h2 id={`changes-${place}`}>{m.chTitle}</h2>
       {c && (
         <p className="changes-sub">
-          CHIRPS dekad {c.dekad_label}
-          {c.preliminary ? " (preliminary)" : ""} against {c.previous_label}
-          {c.in_season ? ` · ${c.season_label.split(" ")[0]} ${c.year}, dekad ${c.season_dekads}` : ""}
+          {m.chDekad(c.dekad_label, c.preliminary, c.previous_label)}
+          {c.in_season && c.season_dekads != null ? m.chSeason(c.season_label.split(" ")[0], c.year, c.season_dekads) : ""}
         </p>
       )}
     </>
   );
   let body;
   if (!c) {
-    body = <p className="hint">{error ? "The latest changes could not be loaded." : waiting ? "The server is starting up…" : "Loading…"}</p>;
+    body = <p className="hint">{error ? m.chLoadFailed : waiting ? m.chWaking : m.loading}</p>;
   } else {
     body = (
       <>
@@ -116,15 +125,12 @@ export function WhatChanged({ place }: { place: "home" | "briefing" }) {
             ))}
           </ul>
         ) : (
-          <p className="changes-none">No area moved past a threshold since the previous dekad.</p>
+          <p className="changes-none">{m.chNone}</p>
         )}
         <p className="changes-note">
-          {c.more > 0 && <>And {c.more} smaller {c.more === 1 ? "change" : "changes"}. </>}
-          Listed when rain so far moves into another third of 1991–2020 (from the season&apos;s {c.rules.min_dekads}th dekad), the rains
-          start over half the onset area or {c.rules.onset_step} points more of it, the started area in a dry spell crosses{" "}
-          {c.rules.spell_share_pct}% or moves {c.rules.spell_step} points, the area in drought (SPI-3 ≤ −1) crosses half or moves{" "}
-          {c.rules.drought_step} points, or a new ONI season or NOAA alert is out. Both sides use today&apos;s data.{" "}
-          <Link to="/dashboard/alerts">All alerts</Link>
+          {c.more > 0 && m.chMore(c.more)}
+          {m.chRules(c.rules)}
+          <Link to="/dashboard/alerts">{m.allAlerts}</Link>
         </p>
       </>
     );
@@ -140,7 +146,7 @@ export function WhatChanged({ place }: { place: "home" | "briefing" }) {
   return (
     <section className="section changes changes-home" aria-labelledby="changes-home">
       <div className="wrap">
-        <span className="kicker">What moved</span>
+        <span className="kicker">{m.chKicker}</span>
         {head}
         {body}
       </div>

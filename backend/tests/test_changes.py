@@ -23,6 +23,7 @@ def test_onset_item_threshold_and_half():
     assert changes.onset_item("Oromia", "ETH.004", 40, 30, "/x") is None  # +10 points, under half
     half = changes.onset_item("Oromia", "ETH.004", 52, 45, "/x")
     assert half["title"] == "Rains now started over half of Oromia's onset area" and half["direction"] == "better"
+    assert half["kind"] == "onset_half"
     big = changes.onset_item("Oromia", "ETH.004", 80, 60, "/x")
     assert "20 points more" in big["title"]
     assert changes.onset_item("Oromia", "ETH.004", 60, 60, "/x") is None
@@ -42,6 +43,7 @@ def test_drought_item_entering_and_leaving():
     assert changes.drought_item("Afar", "ETH.002", 30, 20, "Nov 2026", "Oct 2026", "/x") is None
     enter = changes.drought_item("Afar", "ETH.002", 55, 40, "Nov 2026", "Oct 2026", "/x")
     assert enter["title"] == "Afar entering drought" and enter["direction"] == "worse"
+    assert enter["kind"] == "drought_enter" and enter["month"] == "Nov 2026"
     leave = changes.drought_item("Afar", "ETH.002", 10, 70, "Nov 2026", "Oct 2026", "/x")
     assert leave["title"] == "Afar coming out of drought" and "against 70% in Oct 2026" in leave["text"]
     assert changes.drought_item("Afar", "ETH.002", 10, 35, "Nov 2026", "Oct 2026", "/x")["title"] == "Drought easing — Afar"
@@ -74,6 +76,10 @@ def test_enso_part_news_only_when_new():
     assert out["oni"] is None and items == []
 
 
+KINDS = {"rain_tercile", "onset_half", "onset_step", "spell_up", "spell_down", "spell_more", "spell_less",
+         "drought_enter", "drought_leave", "drought_more", "drought_less", "oni", "noaa"}
+
+
 @pytest.fixture(scope="module")
 def real():
     try:
@@ -90,6 +96,7 @@ def test_real_changes_shape(real):
     assert changes.rank(real["items"]) == real["items"]
     for i in real["items"]:
         assert i["direction"] in ("worse", "better", "news") and i["period"] and i["link"].startswith(("/", "https://"))
+        assert i["kind"] in KINDS
     eth = real["ethiopia"]
     assert eth["drought_pct"] is not None
     assert {r["pcode"] for r in real["regions"]} and all(r["pcode"].startswith("ETH.") for r in real["regions"])

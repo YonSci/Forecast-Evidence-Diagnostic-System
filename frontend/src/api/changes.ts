@@ -30,6 +30,23 @@ export interface ChangeItem {
   period: string;
   now?: number;
   before?: number;
+  /** What moved, for wording it in another language. */
+  kind:
+    | "rain_tercile" | "onset_half" | "onset_step"
+    | "spell_up" | "spell_down" | "spell_more" | "spell_less"
+    | "drought_enter" | "drought_leave" | "drought_more" | "drought_less"
+    | "oni" | "noaa";
+  cat_now?: number;
+  cat_before?: number;
+  /** The dekad reached ("1–10 Dec 2026"), for rain and dry spells. */
+  through?: string;
+  month?: string;
+  previous_month?: string;
+  season?: string;
+  previous_season?: string;
+  stage_label?: string | null;
+  status?: string;
+  issued?: string;
 }
 
 export interface ChangesEnso {
