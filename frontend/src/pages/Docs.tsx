@@ -10,7 +10,10 @@ interface EndpointDoc {
 const ENDPOINTS: { group: string; items: EndpointDoc[] }[] = [
   {
     group: "Meta",
-    items: [{ method: "GET", path: "/api/meta", desc: "Regions, variables, initializations (with their valid periods), and period labels — drives every selector in the app." }],
+    items: [
+      { method: "GET", path: "/api/meta", desc: "Regions, variables, initializations (with their valid periods), and period labels — drives every selector in the app." },
+      { method: "GET", path: "/api/health", desc: "Is the API up, plus startup: when the server started, whether its start-up build is still running (warming) and its first rainfall check still to finish (checking), and what the rainfall loaded runs to (rain_through, rain_from_seed when it is the copy stored with the app). The page's server bar uses it." },
+    ],
   },
   {
     group: "Anomaly",

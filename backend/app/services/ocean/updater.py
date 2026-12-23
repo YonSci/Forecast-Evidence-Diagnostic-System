@@ -468,6 +468,7 @@ class RainfallScheduler:
         self._thread: threading.Thread | None = None
         self.next_check: datetime | None = None
         self.running = False  # True while update_rainfall() runs
+        self.runs = 0  # update_rainfall() runs finished since start-up
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -500,6 +501,7 @@ class RainfallScheduler:
                 wait = update_rainfall()
             finally:
                 self.running = False
+                self.runs += 1
             delay = self.IDLE_WAIT_S if wait is None else max(self.MIN_WAIT_S, wait)
 
 

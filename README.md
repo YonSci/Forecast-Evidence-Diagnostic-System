@@ -400,6 +400,18 @@ from saved copies. Bump `VERSION` in `sw.js` to drop everything saved by an olde
 deploy needs no bump, as each page opened online refreshes the saved app. The icons are rendered
 from `public/icon.svg` and `public/icon-maskable.svg`.
 
+**Server wake-up notice** (`frontend/src/lib/serverWake.ts`, `components/ui/ServerNotice.tsx`,
+`backend/app/services/startup.py`) — when no API answer has come 4 s after the first request and
+`/api/health` does not answer within 2.5 s either, a bar at the top of every page says the server
+is starting (it sleeps after a quiet spell and takes about a minute to wake), counts the seconds,
+and checks `/api/health` every 4 s until it answers; with saved copies on show it says so. A
+server that has just started (after a deploy or a sleep its disk is wiped) answers from the copy
+of the data stored with the app until its first download check is done: `/api/health` reports
+`startup` (`started_at`, `uptime_s`, `warming` while the start-up build runs, `checking` until the
+first rainfall check finishes, `rain_through`, `rain_from_seed`), and while `checking` is true and
+the rainfall is the stored copy, the bar says what it runs to. It looks again every 20 s and, when
+the check brings newer dekads, offers a reload.
+
 **Find a town** (`components/ui/PlaceSearch.tsx`, `lib/towns.ts`, `public/towns.json`) — on the
 Season so far, Season onset, Dry spells and Drought monitor tabs, type a town's name (any common
 spelling: Mekele, Mekelle, Mek'ele) and pick it with the arrow keys and Enter or a click; the tab

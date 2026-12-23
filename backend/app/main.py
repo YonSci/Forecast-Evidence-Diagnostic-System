@@ -24,6 +24,7 @@ from app.config import (
 )
 from app.routers import meta, anomaly, evidence, oceanic, atmospheric, methodology, gallery, drivers, rainfall, alerts, changes, decision, advisory, data_status, downloads
 from app.services.ocean import updater as ocean_updater
+from app.services import startup as startup_service
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ async def lifespan(_app: FastAPI):
     # thread of its own, once the start-up build below is done.
     import threading
 
-    prewarmed = threading.Event()
+    prewarmed = startup_service.prewarmed
     if OCEAN_REFRESH_HOURS > 0:
         drivers.scheduler = ocean_updater.OceanIndexScheduler(
             interval_hours=OCEAN_REFRESH_HOURS,
@@ -155,6 +156,7 @@ def health() -> dict:
         "status": "ok",
         "service": "forecast-evidence-api",
         "ocean_indices_available": ocean_updater.has_indices(),
+        "startup": startup_service.report(),
     }
 
 

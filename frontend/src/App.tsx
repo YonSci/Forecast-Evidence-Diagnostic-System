@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import type { ReactNode } from "react";
 import { LightboxProvider } from "./components/ui/Lightbox";
 import { OfflineBanner } from "./components/ui/OfflineBanner";
+import { ServerNotice } from "./components/ui/ServerNotice";
 import { Home } from "./pages/Home";
 import { Dashboard } from "./pages/Dashboard";
 import { Advisory, Briefing, Bulletin, Docs, PolicyBrief, TAB_PAGES } from "./pages/load";
@@ -23,6 +24,7 @@ export default function App() {
     <LightboxProvider>
       <BrowserRouter>
         <OfflineBanner />
+        <ServerNotice />
         <AppRoutes />
       </BrowserRouter>
     </LightboxProvider>

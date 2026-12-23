@@ -1,6 +1,8 @@
 import { noteAnswer } from "../lib/offline";
+import { noteLive, noteSent, setApiBase } from "../lib/serverWake";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+setApiBase(API_BASE);
 
 export class ApiError extends Error {
   status: number;
@@ -17,12 +19,15 @@ async function getJson<T>(path: string, params?: Record<string, string | undefin
       if (value !== undefined) url.searchParams.set(key, value);
     }
   }
+  noteSent();
   const res = await fetch(url.toString());
+  // Set by the service worker on an answer served from its saved copies.
+  const savedAt = res.headers.get("X-Saved-At");
+  if (!savedAt && res.status < 500) noteLive(); // the server itself answered
   if (!res.ok) {
     throw new ApiError(`Request to ${path} failed with ${res.status}`, res.status);
   }
-  // Set by the service worker on an answer served from its saved copies.
-  noteAnswer(url.toString(), res.headers.get("X-Saved-At"));
+  noteAnswer(url.toString(), savedAt);
   return (await res.json()) as T;
 }
 

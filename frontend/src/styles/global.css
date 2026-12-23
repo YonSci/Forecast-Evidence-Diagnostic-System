@@ -1121,6 +1121,10 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .offline-bar { background: var(--surface-3); border-bottom: 1px solid var(--hairline); font-size: 0.84rem; color: var(--ink-2); }
 .offline-bar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding-block: 8px; }
 .offline-bar b { color: var(--ink); }
+.server-wait { display: inline-flex; align-items: center; gap: 8px; }
+.server-wait-bar { display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--hairline); overflow: hidden; }
+.server-wait-bar > span { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
+.server-wait-s { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); min-width: 4ch; text-align: right; }
 .install-btn { white-space: nowrap; }
 
 /* Screen-reader-only text, and the skip link (shown when focused). */

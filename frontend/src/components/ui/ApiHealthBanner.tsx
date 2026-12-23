@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { API_BASE, getJson } from "../../api/client";
 import { Callout } from "./Callout";
 import { useOffline } from "../../lib/offline";
+import { useServerWake } from "../../lib/serverWake";
 
 type Status = "checking" | "ok" | "unreachable" | "unexpected";
 
@@ -15,6 +16,8 @@ type Status = "checking" | "ok" | "unreachable" | "unexpected";
 export function ApiHealthBanner() {
   const [status, setStatus] = useState<Status>("checking");
   const { online, savedAt } = useOffline();
+  const { phase } = useServerWake();
+  const awake = phase === "up";
 
   useEffect(() => {
     let cancelled = false;
@@ -33,10 +36,11 @@ export function ApiHealthBanner() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [awake]); // again once a sleeping server has woken
 
   if (status === "checking" || status === "ok") return null;
   if (!online || savedAt) return null; // the offline bar says what is shown
+  if (phase === "waking") return null; // the server bar says it is starting
 
   return (
     <Callout tone="warn" title="Can't reach the Forecast Evidence API.">
