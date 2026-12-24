@@ -14,6 +14,9 @@ const TONE: Record<AlertKind, PillTone> = {
   enso_strength: "outline",
   enso_end: "outline",
   noaa_alert: "outline",
+  iod_start: "outline",
+  iod_end: "outline",
+  iod_outlook: "neutral",
   outlook: "neutral",
   season_dry: "dry",
   season_ended_dry: "dry",
@@ -47,13 +50,14 @@ function EntryLink({ e }: { e: AlertEntry }) {
       ? "Dry spells"
       : e.link.startsWith("/dashboard/season")
         ? "Season so far"
-        : e.link.startsWith("/dashboard/enso-rainfall") ? "ENSO & Rainfall" : "ENSO Outlook";
+        : e.link.startsWith("/dashboard/enso-rainfall") ? "ENSO & Rainfall" : "ENSO & IOD outlook";
   return <Link to={e.link}>Open in {tab} →</Link>;
 }
 
 /**
  * Alerts: an entry each time ENSO changes phase or strength, NOAA issues
- * its ENSO status, a new NMME outlook comes out, a season's rain so far
+ * its ENSO status, an Indian Ocean Dipole begins or ends or NMME calls one,
+ * a new NMME outlook comes out, a season's rain so far
  * falls into the driest third, or the rains start late, for Ethiopia or a
  * region, and the same list as an Atom feed for a feed reader.
  */
@@ -98,7 +102,8 @@ export function Alerts() {
         <div>
           <h2>Alerts</h2>
           <p className="sub">
-            What has changed, newest first: ENSO starting, strengthening or ending, NOAA’s latest ENSO status, each new NMME outlook, a
+            What has changed, newest first: ENSO starting, strengthening or ending, NOAA’s latest ENSO status, an Indian Ocean Dipole
+            beginning or ending (and NMME calling one for a coming season), each new NMME outlook, a
             season’s rain so far falling into the driest third, rains starting late and dry spells, for Ethiopia or one region. Follow it in any feed
             reader with the Atom feed. For what they mean for preparedness, see the{" "}
             <Link to={`/dashboard/decisions${region ? `?region=${region}` : ""}`}>Decisions tab</Link>.
@@ -137,7 +142,7 @@ export function Alerts() {
           <b>Atom feed</b>{" "}
           <span className="hint">
             {region ? `for ${f?.name ?? "this region"}` : "for Ethiopia and every region"}
-            {kinds.length ? `, ${ALERT_GROUPS.find((g) => g.key === group)?.label.toLowerCase()} only` : ""}: paste the link into a feed
+            {kinds.length ? `, ${(() => { const g = ALERT_GROUPS.find((x) => x.key === group); return g?.phrase ?? g?.label.toLowerCase(); })()} only` : ""}: paste the link into a feed
             reader to get each new alert.
           </span>
           <code className="alerts-url">{url}</code>
@@ -191,9 +196,11 @@ export function Alerts() {
             Each alert carries the date it could first have been known: an ONI season once its last month has ended (NOAA publishes a
             few days later), a dekad once it has ended (CHIRPS publishes a few days later), NOAA’s status on its issue date, a new NMME
             run when this dashboard picked it up. ENSO episodes follow NOAA’s rule (five overlapping 3-month seasons at or beyond
-            ±0.5 °C); “driest third” means below the lower tercile of 1991–2020 for the same stretch of the season, from the third dekad
+            ±0.5 °C); an IOD event, two months running with the monthly Dipole Mode Index beyond ±0.4 °C, the first between May and
+            November when IOD events form, known once the second month has ended, and over once a month falls back inside; an IOD
+            outlook alert, NMME&apos;s latest run giving a positive or negative IOD at least a 60% chance for a coming season; “driest third” means below the lower tercile of 1991–2020 for the same stretch of the season, from the third dekad
             on; “late” means that a dekad after the usual date (1991–2020) the rains had begun over less than half of the area where
-            they usually start; a dry spell alert, that a third or more of the area where the rains had started was in a dry spell at once (see the Dry spells tab). Rainfall alerts cover this season year and the last; ENSO alerts, the last four years. NOAA’s earlier
+            they usually start; a dry spell alert, that a third or more of the area where the rains had started was in a dry spell at once (see the Dry spells tab). Rainfall alerts cover this season year and the last; ENSO and IOD alerts, the last four years. NOAA’s earlier
             statuses are not kept, so only its latest is listed. Rainfall data through {f.last_dekad ? dekadText(f.last_dekad) : "—"}.
           </Callout>
         </>

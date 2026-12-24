@@ -387,13 +387,16 @@ maps are drawn as SVG (no map tiles), so they print cleanly.
 **Alerts** (Alerts tab; `GET /api/alerts`, Atom feed at `GET /api/alerts/feed.atom`, both with
 optional `region=` and `kinds=`; `app/services/alerts.py`) — an entry each time ENSO is confirmed
 (NOAA's rule: five overlapping seasons at or beyond ±0.5 °C), reaches a new strength or ends; NOAA
-issues its ENSO status; a new NMME run comes out (with the rainfall outlook for the area); a season's
+issues its ENSO status; a positive or negative Indian Ocean Dipole begins (the monthly DMI two months
+running beyond ±0.4 °C, the first between May and November) or ends, with what such Begas brought
+and whether El Niño or La Niña is under way too; NMME's latest run gives a positive or negative IOD
+a 60 % or greater chance for a coming season; a new NMME run comes out (with the rainfall outlook for the area); a season's
 rain so far falls into the driest third of 1991–2020 (from its third dekad), or the season ends
 there; or the rains are late (a dekad after the usual date, under half the onset area has started,
 counting starts the data out then could not yet confirm); or a third of the area where the rains
 have started is in a dry spell at once. Nothing is stored: every entry is worked
 out again from the data and dated when it could first be known (an ONI season once its last month
-has ended, a dekad once it has ended), so its id and date are stable across rebuilds. Only NOAA's
+has ended, a dekad or a month's DMI once it has ended), so its id and date are stable across rebuilds. Only NOAA's
 latest status is listed, as its history is not kept. The all-Ethiopia list merges same-day entries
 for several regions into one. Season so far and Season onset open on `?season=&year=&region=`, so
 each entry links to what it is about. Set `PUBLIC_SITE_URL` on the backend if the frontend moves

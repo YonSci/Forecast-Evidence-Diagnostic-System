@@ -5,6 +5,11 @@ an entry each time something worth acting on happens.
     at or beyond ±0.5 °C): an El Niño or La Niña confirmed, reaching a
     new strength, or ending (enso_events);
   * NOAA's latest ENSO alert status (El Niño Watch, Advisory, ...);
+  * a positive or negative Indian Ocean Dipole beginning or ending (the
+    monthly DMI two months running beyond ±0.4 °C, starting May-November),
+    with what such Begas brought, alone and together with El Niño / La Niña;
+  * the newest NMME run giving a positive or negative IOD a 60 % or
+    greater chance for a coming Ethiopian season (only the latest run);
   * a new NMME run, with the ENSO odds and the rainfall outlook it gives
     for the coming seasons (nmme_outlook, outlook via bulletin);
   * a season's rain so far falling into the driest third of 1991-2020 for
@@ -22,7 +27,9 @@ listed.
 When an entry could first have been known:
   * an ONI season is out once its last month has ended (the CPC table
     comes out a few days later): JAS is known on 1 October;
-  * a dekad is out once it has ended (CHIRPS publishes a few days later).
+  * a dekad is out once it has ended (CHIRPS publishes a few days later);
+  * a month's DMI is out once the month has ended: an IOD seen in July and
+    August is known on 1 September.
 """
 from __future__ import annotations
 
@@ -43,18 +50,24 @@ log = logging.getLogger(__name__)
 
 SITE_URL = os.environ.get("PUBLIC_SITE_URL", "https://forecast-evidence-diagnostic-system.vercel.app").rstrip("/")
 TAG_AUTHORITY = "forecast-evidence-diagnostic-system.vercel.app,2026"  # RFC 4151 tag URIs
-FEED_TITLE = "Ethiopia ENSO and rainfall alerts"
+FEED_TITLE = "Ethiopia ENSO, IOD and rainfall alerts"
 
 ENSO_YEARS = 4  # ENSO entries dated within this many years of the latest data
 RAIN_YEARS = 1  # this season year and the one before (every season of both)
 MIN_DEKADS = 3  # a season's first dekads say little: no driest-third entry before the third
 MAX_ENTRIES = 100
 STRENGTHS = ((1.0, "moderate"), (1.5, "strong"), (2.0, "very strong"))
+IOD_THRESHOLD = 0.4  # °C on the monthly DMI (Bureau of Meteorology)
+IOD_FORM_MONTHS = range(5, 12)  # IOD events form May-November; earlier/later DMI swings are not counted
+IOD_OUTLOOK_MIN = 60  # % chance of a positive or negative IOD that makes an outlook alert
 KINDS = {
     "enso_start": "ENSO phase",
     "enso_strength": "ENSO strength",
     "enso_end": "ENSO phase",
     "noaa_alert": "NOAA alert",
+    "iod_start": "IOD phase",
+    "iod_end": "IOD phase",
+    "iod_outlook": "IOD outlook",
     "outlook": "New outlook",
     "season_dry": "Driest third",
     "season_ended_dry": "Driest third",
@@ -76,6 +89,14 @@ class AlertsUnavailable(Exception):
 
 def _signed(v: float) -> str:
     return f"{v:+.1f}".replace("-", "−")
+
+
+def _dmi(v: float) -> str:
+    return f"{v:+.2f}".replace("-", "−")
+
+
+def _pct(v: float) -> str:
+    return f"{v:+.0f}%".replace("-", "−")
 
 
 def _ordinal(n: int) -> str:
@@ -228,6 +249,186 @@ def noaa_entry(ev: dict) -> dict | None:
     return _entry("noaa_alert", a["issued"], when, f"NOAA: {a['status']}", text,
                   a.get("url") or "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
                   status=a["status"])
+
+
+# --------------------------------------------------------------------------
+# Indian Ocean Dipole
+
+
+def _month_name(ym: str) -> str:
+    y, m = (int(x) for x in ym.split("-"))
+    return f"{_MONTH_ABBR[m - 1]} {y}"
+
+
+def iod_episodes(months: list[str], dmi: list[float | None], threshold: float = IOD_THRESHOLD) -> list[dict]:
+    """Positive / negative IOD events in the monthly DMI: at least two months
+    running beyond ±threshold, the first in May-November; each lasts until a
+    month falls back inside (or the data end: ongoing)."""
+    vals = [(m, v) for m, v in zip(months, dmi)]
+    out = []
+    i = 0
+    while i < len(vals) - 1:
+        m, v = vals[i]
+        nm_, nv = vals[i + 1]
+        consecutive = _add_months(m, 1) == tuple(int(x) for x in nm_.split("-"))
+        sign = 1 if v is not None and v >= threshold else -1 if v is not None and v <= -threshold else 0
+        if (
+            sign == 0
+            or not consecutive
+            or int(m[5:7]) not in IOD_FORM_MONTHS
+            or nv is None
+            or sign * nv < threshold
+        ):
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(vals) and vals[j + 1][1] is not None and sign * vals[j + 1][1] >= threshold and \
+                _add_months(vals[j][0], 1) == tuple(int(x) for x in vals[j + 1][0].split("-")):
+            j += 1
+        run = vals[i : j + 1]
+        peak_m, peak_v = max(run, key=lambda x: sign * x[1])
+        after = vals[j + 1] if j + 1 < len(vals) else None
+        out.append({
+            "phase": "Positive" if sign > 0 else "Negative",
+            "start": run[0][0],
+            "end": run[-1][0],
+            "months": len(run),
+            "peak": round(float(peak_v), 2),
+            "peak_month": peak_m,
+            "ongoing": after is None or after[1] is None,
+            "after": None if after is None or after[1] is None else {"month": after[0], "dmi": round(float(after[1]), 2)},
+        })
+        i = j + 1
+    return out
+
+
+def _month_known(ym: str) -> date:
+    """A month's index is out once the month has ended."""
+    y, m = _add_months(ym, 1)
+    return date(y, m, 1)
+
+
+def _enso_at(ev: dict, ym: str) -> str | None:
+    """'El Niño' / 'La Niña' if an ONI episode covers month `ym`."""
+    for e in ev.get("episodes", []):
+        if e["start"] <= ym and (e.get("ongoing") or e["end"] >= ym):
+            return e["phase"]
+    return None
+
+
+def _bega_context(phase: str, enso: str | None) -> str:
+    """What past Bega seasons of this IOD phase (and with this ENSO phase)
+    brought, from the CHIRPS record; empty if it can't be worked out."""
+    try:
+        rows = {(r["enso"], r["iod"]): r for r in enso_rain.joint("ond")["rows"]}
+    except Exception as exc:  # rainfall unavailable: the alert still stands
+        log.warning("Alerts: ENSO x IOD rainfall failed: %s", exc)
+        return ""
+
+    def said(r: dict) -> str:
+        return f"Ethiopia's rainfall averaged {_pct(r['anom_pct'])} of normal ({r['above']} of {r['n']} above normal, {r['below']} below)"
+
+    alone = rows.get(("any", phase))
+    word = "positive" if phase == "Positive" else "negative"
+    text = ""
+    if alone and alone["n"]:
+        text = f" In the {alone['n']} past {word}-IOD Bega (October–December) seasons since 1982, {said(alone)}."
+    both = rows.get((enso, phase)) if enso else None
+    if both is not None:
+        if not both["n"]:
+            text += f" {enso} is under way too, a combination not seen in a Bega since 1982."
+        elif alone and both["n"] == alone["n"]:
+            text += f" {enso} is under way too, as in all {both['n']} of those seasons."
+        else:
+            text += f" {enso} is under way too: in the {both['n']} past Begas with both, {said(both)}."
+        other = rows.get((enso, "Neutral"))
+        if other and other["n"]:
+            text += f" {enso} Begas with a neutral IOD averaged {_pct(other['anom_pct'])} ({other['n']} seasons)."
+    return text
+
+
+def iod_entries(months: list[str], dmi: list[float | None], ev: dict, since: date) -> list[dict]:
+    """Positive / negative IOD events beginning and ending, dated when the
+    month that showed it was out."""
+    link = "/dashboard/enso-outlook?driver=iod&season=ond"
+    out = []
+    for e in iod_episodes(months, dmi):
+        phase, sign = e["phase"], 1 if e["phase"] == "Positive" else -1
+        y, m = _add_months(e["start"], 1)
+        confirm = f"{y}-{m:02d}"
+        known = _month_known(confirm)
+        name = f"{phase.lower()} IOD"
+        if known >= since:
+            cond = f"≥ +{IOD_THRESHOLD:.1f}" if sign > 0 else f"≤ −{IOD_THRESHOLD:.1f}"
+            vals = dict(zip(months, dmi))
+            text = (
+                f"A {name} has begun: the Dipole Mode Index has been {cond} °C for two months running "
+                f"({_month_name(e['start'])} {_dmi(vals[e['start']])} °C, {_month_name(confirm)} {_dmi(vals[confirm])} °C)."
+            )
+            if int(confirm[5:7]) <= 11:
+                text += _bega_context(phase, _enso_at(ev, confirm))
+            out.append(_entry("iod_start", e["start"], known, f"{phase} IOD has begun", text, link, phase=phase))
+        if e["after"] is not None:
+            when = _month_known(e["after"]["month"])
+            if when < since:
+                continue
+            text = (
+                f"The {name} has ended: the DMI fell to {_dmi(e['after']['dmi'])} °C in {_month_name(e['after']['month'])}, "
+                f"inside ±{IOD_THRESHOLD:.1f} °C. It lasted {e['months']} months ({_month_name(e['start'])} to "
+                f"{_month_name(e['end'])}) and peaked at {_dmi(e['peak'])} °C in {_month_name(e['peak_month'])}."
+            )
+            out.append(_entry("iod_end", e["start"], when, f"{phase} IOD has ended", text, link, phase=phase))
+    return out
+
+
+def iod_outlook_entries(nm: dict) -> list[dict]:
+    """The newest NMME run's call for a positive or negative IOD (≥ 60 %)
+    during a coming Ethiopian season, with what such seasons brought and
+    whether the IOD alone has helped forecast that season."""
+    from app.services.rainfall import outlook as rain_outlook
+
+    run = nm.get("run")
+    if not run:
+        return []
+    try:
+        when = datetime.fromisoformat(nm["generated_at"].replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError):
+        y, m = (int(x) for x in run.split("-"))
+        when = date(y, m, 1)
+    out = []
+    for s in nm.get("ethiopia_seasons", []):
+        p = s.get("iod_probs") or {}
+        k = max(("positive", "negative"), key=lambda x: p.get(x, 0))
+        if p.get(k, 0) < IOD_OUTLOOK_MIN:
+            continue
+        phase = k.capitalize()
+        label = f"{s['label']} {s['year']}"
+        text = (
+            f"The NMME run of {_month_name(run)} gives a {k} Indian Ocean Dipole a {p[k]}% chance during {label} "
+            f"({s['months_label']}; NMME-mean DMI {_dmi(s['dmi'] or 0)} °C, {s['lead']:.0f} months ahead)."
+        )
+        try:
+            comp = enso_rain.composite(s["season"], enso_rain.select_years(s["season"], "any", "weak", phase))
+            past = comp["ethiopia"]
+            text += (
+                f" In the {comp['n']} past {k}-IOD {s['label']} seasons since 1982, Ethiopia's rainfall averaged "
+                f"{_pct(past['anom_pct'])} of normal ({past['above']} above normal, {past['below']} below)."
+            )
+            sk = rain_outlook.build(s["season"], "iod")["skill"]
+            if sk["ethiopia"] is not None:
+                text += (
+                    f" On its own the IOD has helped forecast the {s['label']}: it beat climatology over {sk['area_positive_pct']:.0f}% of the rainy area."
+                    if sk["ethiopia"]["rpss"] >= 0.05 or sk["area_positive_pct"] >= 50
+                    else f" On its own the IOD has not helped forecast the {s['label']} across Ethiopia (it beat climatology over only {sk['area_positive_pct']:.0f}% of the rainy area)."
+                )
+        except Exception as exc:  # the odds alone still make an entry
+            log.warning("Alerts: IOD outlook rainfall failed: %s", exc)
+        if nm.get("iod_spring_run"):
+            text += " IOD forecasts from runs started February–May have been the least accurate."
+        out.append(_entry("iod_outlook", f"{run}/{s['season']}-{s['year']}", when, f"NMME: {k} IOD likely for {label}",
+                          text, f"/dashboard/enso-outlook?driver=iod&season={s['season']}", run=run, phase=phase,
+                          season=s["season"], year=s["year"]))
+    return out
 
 
 def outlook_entry(nm: dict, pcode: str) -> dict | None:
@@ -459,9 +660,12 @@ _cache: dict = {}
 
 
 def data_key() -> tuple:
+    """The bulletin's data, plus the DMI's latest month (the IOD entries)."""
+    from app.services.ocean import updater
     from app.services.rainfall import bulletin
 
-    return bulletin.data_key()
+    months = ((updater.load_indices() or {}).get("monthly") or {}).get("months") or [None]
+    return (*bulletin.data_key(), months[-1])
 
 
 def _build() -> dict:
@@ -491,6 +695,14 @@ def _build() -> dict:
         problems.append("ENSO episodes")
     if (n := noaa_entry(ev)) is not None:
         entries.append(n)
+    try:
+        from app.services.ocean import updater
+
+        mo = (updater.load_indices() or {}).get("monthly") or {}
+        entries += iod_entries(mo.get("months") or [], (mo.get("anom") or {}).get("dmi") or [], ev, since)
+    except Exception as exc:
+        log.warning("Alerts: IOD entries failed: %s", exc)
+        problems.append("Indian Ocean Dipole")
     if d is not None:
         for season in sp.SEASONS:
             try:
@@ -577,7 +789,7 @@ def _group(entries: list[dict]) -> list[dict]:
 def alerts(region: str | None = None, kinds: list[str] | None = None, limit: int = MAX_ENTRIES) -> dict:
     """Entries newest first. With a region (pcode), only that region's
     rainfall entries (and its outlook); without, Ethiopia's and every
-    region's. ENSO entries are in every list."""
+    region's. ENSO and IOD entries are in every list."""
     from app.services.ocean import nmme_outlook
 
     areas = _areas()
@@ -592,9 +804,14 @@ def alerts(region: str | None = None, kinds: list[str] | None = None, limit: int
         entries = [e for e in b["entries"] if e["pcode"] is None or e["pcode"] == region]
     else:
         entries = _group(b["entries"])
-    o = outlook_entry(nmme_outlook.load_outlook() or {}, region or "ET")
+    nm = nmme_outlook.load_outlook() or {}
+    o = outlook_entry(nm, region or "ET")
     if o is not None:
         entries.append(o)
+    try:
+        entries += iod_outlook_entries(nm)
+    except Exception as exc:
+        log.warning("Alerts: IOD outlook entries failed: %s", exc)
     if kinds:
         entries = [e for e in entries if e["kind"] in kinds]
     entries.sort(key=lambda e: (e["date"], -_ORDER.index(e["kind"]), e["id"]), reverse=True)
@@ -646,7 +863,7 @@ def atom(feed: dict, self_url: str) -> bytes:
     root = ET.Element(f"{{{ATOM_NS}}}feed")
     el(root, "id", _tag(f"feed/{feed['region'] or 'ET'}"))
     el(root, "title", feed["title"])
-    el(root, "subtitle", "ENSO phase changes, NOAA alerts, new NMME outlooks, seasons in the driest third "
+    el(root, "subtitle", "ENSO phase changes, NOAA alerts, Indian Ocean Dipole events and outlooks, new NMME outlooks, seasons in the driest third, "
                          "late rains and dry spells for Ethiopia, from NOAA CPC, NMME and CHIRPS.")
     el(root, "updated", feed["updated"] or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     el(root, "link", rel="self", type="application/atom+xml", href=self_url)

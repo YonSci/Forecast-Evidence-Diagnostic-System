@@ -57,6 +57,64 @@ def test_noaa_entry():
     assert alerts.noaa_entry(_events([])) is None
 
 
+def _months(start: str, n: int) -> list[str]:
+    y, m = (int(x) for x in start.split("-"))
+    out = []
+    for _ in range(n):
+        out.append(f"{y}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def test_iod_episodes_rules():
+    months = _months("2025-01", 24)
+    #       J    F    M    A    M    J    J    A    S    O    N    D
+    dmi = [0.6, 0.7, 0.1, 0.0, 0.1, 0.2, 0.3, 0.5, 0.8, 1.1, 0.6, 0.2,  # 2025: Jan-Feb don't count; Aug-Nov positive
+           0.0, -0.1, 0.0, 0.1, -0.5, 0.2, -0.45, -0.6, -0.9, -0.7, -0.5, -0.5]  # 2026: lone May; Jul-Dec negative, ongoing
+    eps = alerts.iod_episodes(months, dmi)
+    assert [(e["phase"], e["start"], e["end"], e["ongoing"]) for e in eps] == [
+        ("Positive", "2025-08", "2025-11", False),
+        ("Negative", "2026-07", "2026-12", True),
+    ]
+    pos = eps[0]
+    assert pos["months"] == 4 and pos["peak"] == 1.1 and pos["peak_month"] == "2025-10"
+    assert pos["after"] == {"month": "2025-12", "dmi": 0.2}
+    # A gap in the data breaks a run.
+    assert alerts.iod_episodes(["2025-08", "2025-10"], [0.9, 0.9]) == []
+
+
+def test_iod_entries_dated_and_worded():
+    months = _months("2025-01", 24)
+    dmi = [0.0] * 7 + [0.5, 0.8, 1.1, 0.6, 0.2] + [0.0] * 12
+    ep = {"phase": "El Niño", "name": "2025", "start": "2025-06", "end": "2026-02", "ongoing": False}
+    out = alerts.iod_entries(months, dmi, _events([], episodes=[ep]), since=date(2024, 1, 1))
+    got = {(e["kind"], e["id"], e["date"][:10]) for e in out}
+    # Aug and Sep beyond +0.4: known once September has ended. Ends with December.
+    assert got == {("iod_start", "iod_start/2025-08", "2025-10-01"), ("iod_end", "iod_end/2025-08", "2026-01-01")}
+    start = next(e for e in out if e["kind"] == "iod_start")
+    assert "+0.50" in start["summary"] and "+0.80" in start["summary"]
+    assert "Bega" in start["summary"] and "El Niño is under way too" in start["summary"]
+    end = next(e for e in out if e["kind"] == "iod_end")
+    assert "+0.20 °C in Dec 2025" in end["summary"] and "peaked at +1.10 °C in Oct 2025" in end["summary"]
+    assert alerts.iod_entries(months, dmi, _events([]), since=date(2025, 12, 1))[0]["kind"] == "iod_end"
+
+
+def test_iod_outlook_entries_threshold():
+    nm = {"run": "2027-06", "generated_at": "2027-06-10T09:00:00+00:00", "ethiopia_seasons": [
+        {"season": "ond", "label": "Bega", "months_label": "Oct–Dec", "year": 2027, "dmi": 0.7, "lead": 5.0,
+         "iod_probs": {"negative": 2, "neutral": 30, "positive": 68}},
+        {"season": "kiremt", "label": "Kiremt", "months_label": "Jun–Sep", "year": 2027, "dmi": 0.3, "lead": 1.5,
+         "iod_probs": {"negative": 5, "neutral": 55, "positive": 40}},
+    ]}
+    out = alerts.iod_outlook_entries(nm)
+    assert [e["id"] for e in out] == ["iod_outlook/2027-06/ond-2027"]
+    e = out[0]
+    assert e["title"] == "NMME: positive IOD likely for Bega 2027" and e["date"] == "2027-06-10T09:00:00Z"
+    assert "68% chance" in e["summary"] and "past positive-IOD Bega seasons" in e["summary"]
+    assert e["link"] == "/dashboard/enso-outlook?driver=iod&season=ond"
+    assert alerts.iod_outlook_entries({}) == []
+
+
 def _dry(pcode: str, name: str, pct: int, when: str = "2026-07-01") -> dict:
     return alerts._entry("season_dry", f"kiremt-2026/{pcode}", date.fromisoformat(when), f"t {name}", f"s {name}.",
                          "/dashboard/season?season=kiremt&year=2026", pcode=pcode, name=name, season="kiremt", year=2026,

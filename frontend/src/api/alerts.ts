@@ -1,4 +1,4 @@
-// ENSO and rainfall alerts: GET /api/alerts?region=&kinds= and the same as
+// ENSO, IOD and rainfall alerts: GET /api/alerts?region=&kinds= and the same as
 // an Atom feed at /api/alerts/feed.atom (backend/app/services/alerts.py).
 import { API_BASE } from "./client";
 
@@ -7,6 +7,9 @@ export type AlertKind =
   | "enso_strength"
   | "enso_end"
   | "noaa_alert"
+  | "iod_start"
+  | "iod_end"
+  | "iod_outlook"
   | "outlook"
   | "season_dry"
   | "season_ended_dry"
@@ -45,9 +48,11 @@ export interface AlertsFeed {
 }
 
 /** Filter groups on the page, and the kinds each stands for. */
-export const ALERT_GROUPS: { key: string; label: string; kinds: AlertKind[] }[] = [
+/** `phrase`: how the group reads mid-sentence, if not its label in lower case. */
+export const ALERT_GROUPS: { key: string; label: string; phrase?: string; kinds: AlertKind[] }[] = [
   { key: "all", label: "All", kinds: [] },
-  { key: "enso", label: "ENSO", kinds: ["enso_start", "enso_strength", "enso_end", "noaa_alert"] },
+  { key: "enso", label: "ENSO", phrase: "ENSO", kinds: ["enso_start", "enso_strength", "enso_end", "noaa_alert"] },
+  { key: "iod", label: "Indian Ocean", phrase: "Indian Ocean Dipole", kinds: ["iod_start", "iod_end", "iod_outlook"] },
   { key: "outlook", label: "New outlook", kinds: ["outlook"] },
   { key: "dry", label: "Driest third", kinds: ["season_dry", "season_ended_dry"] },
   { key: "onset", label: "Late onset", kinds: ["onset_late"] },

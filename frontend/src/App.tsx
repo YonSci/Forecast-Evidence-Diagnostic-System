@@ -14,7 +14,7 @@ if (typeof document !== "undefined" && !document.querySelector('link[rel="altern
   const link = document.createElement("link");
   link.rel = "alternate";
   link.type = "application/atom+xml";
-  link.title = "Ethiopia ENSO and rainfall alerts";
+  link.title = "Ethiopia ENSO, IOD and rainfall alerts";
   link.href = feedUrl();
   document.head.appendChild(link);
 }
