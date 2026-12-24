@@ -1,11 +1,13 @@
-"""ENSO-based rainfall outlook for Ethiopia: the chance of a below-, near- or
-above-normal season at every CHIRPS cell, given the chances of El Niño,
-neutral and La Niña.
+"""ENSO- or IOD-based rainfall outlook for Ethiopia: the chance of a below-,
+near- or above-normal season at every CHIRPS cell, given the chances of
+El Niño, neutral and La Niña (driver "enso") or of a positive, neutral or
+negative Indian Ocean Dipole (driver "iod").
 
     P(category) = sum over phases of P(phase) x P(category | phase)
 
 P(category | phase) is how often that category (1991-2020 terciles) came in
-past seasons of that phase (NOAA ONI classification, 1981 on), shrunk
+past seasons of that phase (NOAA ONI classification, 1981 on; for the IOD
+the season-mean DMI, +/-0.4 degC, 1982 on), shrunk
 towards climatology (1/3 each) with a weight of PRIOR_YEARS seasons, since
 there are only about 9-30 past seasons per phase:
 
@@ -35,6 +37,7 @@ import warnings
 import numpy as np
 
 from app.services.rainfall.enso_rain import (
+    IOD_PHASES,
     PHASES,
     SEASON_LABELS,
     SOURCE,
@@ -51,11 +54,23 @@ CATS = (-1, 0, 1)
 CAT_KEYS = ("below", "near", "above")
 PHASE_KEYS = {"El Niño": "el_nino", "Neutral": "neutral", "La Niña": "la_nina"}
 ACTIVE_PHASES = ("El Niño", "La Niña")  # seasons counted in the hit rate
+# Per driver: the phases, their payload keys, the phases counted in the hit
+# rate, and the season_classes field holding each season's phase.
+DRIVERS = {
+    "enso": {"phases": PHASES, "keys": PHASE_KEYS, "active": ACTIVE_PHASES, "field": "enso"},
+    "iod": {
+        "phases": IOD_PHASES,
+        "keys": {"Positive": "positive", "Neutral": "neutral", "Negative": "negative"},
+        "active": ("Positive", "Negative"),
+        "field": "iod",
+    },
+}
 MIN_HIT_SEASONS = 8
 
 
-def _phase_years(season: str) -> tuple[np.ndarray, list[str | None]]:
-    """Indices into the data's years with a finished season, and each one's ENSO phase."""
+def _phase_years(season: str, field: str = "enso") -> tuple[np.ndarray, list[str | None]]:
+    """Indices into the data's years with a finished season, and each one's
+    phase (ENSO, or IOD with field="iod"; None where unknown)."""
     data = _data()
     s = data["seasons"][season]
     classes = season_classes(season)
@@ -63,7 +78,7 @@ def _phase_years(season: str) -> tuple[np.ndarray, list[str | None]]:
     for i, (y, d) in enumerate(zip(data["years"], s["done"])):
         if d:
             idx.append(i)
-            phases.append((classes.get(int(y)) or {}).get("enso"))
+            phases.append((classes.get(int(y)) or {}).get(field))
     return np.array(idx, dtype=int), phases
 
 
@@ -81,12 +96,15 @@ def _rps(p: np.ndarray, obs: np.ndarray) -> np.ndarray:
     return (f1 - o1) ** 2 + (f2 - o2) ** 2
 
 
-def build(season: str) -> dict:
+def build(season: str, driver: str = "enso") -> dict:
     if season not in SEASON_LABELS:
         raise RainfallUnavailable(f"Unknown season '{season}'.")
+    if driver not in DRIVERS:
+        raise RainfallUnavailable(f"Unknown driver '{driver}'.")
+    drv = DRIVERS[driver]
     data = _data()
     s = data["seasons"][season]
-    idx, phases = _phase_years(season)
+    idx, phases = _phase_years(season, drv["field"])
     cat = s["cat"][idx]  # (years, lat, lon), -1/0/1/NaN
     valid = np.isfinite(cat)
     ph = np.array([p or "" for p in phases])
@@ -95,7 +113,7 @@ def build(season: str) -> dict:
 
     cond: dict[str, dict] = {}
     counts_by_phase: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    for phase in PHASES:
+    for phase in drv["phases"]:
         sel = ph == phase
         counts = np.stack([((cat[sel] == c) & valid[sel]).sum(axis=0) for c in CATS]).astype(float)
         n = valid[sel].sum(axis=0).astype(float)
@@ -105,7 +123,7 @@ def build(season: str) -> dict:
         # the page can combine phases with the same weights).
         eth = [float(np.nansum(np.where(np.isfinite(p[k]), p[k] * ww, 0.0)) / wsum) for k in range(3)]
         years = [int(data["years"][i]) for i, q in zip(idx, phases) if q == phase]
-        cond[PHASE_KEYS[phase]] = {
+        cond[drv["keys"][phase]] = {
             "n": len(years),
             "years": years,
             **{f"p_{k}": _grid(p[j] * 100, 0) for j, k in enumerate(CAT_KEYS)},
@@ -131,7 +149,7 @@ def build(season: str) -> dict:
         rps_sum += np.where(ok, _rps(p, obs), 0.0)
         rps_clim += np.where(ok, _rps(np.broadcast_to(clim_p, p.shape), obs), 0.0)
         n_scored += ok
-        if phase in ACTIVE_PHASES:
+        if phase in drv["active"]:
             best = np.argmax(p, axis=0) - 1
             hits += np.where(ok, best == obs, False)
             n_hit += ok
@@ -153,7 +171,7 @@ def build(season: str) -> dict:
             obs = np.array(float(e_obs))
             r_f += float(_rps(p[:, None], obs[None])[0])
             r_c += float(_rps(np.array([1 / 3, 1 / 3, 1 / 3])[:, None], obs[None])[0])
-            if phase in ACTIVE_PHASES:
+            if phase in drv["active"]:
                 h += float(int(np.argmax(p)) - 1 == e_obs)
                 n_h += 1
         eth_skill = {
@@ -169,8 +187,14 @@ def build(season: str) -> dict:
         area_skill = round(float(np.sum(np.where(good & (rpss > 0), ww, 0.0)) / max(np.sum(np.where(good, ww, 0.0)), 1e-9) * 100), 0)
 
     lat, lon = data["lat"], data["lon"]
+    classed_by = (
+        "Seasons are classed by NOAA's Oceanic Niño Index (ONI)."
+        if driver == "enso"
+        else "Seasons are classed by their mean Dipole Mode Index (DMI, ERSSTv5): positive ≥ +0.4 °C, negative ≤ −0.4 °C."
+    )
     return {
         "season": season,
+        "driver": driver,
         "season_label": SEASON_LABELS[season],
         "lats": [round(float(v), 3) for v in lat],
         "lons": [round(float(v), 3) for v in lon],
@@ -181,26 +205,41 @@ def build(season: str) -> dict:
             "hit_pct": _grid(hit, 0),
             "ethiopia": eth_skill,
             "area_positive_pct": area_skill,
-            "years": int(len(phases)),
+            "years": int(sum(p in drv["phases"] for p in phases)),
         },
         "prior_years": PRIOR_YEARS,
         "base": "1991–2020",
         "last_month": data["last_month"],
         "method": (
             "Chance of each category = Σ P(phase) × how often it happened in past seasons of that phase "
-            f"(1981 on, shrunk towards 1/3 each with the weight of {PRIOR_YEARS:g} seasons). Categories: 1991–2020 terciles."
+            f"({'1981' if driver == 'enso' else '1982'} on, shrunk towards 1/3 each with the weight of {PRIOR_YEARS:g} seasons). "
+            f"Categories: 1991–2020 terciles. {classed_by}"
         ),
         "source": SOURCE,
     }
 
 
-def nmme_phase_probs(season: str) -> dict | None:
+def nmme_phase_probs(season: str, driver: str = "enso") -> dict | None:
     """The next NMME forecast for this Ethiopian season, if the outlook covers it."""
     from app.services.ocean import nmme_outlook
 
     out = nmme_outlook.load_outlook() or {}
     for e in out.get("ethiopia_seasons", []):
         if e["season"] == season:
+            if driver == "iod":
+                p = e.get("iod_probs")
+                if not p:
+                    return None
+                return {
+                    "year": e["year"],
+                    "run": out.get("run"),
+                    "covered": e["covered"],
+                    "partial": e["partial"],
+                    "dmi": e["dmi"],
+                    "positive": p["positive"],
+                    "neutral": p["neutral"],
+                    "negative": p["negative"],
+                }
             p = e["probs"]
             return {
                 "year": e["year"],

@@ -80,29 +80,56 @@ def rainfall_analogs(
         raise _unavailable(exc) from exc
 
 
+@lru_cache(maxsize=8)
+def _joint(season: str, latest: tuple[str | None, str | None]) -> dict:
+    return enso_rain.joint(season)
+
+
+@router.get("/enso-iod")
+def enso_iod(season: Season = Query("ond")) -> dict:
+    """Both oceans together: the Ethiopia-average rainfall of past seasons in
+    every ENSO x IOD combination (e.g. El Niño with and without a positive
+    IOD), as a % of normal and as below / near / above-normal counts."""
+    try:
+        out = dict(_joint(season, _latest_months()))
+    except enso_rain.RainfallUnavailable as exc:
+        raise _unavailable(exc) from exc
+    return out
+
+
+def _latest_months() -> tuple[str | None, str | None]:
+    """Latest month of the ENSO year list and of the DMI: a newly finished
+    season changes the phase of that year, everything else is fixed."""
+    from app.services.ocean import enso_events, updater
+
+    ev = enso_events.load_events() or {}
+    months = ((updater.load_indices() or {}).get("monthly") or {}).get("months") or [None]
+    return ev.get("latest_month"), months[-1]
+
+
 @lru_cache(maxsize=16)
-def _outlook(season: str, events_month: str | None) -> dict:
-    # Keyed on the ENSO list's latest month: a newly finished season changes
-    # the phase of that year, everything else is fixed.
-    return outlook.build(season)
+def _outlook(season: str, driver: str, latest: tuple[str | None, str | None]) -> dict:
+    # Keyed on _latest_months(), so a newly finished season is picked up.
+    return outlook.build(season, driver)
 
 
 @router.get("/outlook")
 def rainfall_outlook(
     season: Season = Query("belg"),
+    driver: Literal["enso", "iod"] = Query(
+        "enso", description="enso: El Niño / neutral / La Niña; iod: positive / neutral / negative Indian Ocean Dipole."
+    ),
     summary: bool = Query(False, description="Ethiopia averages and skill only, without the grids."),
 ) -> dict:
-    """ENSO-based rainfall outlook: for each ENSO phase, the chance of a
-    below / near / above-normal season at each cell (how often it happened in
-    past seasons of that phase, shrunk towards 1/3), their Ethiopia averages,
-    the leave-one-out hindcast skill (RPSS) of the method, and the NMME
-    phase probabilities for the next such season, if NMME covers it. The page
-    combines the phases with the NMME (or the user's) probabilities."""
-    from app.services.ocean import enso_events
-
+    """Rainfall outlook from an ocean driver: for each ENSO phase (or IOD
+    phase with driver=iod), the chance of a below / near / above-normal
+    season at each cell (how often it happened in past seasons of that
+    phase, shrunk towards 1/3), their Ethiopia averages, the leave-one-out
+    hindcast skill (RPSS) of the method, and the NMME phase probabilities
+    for the next such season, if NMME covers it. The page combines the
+    phases with the NMME (or the user's) probabilities."""
     try:
-        ev = enso_events.load_events() or {}
-        out = dict(_outlook(season, ev.get("latest_month")))
+        out = dict(_outlook(season, driver, _latest_months()))
     except enso_rain.RainfallUnavailable as exc:
         raise _unavailable(exc) from exc
     if summary:
@@ -112,7 +139,7 @@ def rainfall_outlook(
             ph: {k: v for k, v in c.items() if not k.startswith("p_")} for ph, c in out["conditional"].items()
         }
         out["skill"] = {k: v for k, v in out["skill"].items() if k not in ("rpss", "hit_pct")}
-    out["nmme"] = outlook.nmme_phase_probs(season)
+    out["nmme"] = outlook.nmme_phase_probs(season, driver)
     return out
 
 

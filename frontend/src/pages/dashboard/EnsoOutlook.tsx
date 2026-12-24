@@ -9,6 +9,7 @@ import { HeatContent, RoniChart } from "../../components/outlook/SubsurfaceChart
 import { Hovmoller } from "../../components/outlook/Hovmoller";
 import { WalkerExplainer } from "../../components/outlook/WalkerExplainer";
 import { RainfallOutlook } from "../../components/outlook/RainfallOutlook";
+import { IodOutlook } from "../../components/outlook/IodOutlook";
 import { Callout } from "../../components/ui/Callout";
 import { ShareLink } from "../../components/ui/ShareLink";
 
@@ -39,7 +40,7 @@ export function EnsoOutlook() {
     <div className="tabpanel">
       <div className="panel-head outlook-head">
         <div>
-          <h2>ENSO outlook &amp; diagnostics</h2>
+          <h2>ENSO &amp; Indian Ocean outlook</h2>
           <p className="sub">
             Where the forecast models expect El Niño, La Niña and the Indian Ocean Dipole to go over the coming seasons, and the
             ocean and atmosphere signals forecasters watch to judge whether an event will grow, hold or fade. Every chart updates
@@ -56,6 +57,7 @@ export function EnsoOutlook() {
 
       <nav className="outlook-toc" aria-label="On this page">
         <a href="#outlook-forecast">Model outlook</a>
+        <a href="#outlook-iod">Indian Ocean</a>
         <a href="#outlook-rainfall">Rainfall outlook</a>
         <a href="#outlook-coupling">Atmosphere</a>
         <a href="#outlook-subsurface">Below the surface</a>
@@ -77,8 +79,19 @@ export function EnsoOutlook() {
         )}
       </Section>
 
+      <Section id="outlook-iod" title="The Indian Ocean Dipole"
+        hint={o ? `NMME run of ${monthLabel(o.run)}; matters most for the Bega in the south and southeast` : undefined}>
+        {out.error ? (
+          <p className="hint">The NMME outlook is not available yet ({out.error}).</p>
+        ) : !o ? (
+          <p className="hint">Loading the NMME outlook…</p>
+        ) : (
+          <IodOutlook data={o} />
+        )}
+      </Section>
+
       <Section id="outlook-rainfall" title="What it could mean for Ethiopia's rains"
-        hint="Chance of a below-, near- or above-normal season from the ENSO odds and past CHIRPS seasons">
+        hint="Chance of a below-, near- or above-normal season from the ENSO or IOD odds and past CHIRPS seasons">
         <RainfallOutlook />
       </Section>
 
@@ -106,7 +119,8 @@ export function EnsoOutlook() {
 
       <Callout title="Using these outlooks.">
         ENSO forecasts made before the northern spring (March–May) are less reliable, so the Kiremt outlook will sharpen with
-        each monthly NMME run. Combine the ENSO probabilities with the observed rainfall on the ENSO &amp; Rainfall tab and the
+        each monthly NMME run. IOD forecasts are least reliable from runs started February–May, and the IOD matters mostly for the
+        Bega. Combine the ENSO and IOD probabilities with the observed rainfall on the ENSO &amp; Rainfall tab and the
         official outlooks from the Ethiopian Meteorology Institute and ICPAC.
       </Callout>
       <p className="hint">

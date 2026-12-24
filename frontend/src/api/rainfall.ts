@@ -93,6 +93,9 @@ export const RAIN_SEASONS: { key: RainSeason; label: string; short: string }[] =
 
 // --- ENSO-based rainfall outlook: GET /api/rainfall/outlook (backend/app/services/rainfall/outlook.py)
 export type OutlookPhaseKey = "el_nino" | "neutral" | "la_nina";
+/** Phases of GET /api/rainfall/outlook?driver=iod. */
+export type IodPhaseKey = "positive" | "neutral" | "negative";
+export type OutlookDriver = "enso" | "iod";
 export interface OutlookConditional {
   n: number;
   years: number[];
@@ -101,13 +104,14 @@ export interface OutlookConditional {
   p_above: Grid;
   ethiopia: { below: number; near: number; above: number };
 }
-export interface RainOutlook {
+export interface RainOutlook<K extends string = OutlookPhaseKey> {
   season: RainSeason;
+  driver?: OutlookDriver;
   season_label: string;
   lats: number[];
   lons: number[];
   bounds: [[number, number], [number, number]];
-  conditional: Record<OutlookPhaseKey, OutlookConditional>;
+  conditional: Record<K, OutlookConditional>;
   skill: {
     rpss: Grid;
     /** % of El Niño / La Niña seasons in which the favoured category came (blank under 8 such seasons). */
@@ -122,16 +126,15 @@ export interface RainOutlook {
   last_month: string | null;
   method: string;
   source: string;
-  nmme: {
+  nmme: ({
     year: number;
     run: string;
     covered: string;
     partial: boolean;
-    nino34: number | null;
-    el_nino: number;
-    neutral: number;
-    la_nina: number;
-  } | null;
+    /** ENSO driver: the NMME-mean Niño 3.4; IOD driver: the DMI. */
+    nino34?: number | null;
+    dmi?: number | null;
+  } & Record<K, number>) | null;
 }
 
 /** GET /api/rainfall/outlook?summary=1: Ethiopia averages and skill, no grids. */

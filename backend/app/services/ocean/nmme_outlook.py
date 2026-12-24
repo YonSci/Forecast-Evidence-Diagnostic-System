@@ -16,6 +16,11 @@ Gaussian centred on the multi-model mean 3-month value, whose width is the
 expected error of the NMME mean at that lead (ERROR_SD_BY_LEAD). Categories
 are NOAA's: El Niño >= +0.5, La Niña <= -0.5, neutral in between.
 
+IOD odds (positive >= +0.4, negative <= -0.4 on the DMI, the Bureau of
+Meteorology's threshold) use the same method with IOD_ERROR_SD_BY_LEAD. They
+are added when the outlook is read (with_iod_probs), so a cached or seed
+outlook written before they existed gets them too.
+
 A new run is published around the 8th-10th of each month. The check is one
 small directory listing; the files are downloaded only when a new run
 appears.
@@ -39,7 +44,7 @@ from app.services import ncsafe  # noqa: F401 - one lock for every netCDF/HDF5 c
 from app.config import OCEAN_DATA_DIR, OCEAN_SEED_DIR
 from app.services.ocean import sources as src
 from app.services.ocean.enso_events import SEASONS, _SEASON_CODES
-from app.services.ocean.indices import ENSO_THRESHOLD, OCEAN_BOXES, box_mean
+from app.services.ocean.indices import ENSO_THRESHOLD, IOD_THRESHOLD, OCEAN_BOXES, box_mean
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +65,15 @@ MEAN_MODEL = "NMME"
 # cautious, as it should be for a sample that short.
 ERROR_SD_BY_LEAD = {1: 0.3, 2: 0.4, 3: 0.5, 4: 0.6, 5: 0.7, 6: 0.75, 7: 0.8, 8: 0.85, 9: 0.9, 10: 0.9}
 STRONG = 1.5
+# Expected error (1 SD, deg C) of the NMME-mean 3-month DMI by lead. Scored
+# on CPC's 105 archived NMME-mean runs, Apr 2018 - Dec 2026, against the CPC
+# monthly DMI: runs started June-January held an RMSE of 0.25-0.29 at leads
+# 1-7; runs started February-May (the IOD's "spring barrier") went from 0.30
+# at lead 1 to 0.51 at lead 7. Rounded up slightly; leads 8-10 extrapolated.
+IOD_ERROR_SD_BY_LEAD = {1: 0.25, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.3, 6: 0.3, 7: 0.3, 8: 0.35, 9: 0.35, 10: 0.35}
+IOD_ERROR_SD_BY_LEAD_SPRING = {1: 0.3, 2: 0.4, 3: 0.4, 4: 0.4, 5: 0.45, 6: 0.5, 7: 0.5, 8: 0.55, 9: 0.55, 10: 0.55}
+IOD_SPRING_RUNS = (2, 3, 4, 5)  # start months that use the spring table
+MAX_ABS_ANOM = 10.0  # K; larger values in an anomaly file are land or fill, not sea
 
 MODEL_LABELS = {
     "NMME": "NMME mean",
@@ -138,6 +152,11 @@ def file_indices(path) -> pd.DataFrame:
     with xr.open_dataset(path, decode_times=False) as ds:
         var = "fcst" if "fcst" in ds else next(iter(ds.data_vars))
         da = ds[var].load()
+    # Some runs (Nov 2018 - Mar 2021) leave land unmasked, holding absolute
+    # temperatures (~270-300 K) or fill values like -4e13. The IOD East box
+    # takes in Sumatra and Java, so those cells would swamp the DMI. No real
+    # sea-surface anomaly is anywhere near 10 K: treat anything beyond as missing.
+    da = da.where(np.abs(da) < MAX_ABS_ANOM)
     if "target" not in da.dims:
         raise ValueError(f"{path}: no 'target' dimension")
     months = pd.to_datetime(
@@ -154,6 +173,53 @@ def file_indices(path) -> pd.DataFrame:
     out["dmi"] = out["iod_west"] - out["iod_east"]
     out.index = pd.DatetimeIndex(out.index).to_period("M").to_timestamp()
     return out
+
+
+def iod_category_probs(mean: float, sd: float, threshold: float = IOD_THRESHOLD) -> dict:
+    """Percent chance of a negative / neutral / positive IOD for a Gaussian
+    forecast of the DMI."""
+    neg = int(round(100 * _norm_cdf((-threshold - mean) / sd)))
+    pos = int(round(100 * (1.0 - _norm_cdf((threshold - mean) / sd))))
+    return {"negative": neg, "neutral": max(0, 100 - neg - pos), "positive": pos}
+
+
+def _iod_table(run: str | None) -> dict[int, float]:
+    """The error table for a run 'YYYY-MM': the spring one for runs started February-May."""
+    try:
+        month = int(str(run)[5:7])
+    except ValueError:
+        month = 0
+    return IOD_ERROR_SD_BY_LEAD_SPRING if month in IOD_SPRING_RUNS else IOD_ERROR_SD_BY_LEAD
+
+
+def _iod_error_sd(lead: float, run: str | None = None) -> float:
+    table = _iod_table(run)
+    lead = min(max(int(round(lead)), 1), max(table))
+    return table[lead]
+
+
+def with_iod_probs(data: dict) -> dict:
+    """Add IOD odds (`iod_probs`, `iod_sd`) to every 3-month and Ethiopian
+    season that has a DMI value."""
+    run = data.get("run")
+    for key in ("seasons", "ethiopia_seasons"):
+        for e in data.get(key) or []:
+            if e.get("dmi") is None or e.get("lead") is None:
+                continue
+            sd = _iod_error_sd(e["lead"], run)
+            e["iod_sd"] = sd
+            e["iod_probs"] = iod_category_probs(float(e["dmi"]), sd)
+    spring = _iod_table(run) is IOD_ERROR_SD_BY_LEAD_SPRING
+    data["iod_threshold"] = IOD_THRESHOLD
+    data["iod_spring_run"] = spring
+    data["iod_method"] = (
+        "IOD odds: a normal distribution centred on the NMME-mean 3-month DMI, with a width equal to the typical error "
+        "of NMME's DMI at that lead, measured on 105 NMME runs from April 2018 to December 2026: about 0.25–0.3 °C for runs "
+        "started June–January, growing from 0.3 to 0.5 °C over seven months for runs started February–May, when IOD "
+        f"forecasts are hardest. This run uses the {'February–May' if spring else 'June–January'} figures. "
+        f"Positive IOD ≥ +{IOD_THRESHOLD:g} °C, negative ≤ −{IOD_THRESHOLD:g} °C."
+    )
+    return data
 
 
 def build_outlook(run: str, per_model: dict[str, pd.DataFrame]) -> dict:
@@ -283,10 +349,11 @@ def _read(path) -> dict | None:
 def load_outlook() -> dict | None:
     data = _read(OUTLOOK_PATH)
     if data is not None and data.get("schema_version") == SCHEMA_VERSION:
-        return data
+        return with_iod_probs(data)
     seed = _read(SEED_PATH)
     if seed is not None:
         seed["from_seed"] = True
+        with_iod_probs(seed)
     return seed
 
 

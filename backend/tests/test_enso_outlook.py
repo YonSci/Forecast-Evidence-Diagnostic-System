@@ -101,6 +101,56 @@ def test_build_outlook_without_mean_file(tmp_path):
     assert out["mean"]["nino34"][0] == pytest.approx(0.5, abs=0.01)
 
 
+def test_file_indices_ignores_unmasked_land(tmp_path):
+    """Some CPC runs leave land unmasked (absolute temperatures, fill values):
+    Sumatra and Java sit inside the IOD East box and must not reach the DMI."""
+    path = _nmme_file(tmp_path, "NMME", [1.0] * 9)
+    with xr.open_dataset(path) as ds:
+        ds = ds.load()
+    f = ds["fcst"].values
+    lat, lon = ds["lat"].values, ds["lon"].values
+    land = (lat[:, None] >= -8) & (lat[:, None] <= -2) & (lon[None, :] >= 100) & (lon[None, :] <= 106)
+    f[:9, land] = 285.0
+    f[:9, (lat[:, None] == -9) & (lon[None, :] == 108)] = -4.2e13
+    ds["fcst"].values = f
+    bad = tmp_path / "bad.nc"
+    ds.to_netcdf(bad)
+    df = nm.file_indices(bad)
+    assert df["dmi"].iloc[0] == pytest.approx(0.4, abs=1e-5)
+    assert df["nino34"].iloc[0] == pytest.approx(1.0, abs=1e-5)
+
+
+def test_iod_category_probs():
+    p = nm.iod_category_probs(0.0, 0.4)
+    assert p["negative"] == p["positive"] == 16 and p["neutral"] == 68
+    p = nm.iod_category_probs(1.2, 0.3)
+    assert p["positive"] == 100 and p["negative"] == 0
+    for m in (-1.0, -0.2, 0.3, 0.9):
+        q = nm.iod_category_probs(m, 0.5)
+        assert q["negative"] + q["neutral"] + q["positive"] == 100
+
+
+def test_with_iod_probs_widens_with_lead(tmp_path):
+    mean = nm.file_indices(_nmme_file(tmp_path, "NMME", [3.0, 2.8, 2.5, 2.0, 1.6, 1.2, 0.8, 0.4, 0.0]))
+    out = nm.with_iod_probs(nm.build_outlook("202612", {"NMME": mean}))
+    assert out["iod_threshold"] == 0.4 and "DMI" in out["iod_method"]
+    first, last = out["seasons"][0], out["seasons"][-1]
+    assert first["iod_sd"] < last["iod_sd"] and not out["iod_spring_run"]
+    # A run started in March uses the wider spring-barrier errors.
+    spring = nm.with_iod_probs({**nm.build_outlook("202612", {"NMME": mean}), "run": "2027-03"})
+    assert spring["iod_spring_run"] and spring["seasons"][-1]["iod_sd"] > last["iod_sd"]
+    # DMI is 0.4 (exactly the threshold) throughout: about half positive.
+    assert 45 <= first["iod_probs"]["positive"] <= 55
+    for e in out["ethiopia_seasons"]:
+        assert sum(e["iod_probs"].values()) == 100
+
+
+def test_load_outlook_adds_iod_probs_to_seed():
+    out = nm.load_outlook()
+    assert out is not None
+    assert all("iod_probs" in s for s in out["seasons"] if s.get("dmi") is not None)
+
+
 # --------------------------------------------------------------------------
 # Diagnostics
 # --------------------------------------------------------------------------

@@ -60,3 +60,40 @@ def test_endpoint_and_summary():
     if s["nmme"]:
         assert s["nmme"]["el_nino"] + s["nmme"]["neutral"] + s["nmme"]["la_nina"] in (99, 100, 101)
     assert c.get("/api/rainfall/outlook", params={"season": "xyz"}).status_code == 422
+
+
+def test_build_iod_bega():
+    o = ro.build("ond", "iod")
+    assert o["driver"] == "iod" and set(o["conditional"]) == {"positive", "neutral", "negative"}
+    # Seasons before 1982 have no DMI, so they are not counted.
+    assert o["skill"]["years"] == sum(c["n"] for c in o["conditional"].values())
+    assert all(y >= 1982 for c in o["conditional"].values() for y in c["years"])
+    # The known Bega signal: positive IOD wet, negative IOD dry.
+    pos, neg = o["conditional"]["positive"]["ethiopia"], o["conditional"]["negative"]["ethiopia"]
+    assert pos["above"] > 45 > pos["below"] and neg["below"] > neg["above"]
+    assert "DMI" in o["method"]
+
+
+def test_iod_endpoint_and_joint():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    c = TestClient(app)
+    s = c.get("/api/rainfall/outlook", params={"season": "ond", "driver": "iod", "summary": True}).json()
+    assert set(s["conditional"]) == {"positive", "neutral", "negative"}
+    if s["nmme"]:
+        assert s["nmme"]["positive"] + s["nmme"]["neutral"] + s["nmme"]["negative"] in (99, 100, 101)
+    assert c.get("/api/rainfall/outlook", params={"driver": "pdo"}).status_code == 422
+
+    j = c.get("/api/rainfall/enso-iod", params={"season": "ond"}).json()
+    rows = {(r["enso"], r["iod"]): r for r in j["rows"]}
+    assert len(rows) == 16
+    total = rows[("any", "any")]["n"]
+    assert total == sum(rows[(e, "any")]["n"] for e in ("El Niño", "Neutral", "La Niña"))
+    assert total == sum(rows[("any", i)]["n"] for i in ("Positive", "Neutral", "Negative"))
+    for e in ("El Niño", "Neutral", "La Niña"):
+        assert rows[(e, "any")]["n"] == sum(rows[(e, i)]["n"] for i in ("Positive", "Neutral", "Negative"))
+    r = rows[("El Niño", "Positive")]
+    if r["n"]:
+        assert r["below"] + r["near"] + r["above"] == r["n"]

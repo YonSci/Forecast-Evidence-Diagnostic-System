@@ -7,7 +7,7 @@ import { Pill } from "../ui/Pill";
 import { useMsgs } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { OutlookPhaseKey, RainOutlook, RainSeason } from "../../api/rainfall";
+import type { OutlookDriver, RainOutlook, RainSeason } from "../../api/rainfall";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import { monthLabel } from "../../api/outlook";
 import { AnomalyLeafletMap } from "../maps/AnomalyLeafletMap";
@@ -17,23 +17,57 @@ import type { BinScale } from "../../lib/sstRaster";
 import { DRY_HEX, OUTLOOK_BINS, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, PROB_ABOVE_SCALE, PROB_BELOW_SCALE, SKILL_SCALE, WET_HEX } from "../../lib/rainScales";
 import { COOL, WARM } from "../../lib/ensoStyle";
 import { signed } from "../../lib/oceanFormat";
-import { LIKELY_MIN, combineEthiopia, likelyText, nmmeWeights } from "../../lib/rainOutlook";
-import type { PhaseWeights, Tercile } from "../../lib/rainOutlook";
+import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
+import type { Tercile } from "../../lib/rainOutlook";
 
 type Metric = "likely" | "below" | "above" | "skill";
-type Weights = PhaseWeights;
+/** Chances (%, sum 100) of the warm phase (El Niño / positive IOD), neutral and the cool phase. */
+type Slot = "warm" | "neutral" | "cool";
+type Weights = Record<Slot, number>;
 const SEASON = oneOf<RainSeason>(RAIN_SEASONS.map((x) => x.key), "belg");
 const METRIC = oneOf<Metric>(["likely", "below", "above", "skill"], "likely");
-// Odds set by hand: ?odds=60-30-10 (El Niño, neutral, La Niña, %); absent = NMME's.
+const DRIVER = oneOf<OutlookDriver>(["enso", "iod"], "enso");
+// Odds set by hand: ?odds=60-30-10 (warm, neutral, cool phase, %); absent = NMME's.
 const ODDS: Codec<Weights | null> = {
   parse: (raw) => {
     const m = raw ? /^(\d{1,3})-(\d{1,3})-(\d{1,3})$/.exec(raw) : null;
     if (!m) return null;
     const [e, n, l] = [Number(m[1]), Number(m[2]), Number(m[3])];
-    return e + n + l === 100 ? { el_nino: e, neutral: n, la_nina: l } : null;
+    return e + n + l === 100 ? { warm: e, neutral: n, cool: l } : null;
   },
-  format: (w) => (w ? `${w.el_nino}-${w.neutral}-${w.la_nina}` : null),
+  format: (w) => (w ? `${w.warm}-${w.neutral}-${w.cool}` : null),
 };
+
+type PhaseDef = { key: string; slot: Slot; name: string; color: string };
+const DRIVERS: Record<OutlookDriver, { short: string; button: string; since: number; warm: string; cool: string; plain: [string, string]; phases: PhaseDef[] }> = {
+  enso: {
+    short: "ENSO",
+    button: "ENSO (Pacific)",
+    since: 1981,
+    warm: "El Niño",
+    cool: "La Niña",
+    plain: ["El Niño", "La Niña"],
+    phases: [
+      { key: "la_nina", slot: "cool", name: "La Niña", color: COOL },
+      { key: "neutral", slot: "neutral", name: "Neutral", color: "var(--neutral-soft)" },
+      { key: "el_nino", slot: "warm", name: "El Niño", color: WARM },
+    ],
+  },
+  iod: {
+    short: "IOD",
+    button: "IOD (Indian Ocean)",
+    since: 1982,
+    warm: "Positive IOD",
+    cool: "Negative IOD",
+    plain: ["positive-IOD", "negative-IOD"],
+    phases: [
+      { key: "negative", slot: "cool", name: "Negative IOD", color: COOL },
+      { key: "neutral", slot: "neutral", name: "Neutral", color: "var(--neutral-soft)" },
+      { key: "positive", slot: "warm", name: "Positive IOD", color: WARM },
+    ],
+  },
+};
+type AnyOutlook = RainOutlook<string>;
 
 const METRICS: { key: Metric; label: string }[] = [
   { key: "likely", label: "Most likely" },
@@ -41,27 +75,44 @@ const METRICS: { key: Metric; label: string }[] = [
   { key: "above", label: "Chance above normal" },
   { key: "skill", label: "Past skill" },
 ];
-const PHASES: { key: OutlookPhaseKey; name: string; color: string }[] = [
-  { key: "la_nina", name: "La Niña", color: COOL },
-  { key: "neutral", name: "Neutral", color: "var(--neutral-soft)" },
-  { key: "el_nino", name: "El Niño", color: WARM },
-];
-const PRESETS: { label: string; w: Weights }[] = [
-  { label: "El Niño certain", w: { el_nino: 100, neutral: 0, la_nina: 0 } },
-  { label: "Neutral certain", w: { el_nino: 0, neutral: 100, la_nina: 0 } },
-  { label: "La Niña certain", w: { el_nino: 0, neutral: 0, la_nina: 100 } },
-  { label: "Equal odds", w: { el_nino: 33, neutral: 34, la_nina: 33 } },
+const EQUAL: Weights = { warm: 33, neutral: 34, cool: 33 };
+const presets = (warm: string, cool: string): { label: string; w: Weights }[] => [
+  { label: `${warm} certain`, w: { warm: 100, neutral: 0, cool: 0 } },
+  { label: "Neutral certain", w: { warm: 0, neutral: 100, cool: 0 } },
+  { label: `${cool} certain`, w: { warm: 0, neutral: 0, cool: 100 } },
+  { label: "Equal odds", w: EQUAL },
 ];
 const SEASON_KEYS: RainSeason[] = RAIN_SEASONS.map((s) => s.key);
 
+/** The NMME odds of each phase for the season, if NMME reaches it. */
+function nmmeSlots(o: AnyOutlook, phases: PhaseDef[]): Weights | null {
+  const n = o.nmme;
+  if (!n) return null;
+  const w = { warm: 0, neutral: 0, cool: 0 };
+  for (const p of phases) w[p.slot] = n[p.key] ?? 0;
+  return w;
+}
+
+/** Ethiopia average: Σ P(phase) × P(category | phase) (linear, as per cell). */
+function combineEth(o: AnyOutlook, phases: PhaseDef[], w: Weights): Tercile {
+  const t = { below: 0, near: 0, above: 0 };
+  for (const p of phases) {
+    const e = o.conditional[p.key].ethiopia;
+    t.below += (w[p.slot] / 100) * e.below;
+    t.near += (w[p.slot] / 100) * e.near;
+    t.above += (w[p.slot] / 100) * e.above;
+  }
+  return t;
+}
+
 /** P(category) = Σ P(phase) × P(category | phase), at every cell. */
-function combine(o: RainOutlook, w: Weights): { below: (number | null)[][]; near: (number | null)[][]; above: (number | null)[][] } {
-  const phases = PHASES.map((p) => ({ f: w[p.key] / 100, c: o.conditional[p.key] }));
+function combine(o: AnyOutlook, phases: PhaseDef[], w: Weights): { below: (number | null)[][]; near: (number | null)[][]; above: (number | null)[][] } {
+  const cs = phases.map((p) => ({ f: w[p.slot] / 100, c: o.conditional[p.key] }));
   const one = (k: "p_below" | "p_near" | "p_above") =>
     o.lats.map((_, i) =>
       o.lons.map((_, j) => {
         let s = 0;
-        for (const { f, c } of phases) {
+        for (const { f, c } of cs) {
           const v = c[k][i][j];
           if (v == null) return null;
           s += f * v;
@@ -145,15 +196,17 @@ export function LikelyLegend() {
 }
 
 /**
- * ENSO-based rainfall outlook: the chance of a below-, near- or above-normal
+ * Ocean-driver rainfall outlook: the chance of a below-, near- or above-normal
  * Belg / Kiremt / Bega at every location, from the chances of El Niño,
- * neutral and La Niña (NMME by default, or set by hand) and how often each
- * category came in past seasons of each phase. Plus how well this would have
- * worked in past years (leave-one-out RPSS).
+ * neutral and La Niña, or of a positive, neutral or negative Indian Ocean
+ * Dipole (NMME by default, or set by hand), and how often each category came
+ * in past seasons of each phase. Plus how well this would have worked in
+ * past years (leave-one-out RPSS).
  */
 export function RainfallOutlook() {
-  // Kept in the address (?season=&layer=&odds=&lat=&lon=), so a shared link
-  // opens this outlook with the same odds and map.
+  // Kept in the address (?driver=&season=&layer=&odds=&lat=&lon=), so a
+  // shared link opens this outlook with the same odds and map.
+  const [driver, setDriver] = useUrlState("driver", DRIVER);
   const [season, setSeason] = useUrlState("season", SEASON);
   const [metric, setMetric] = useUrlState("layer", METRIC);
   const [point, setPoint] = useUrlPoint();
@@ -165,16 +218,19 @@ export function RainfallOutlook() {
     const t = window.setTimeout(() => setOddsInAddress(custom), 300);
     return () => window.clearTimeout(t);
   }, [custom, setOddsInAddress]);
-  const res = useFetch<RainOutlook>("/api/rainfall/outlook", { season });
-  // Ignore a response still in flight for the previous season.
-  const o = res.data && res.data.season === season ? res.data : null;
+  const res = useFetch<AnyOutlook>("/api/rainfall/outlook", { season, driver });
+  const def = DRIVERS[driver];
+  const PHASES = def.phases;
+  const PRESETS = presets(def.warm, def.cool);
+  // Ignore a response still in flight for the previous season or driver.
+  const o = res.data && res.data.season === season && (res.data.driver ?? "enso") === driver ? res.data : null;
 
-  const fromNmme = useMemo(() => (o ? nmmeWeights(o) : null), [o]);
-  const w: Weights = custom ?? fromNmme ?? PRESETS[3].w;
+  const fromNmme = useMemo(() => (o ? nmmeSlots(o, DRIVERS[driver].phases) : null), [o, driver]);
+  const w: Weights = custom ?? fromNmme ?? EQUAL;
   const usingNmme = !custom && !!fromNmme;
 
-  const combined = useMemo(() => (o ? combine(o, w) : null), [o, w]);
-  const eth = o ? combineEthiopia(o.conditional, w) : null;
+  const combined = useMemo(() => (o ? combine(o, DRIVERS[driver].phases, w) : null), [o, driver, w]);
+  const eth = o ? combineEth(o, PHASES, w) : null;
 
   const { values, hover, scale, unit, signedHover } = useMemo(() => {
     const none = { values: null, hover: null, scale: OUTLOOK_SCALE as BinScale, unit: "%", signedHover: false };
@@ -229,17 +285,17 @@ export function RainfallOutlook() {
       lat: o.lats[i],
       lon: o.lons[j],
       t: { below: b, near: n, above: a },
-      phases: PHASES.map((p) => {
+      phases: DRIVERS[driver].phases.map((p) => {
         const c = o.conditional[p.key];
         return { ...p, n: c.n, t: { below: c.p_below[i][j] ?? 0, near: c.p_near[i][j] ?? 0, above: c.p_above[i][j] ?? 0 } };
       }),
       rpss: o.skill.rpss[i][j],
       hit: o.skill.hit_pct[i][j],
     };
-  }, [o, combined, point]);
+  }, [o, combined, point, driver]);
 
-  const setPhase = (key: "el_nino" | "la_nina", v: number) => {
-    const other = key === "el_nino" ? "la_nina" : "el_nino";
+  const setPhase = (key: "warm" | "cool", v: number) => {
+    const other = key === "warm" ? "cool" : "warm";
     const val = Math.max(0, Math.min(100, Math.round(v)));
     const otherVal = Math.min(w[other], 100 - val);
     setCustom({ [key]: val, [other]: otherVal, neutral: 100 - val - otherVal } as Weights);
@@ -247,6 +303,9 @@ export function RainfallOutlook() {
 
   const sk = o?.skill.ethiopia;
   const lowSkill = sk != null && sk.rpss < 0.05;
+  const nWarm = o ? o.conditional[PHASES[2].key].n : 0;
+  const nCool = o ? o.conditional[PHASES[0].key].n : 0;
+  const fewSeasons = Math.min(nWarm, nCool) < 5;
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   const target = o?.nmme ? `${seasonShort} ${o.nmme.year}` : `the next ${seasonShort}`;
 
@@ -258,6 +317,17 @@ export function RainfallOutlook() {
   return (
     <div className="rain-outlook">
       <div className="control-bar sst-controls">
+        <div className="control-field sst-control-narrow">
+          <label>Ocean driver</label>
+          <div className="scope-toggle" role="group" aria-label="Ocean driver">
+            {(Object.keys(DRIVERS) as OutlookDriver[]).map((k) => (
+              <button key={k} className={driver === k ? "active" : ""} aria-pressed={driver === k}
+                onClick={() => { setDriver(k); setCustom(null); setPoint(null); }}>
+                {DRIVERS[k].button}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="control-field sst-control-narrow">
           <label>Season</label>
           <div className="scope-toggle" role="group" aria-label="Season">
@@ -289,7 +359,7 @@ export function RainfallOutlook() {
         <>
           <div className="rain-outlook-phases card">
             <div className="rain-outlook-phases-head">
-              <b>ENSO during {target}</b>
+              <b>{def.short} during {target}</b>
               <span className="hint">
                 {usingNmme && o.nmme
                   ? `From the NMME run of ${monthLabel(o.nmme.run)} (${o.nmme.covered}${o.nmme.partial ? ", part of the season" : ""}). Drag to try other odds.`
@@ -298,36 +368,36 @@ export function RainfallOutlook() {
                     : `NMME does not reach ${seasonShort} yet, so the odds start equal. Set them by hand.`}
               </span>
             </div>
-            <div className="prob-bar compact" role="img" aria-label={PHASES.map((p) => `${p.name} ${w[p.key]}%`).join(", ")}>
+            <div className="prob-bar compact" role="img" aria-label={PHASES.map((p) => `${p.name} ${w[p.slot]}%`).join(", ")}>
               {PHASES.map((p) =>
-                w[p.key] > 0 ? (
-                  <div key={p.key} className="prob-seg" style={{ flexGrow: w[p.key], background: p.color, color: p.key === "neutral" ? "var(--ink)" : "#ffffff" }}>
-                    {w[p.key] >= 12 ? `${p.name} ${w[p.key]}%` : ""}
+                w[p.slot] > 0 ? (
+                  <div key={p.key} className="prob-seg" style={{ flexGrow: w[p.slot], background: p.color, color: p.slot === "neutral" ? "var(--ink)" : "#ffffff" }}>
+                    {w[p.slot] >= 35 ? `${p.name} ${w[p.slot]}%` : w[p.slot] >= 9 ? `${w[p.slot]}%` : ""}
                   </div>
                 ) : null,
               )}
             </div>
             <div className="rain-outlook-sliders">
               <label>
-                <span style={{ color: "var(--warm-text)" }}>El Niño</span>
-                <input type="range" min={0} max={100} step={1} value={w.el_nino} onChange={(e) => setPhase("el_nino", +e.target.value)} />
-                <b>{w.el_nino}%</b>
+                <span style={{ color: "var(--warm-text)" }}>{def.warm}</span>
+                <input type="range" min={0} max={100} step={1} value={w.warm} onChange={(e) => setPhase("warm", +e.target.value)} />
+                <b>{w.warm}%</b>
               </label>
               <label>
-                <span style={{ color: "var(--cool-text)" }}>La Niña</span>
-                <input type="range" min={0} max={100} step={1} value={w.la_nina} onChange={(e) => setPhase("la_nina", +e.target.value)} />
-                <b>{w.la_nina}%</b>
+                <span style={{ color: "var(--cool-text)" }}>{def.cool}</span>
+                <input type="range" min={0} max={100} step={1} value={w.cool} onChange={(e) => setPhase("cool", +e.target.value)} />
+                <b>{w.cool}%</b>
               </label>
               <span className="hint">Neutral: {w.neutral}% (the rest)</span>
             </div>
-            <div className="chip-toggle" role="group" aria-label="Preset ENSO odds">
+            <div className="chip-toggle" role="group" aria-label={`Preset ${def.short} odds`}>
               {fromNmme && (
                 <button className={usingNmme ? "on" : undefined} aria-pressed={usingNmme} onClick={() => setCustom(null)}>
                   NMME forecast
                 </button>
               )}
               {PRESETS.map((p) => {
-                const on = !usingNmme && p.w.el_nino === w.el_nino && p.w.la_nina === w.la_nina;
+                const on = !usingNmme && p.w.warm === w.warm && p.w.cool === w.cool;
                 return (
                   <button key={p.label} className={on ? "on" : undefined} aria-pressed={on} onClick={() => setCustom(p.w)}>
                     {p.label}
@@ -337,15 +407,23 @@ export function RainfallOutlook() {
             </div>
           </div>
 
+          {fewSeasons && (
+            <div className="rain-outlook-warn" role="note">
+              <b>Few past seasons to learn from.</b> Only {nWarm} {def.plain[0]} and {nCool} {def.plain[1]} {seasonShort} seasons since {def.since}, so the odds here stay close to a third each.
+              {driver === "iod" && season === "belg" &&
+                " The Indian Ocean Dipole usually forms in June–August and peaks in September–November, so it seldom matters for the Belg."}
+            </div>
+          )}
+
           {lowSkill && (
             <div className="rain-outlook-warn rain-outlook-usefulness" role="note">
               <b>Forecast usefulness: no demonstrated skill for {seasonShort} across Ethiopia.</b>{" "}
-              {usingNmme && w.el_nino >= 80
-                ? `El Niño is strongly indicated (${w.el_nino}% in NMME), but`
-                : usingNmme && w.la_nina >= 80
-                  ? `La Niña is strongly indicated (${w.la_nina}% in NMME), but`
-                  : "Whatever the ENSO odds,"}{" "}
-              the ENSO-only method has not demonstrated reliable rainfall prediction for {seasonShort} across Ethiopia as a whole (past
+              {usingNmme && w.warm >= 80
+                ? `${def.warm} is strongly indicated (${w.warm}% in NMME), but`
+                : usingNmme && w.cool >= 80
+                  ? `${def.cool} is strongly indicated (${w.cool}% in NMME), but`
+                  : `Whatever the ${def.short} odds,`}{" "}
+              the {def.short}-only method has not demonstrated reliable rainfall prediction for {seasonShort} across Ethiopia as a whole (past
               skill {sk ? `${signed(sk.rpss * 100, 0)}%` : "–"} against climatology). Prepare using local conditions, sector vulnerability
               and the latest EMI and ICPAC outlooks, and revise priorities as new evidence becomes available. Local skill differs: switch
               the map to <i>Past skill</i>, or see what this means for each region in the{" "}
@@ -357,7 +435,7 @@ export function RainfallOutlook() {
             <div className="rain-outlook-eth">
               <div className="rain-outlook-eth-head">
                 Ethiopia average, {target}: <b>{likelyText(eth)}</b>{" "}
-                <Pill tone="outline" small>{usingNmme ? "Historical ENSO relationship, NMME odds" : "Scenario: your ENSO odds"}</Pill>
+                <Pill tone="outline" small>{usingNmme ? `Historical ${def.short} relationship, NMME odds` : `Scenario: your ${def.short} odds`}</Pill>
               </div>
               <TercileBar t={eth} />
               <TercileLegend />
@@ -369,7 +447,7 @@ export function RainfallOutlook() {
               </div>
               <div className="rain-stat">
                 <div className="rain-stat-value">{sk?.hit_pct != null ? `${sk.hit_pct}%` : "–"}</div>
-                <div className="rain-stat-label">of {sk?.hit_n ?? "past"} El Niño and La Niña seasons the favoured category came (chance: 33%)</div>
+                <div className="rain-stat-label">of {sk?.hit_n ?? "past"} {driver === "enso" ? "El Niño and La Niña" : "positive and negative IOD"} seasons the favoured category came (chance: 33%)</div>
               </div>
               <div className="rain-stat">
                 <div className="rain-stat-value">{o.skill.area_positive_pct}%</div>
@@ -399,10 +477,10 @@ export function RainfallOutlook() {
           </div>
           <p className="hint" style={{ marginTop: 6 }}>
             {metric === "likely"
-              ? "Hover for the chance of the most likely category; click a location for all three, and its odds in each ENSO phase."
+              ? `Hover for the chance of the most likely category; click a location for all three, and its odds in each ${def.short} phase.`
               : metric === "skill"
-                ? "Hover for the skill score; click a location for details. Purple: the ENSO relation beat climatology there in past years."
-                : "Hover for values; click a location for all three categories and its odds in each ENSO phase."}
+                ? `Hover for the skill score; click a location for details. Purple: the ${def.short} relation beat climatology there in past years.`
+                : `Hover for values; click a location for all three categories and its odds in each ${def.short} phase.`}
           </p>
 
           {cell && (
@@ -429,7 +507,7 @@ export function RainfallOutlook() {
                         <tr key={p.key}>
                           <td>{p.name} <span className="hint">({p.n} seasons)</span></td>
                           <td style={{ minWidth: 200 }}><TercileBar t={p.t} compact /></td>
-                          <td className="num">{w[p.key]}%</td>
+                          <td className="num">{w[p.slot]}%</td>
                         </tr>
                       ))}
                     </tbody>
@@ -438,7 +516,7 @@ export function RainfallOutlook() {
                     Past skill here:{" "}
                     {cell.rpss == null
                       ? "too few scored seasons."
-                      : `RPSS ${signed(cell.rpss * 100, 0)}% vs climatology${cell.hit != null ? `; in past El Niño and La Niña seasons the favoured category came ${cell.hit}% of the time (chance: 33%)` : ""}.`}
+                      : `RPSS ${signed(cell.rpss * 100, 0)}% vs climatology${cell.hit != null ? `; in past ${driver === "enso" ? "El Niño and La Niña" : "positive and negative IOD"} seasons the favoured category came ${cell.hit}% of the time (chance: 33%)` : ""}.`}
                   </p>
                 </>
               )}
@@ -448,23 +526,31 @@ export function RainfallOutlook() {
           <details className="rain-outlook-method">
             <summary>How this outlook is made, and its limits</summary>
             <p>
-              <b>Method.</b> {o.method} Seasons are classed by NOAA&apos;s ONI; rainfall is {o.source}. Past seasons per phase:{" "}
+              <b>Method.</b> {o.method} Rainfall is {o.source}. Past seasons per phase:{" "}
               {PHASES.map((p) => `${p.name} ${o.conditional[p.key].n}`).join(", ")}.
             </p>
             <p>
               <b>Past skill.</b> Each of the {o.skill.years} past {seasonShort} seasons was &quot;forecast&quot; from all the others
-              (leave-one-out), knowing its actual ENSO phase, and scored with the ranked probability skill score (RPSS): 0% is no
+              (leave-one-out), knowing its actual {def.short} phase, and scored with the ranked probability skill score (RPSS): 0% is no
               better than always forecasting a third each, 100% is perfect. Because the phase was known, this is an upper bound for
-              a real forecast, which only has the odds of each phase. The hit rate counts El Niño and La Niña seasons only: in
-              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there. The{" "}
-              <Link to={`/dashboard/track-record?season=${season}`}>Track record tab</Link> shows every past season, including with only
-              the ENSO odds known a month before.
+              a real forecast, which only has the odds of each phase. The hit rate counts {def.warm} and {def.cool} seasons only: in
+              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there.
+              {driver === "enso" && (
+                <>
+                  {" "}The <Link to={`/dashboard/track-record?season=${season}`}>Track record tab</Link> shows every past season,
+                  including with only the ENSO odds known a month before.
+                </>
+              )}
             </p>
             <p>
-              <b>Limits.</b> It uses the ENSO phase only, not its strength or the Indian Ocean Dipole, and there are only{" "}
+              <b>Limits.</b>{" "}
+              {driver === "enso"
+                ? "It uses the ENSO phase only, not its strength or the Indian Ocean Dipole"
+                : "It uses the IOD phase only, not ENSO. The two often come together (every positive-IOD Bega since 1982 was also an El Niño year), so the two outlooks overlap and should not be added up: the Indian Ocean section above shows them side by side"}
+              , and there are only{" "}
               {Math.min(...PHASES.map((p) => o.conditional[p.key].n))}–{Math.max(...PHASES.map((p) => o.conditional[p.key].n))}{" "}
               past seasons per phase, so local odds are noisy (they are pulled towards a third each to damp this). It is a
-              statistical guide to ENSO&apos;s pull on the rains, not an official forecast. Compare it with the Ethiopian
+              statistical guide to {def.short}&apos;s pull on the rains, not an official forecast. Compare it with the Ethiopian
               Meteorology Institute and ICPAC outlooks, and see the observed years behind it on the{" "}
               <Link to={`/dashboard/enso-rainfall?season=${season}`}>ENSO &amp; Rainfall tab</Link>.
             </p>

@@ -117,7 +117,7 @@ official ENSO alert status, and how past events of similar strength wound down),
 comparison** chart (the current ONI against chosen past events, lined up by calendar year or
 by event start) and **What usually followed** (the next Belg and Kiremt after past El Niño or
 La Niña Kiremts).
-**ENSO Outlook tab** (`GET /api/drivers/enso-outlook`, `GET /api/drivers/enso-diagnostics`)
+**ENSO & IOD Outlook tab** (`GET /api/drivers/enso-outlook`, `GET /api/drivers/enso-diagnostics`)
 — where NOAA's NMME models expect ENSO and the IOD to go (a plume of each model's
 ensemble-mean Niño 3.4 or DMI, and the chance of La Niña / neutral / El Niño for each season
 and for the coming Belg, Kiremt and Bega, each with the observed rainfall in past seasons of
@@ -134,6 +134,22 @@ category came in past seasons of that phase, shrunk towards 1/3 with the weight 
 The odds can be changed by hand, and a leave-one-out hindcast (RPSS, an upper bound since it
 knows the phase) shows where the method has worked: well for Kiremt, little for Belg and Bega.
 The tab links to a printable one-page **ENSO briefing** (`/briefing`).
+An **Indian Ocean Dipole** section gives NMME's chance of a positive, neutral or negative IOD
+(DMI beyond ±0.4 °C) for each 3-month season and the coming Ethiopian seasons, by the same
+method with the DMI's own error by lead (`IOD_ERROR_SD_BY_LEAD`, measured on CPC's 105 archived NMME runs from April 2018 to December
+2026: about 0.25–0.3 °C for runs started June–January, growing from 0.3 to 0.5 °C over seven
+months for runs started February–May, the IOD's spring barrier, which get their own wider table). Each season
+card says what past positive- or negative-IOD seasons brought, and whether the IOD on its
+own has helped forecast that season. **Both oceans together** (`GET /api/rainfall/enso-iod`)
+lays out the Ethiopia-average rainfall of every past season by ENSO phase × IOD phase: in the
+Bega, the five El Niño years with a positive IOD averaged +72 % of normal (4 of 5 above
+normal), the ten without one −5 %. The rainfall outlook can switch its **ocean driver** to the
+IOD (`?driver=iod`), with the same map, sliders and leave-one-out skill: the IOD helps most
+for the Bega (59 % of the rainy area beat climatology), little for the Kiremt, and the Belg
+has had only five positive or negative IOD seasons since 1982. NMME files from November 2018
+to March 2021 leave land unmasked (absolute temperatures and fill values over Sumatra and
+Java, inside the IOD East box); `file_indices` drops any value beyond ±10 K so such a run
+cannot distort the DMI.
 The SST maps on the Oceanic Drivers tab also have an **Animation** view: the last 8–26 weeks
 or 6–24 months up to the chosen period, played as a loop.
 **ENSO & Rainfall tab** (`/api/rainfall/*`) — observed CHIRPS v2.0 rainfall (0.25°, 1981 on)

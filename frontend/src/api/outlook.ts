@@ -10,6 +10,13 @@ export interface CategoryProbs {
   strong_la_nina: number;
 }
 
+/** Percent chance of a negative / neutral / positive Indian Ocean Dipole. */
+export interface IodProbs {
+  negative: number;
+  neutral: number;
+  positive: number;
+}
+
 export interface OutlookSeason {
   season: string; // "DJF"
   centre: string; // "2027-01"
@@ -21,6 +28,9 @@ export interface OutlookSeason {
   model_max: number | null;
   sd: number;
   probs: CategoryProbs;
+  /** From the NMME-mean DMI and its typical error at this lead (`iod_sd`). */
+  iod_probs?: IodProbs;
+  iod_sd?: number;
 }
 
 export interface OutlookEthiopiaSeason {
@@ -35,6 +45,9 @@ export interface OutlookEthiopiaSeason {
   lead: number;
   sd: number;
   probs: CategoryProbs;
+  /** From the NMME-mean DMI and its typical error at this lead (`iod_sd`). */
+  iod_probs?: IodProbs;
+  iod_sd?: number;
 }
 
 export interface OutlookModel {
@@ -54,6 +67,11 @@ export interface EnsoOutlook {
   threshold: number;
   base: string;
   method: string;
+  /** ±°C on the DMI for a positive / negative IOD, and how its odds are made. */
+  iod_threshold?: number;
+  iod_method?: string;
+  /** True for runs started February–May, whose IOD forecasts are the least accurate. */
+  iod_spring_run?: boolean;
   source: string;
   source_url: string;
   generated_at?: string;

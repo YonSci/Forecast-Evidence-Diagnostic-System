@@ -572,6 +572,23 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .plume-legend .lg-mean { background: var(--accent); height: 4px; }
 .plume-legend .lg-model { background: var(--neutral-ev); height: 2px; }
 .outlook-prob-card, .outlook-plume-card { padding: 18px 20px; margin-bottom: 14px; }
+/* Indian Ocean Dipole section */
+.iod-intro { max-width: 78ch; color: var(--ink-2); font-size: 0.92rem; margin: 0 0 14px; }
+.iod-joint-card { padding: 18px 20px; margin-bottom: 14px; }
+.iod-joint { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 0.86rem; min-width: 620px; }
+.iod-joint th { font-weight: 600; text-align: left; color: var(--ink-2); padding: 4px 8px; }
+.iod-joint thead th { font-size: 0.8rem; }
+.iod-joint td { vertical-align: top; padding: 8px 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--hairline); width: 21%; }
+.iod-joint td b { display: block; font-size: 1.05rem; }
+.iod-joint td.wet { background: var(--wet-soft); }
+.iod-joint td.wet b { color: var(--wet-text); }
+.iod-joint td.dry { background: var(--dry-soft); }
+.iod-joint td.dry b { color: var(--dry-text); }
+.iod-joint td.now { outline: 2px solid var(--ink); outline-offset: 1px; }
+.iod-joint td.iod-joint-total { border-style: dashed; }
+.iod-joint tr.iod-joint-total th, .iod-joint thead th.iod-joint-total { font-weight: 500; font-style: italic; }
+.iod-joint-n { display: block; color: var(--ink-2); font-size: 0.78rem; margin-top: 2px; }
+.iod-joint-now { display: inline-block; margin-top: 4px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .prob-table { display: flex; flex-direction: column; gap: 5px; }
 .prob-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; }
 .prob-label { font-size: 0.84rem; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
@@ -723,9 +740,13 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .rain-outlook-phases-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .rain-outlook-sliders { display: flex; flex-wrap: wrap; gap: 8px 26px; align-items: center; font-size: 0.86rem; }
 .rain-outlook-sliders label { display: flex; align-items: center; gap: 8px; }
-.rain-outlook-sliders label span { font-weight: 600; min-width: 56px; }
+.rain-outlook-sliders label span { font-weight: 600; min-width: 56px; white-space: nowrap; }
 .rain-outlook-sliders input[type="range"] { width: 180px; accent-color: var(--accent); }
 .rain-outlook-sliders b { min-width: 38px; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .rain-outlook-sliders label { width: 100%; }
+  .rain-outlook-sliders input[type="range"] { flex: 1 1 auto; width: auto; min-width: 0; }
+}
 .rain-outlook-summary { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 12px; align-items: start; }
 .rain-outlook-eth { display: grid; gap: 8px; }
 .rain-outlook-eth-head { font-size: 0.9rem; color: var(--ink-2); }

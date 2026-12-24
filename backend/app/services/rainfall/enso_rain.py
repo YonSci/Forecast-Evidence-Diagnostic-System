@@ -10,6 +10,8 @@ Serves the ENSO & Rainfall tab:
   every year, tagged with that season's ENSO and IOD phase.
 * analogs()    -- past years whose recent ONI path best matches this
   year's, and what their next seasons looked like.
+* joint()      -- the Ethiopia-average rainfall of past seasons for every
+  ENSO x IOD combination (both oceans together), with the totals of each.
 
 Data: backend/app/static_data/rainfall/chirps_seasonal_eth.nc, built by
 scripts/34_build_chirps_seasonal.py from CHIRPS v2.0 at 0.25 degree.
@@ -215,6 +217,35 @@ def composite(season: str, years: list[int]) -> dict:
         "min_clim_mm": MIN_CLIM_MM,
         "last_month": data["last_month"],
         "source": SOURCE,
+    }
+
+
+def joint(season: str) -> dict:
+    """Ethiopia-average rainfall in past seasons of every ENSO phase x IOD
+    phase, "any" included for the totals of each. Only seasons with a known
+    IOD phase (1982 on) are counted, so the totals match across the table."""
+    known = {y for y, c in season_classes(season).items() if c.get("iod")}
+    rows = []
+    for enso in ("any", *PHASES):
+        for iod in ("any", *IOD_PHASES):
+            years = [y for y in select_years(season, enso, "weak", iod) if y in known]
+            row: dict = {"enso": enso, "iod": iod, "n": len(years), "years": years}
+            if years:
+                e = composite(season, years)["ethiopia"]
+                row.update({k: e[k] for k in ("anom_pct", "below", "near", "above")})
+            rows.append(row)
+    return {
+        "season": season,
+        "season_label": SEASON_LABELS[season],
+        "rows": rows,
+        "iod_threshold": IOD_THRESHOLD,
+        "base": f"{BASE_YEARS[0]}–{BASE_YEARS[1]}",
+        "source": SOURCE,
+        "method": (
+            "Each past season is classed by NOAA's ONI (ENSO) and by its mean DMI (IOD: positive ≥ +0.4 °C, negative ≤ −0.4 °C, "
+            "ERSSTv5, 1982 on). Rainfall: the Ethiopia average of the season, as a % change from the 1991–2020 normal and its "
+            "tercile (below / near / above normal)."
+        ),
     }
 
 
