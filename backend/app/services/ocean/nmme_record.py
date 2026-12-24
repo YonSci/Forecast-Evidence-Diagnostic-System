@@ -12,11 +12,13 @@ current outlook, so the record grows by itself.
 Each forecast is scored as the outlook uses it: the 3-month mean centred
 `lead` months after the run month (lead 1 = the season centred on the month
 after the run), against the same 3 months of the observed CPC index
-(ERSSTv5, 1991-2020 base, the base the NMME anomalies use too). Chances come
-from the live outlook's own Gaussian and error tables, so the record scores
-the odds the dashboard would have shown. The IOD error tables were measured
-on these same runs, so for the IOD how honest the chances look is partly
-in-sample; the Niño 3.4 table comes from published NMME verification.
+(ERSSTv5, 1991-2020 base, the base the NMME anomalies use too). Chances use
+the live outlook's Gaussian. For Niño 3.4 its error table comes from
+published NMME verification. The IOD's width is calibrated on these same
+runs (nmme_outlook._iod_error_sd), so here each run year's IOD chances come
+from the same calibration refitted without that year (calibrate_iod): the
+record never scores the fit on its own data. The chances the dashboard gave
+before that calibration (V1_IOD_SD) are scored too, for comparison.
 
 Skill (RPSS) is against climatology: how often each category came in the
 same calendar season, 1991-2020.
@@ -43,6 +45,13 @@ SEASON_RUNS = (1, 2, 3)  # runs started this many months before an Ethiopian sea
 CLIM_YEARS = (1991, 2020)
 REL_BINS = ((0, 10), (10, 30), (30, 50), (50, 70), (70, 90), (90, 101))
 
+# The IOD error width this dashboard used until 24 Dec 2026: one width per
+# lead (runs started February-May wider), however large the forecast DMI.
+V1_IOD_SD = {1: 0.25, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.3, 6: 0.3, 7: 0.3}
+V1_IOD_SD_SPRING = {1: 0.3, 2: 0.4, 3: 0.4, 4: 0.4, 5: 0.45, 6: 0.5, 7: 0.5}
+K_GRID = tuple(round(0.3 + 0.05 * i, 2) for i in range(15))  # 0.30 ... 1.00
+FLOOR_MIN_N = 5  # forecasts inside the threshold needed to measure a floor
+
 INDEX = {
     "dmi": {
         "label": "Indian Ocean Dipole (DMI)",
@@ -50,7 +59,9 @@ INDEX = {
         "threshold": IOD_THRESHOLD,
         "cats": ("negative", "neutral", "positive"),
         "names": {"negative": "Negative IOD", "neutral": "Neutral", "positive": "Positive IOD"},
-        "error_note": "measured on these same runs (runs started February–May use a wider table)",
+        "error_note": ("calibrated on these same runs; each year's chances here come from that calibration refitted "
+                       "without the year, so the record never scores the fit on its own data"),
+        "calibration_note": None,
     },
     "nino34": {
         "label": "Niño 3.4",
@@ -59,6 +70,12 @@ INDEX = {
         "cats": ("la_nina", "neutral", "el_nino"),
         "names": {"la_nina": "La Niña", "neutral": "Neutral", "el_nino": "El Niño"},
         "error_note": "from published NMME verification (Barnston et al. 2019), independent of these runs",
+        "calibration_note": (
+            "Checked against these runs, Niño 3.4 chances of 10–50% came less often than they said, and the one bad "
+            "miss was the La Niña expected for mid-2024 (90% and more), which never came. Recalibrating as for the IOD "
+            "gained almost nothing on years left out (skill +54% either way) and could not avoid that miss, so the ENSO "
+            "odds keep the published error table."
+        ),
     },
 }
 
@@ -107,11 +124,57 @@ def data_key() -> tuple:
     return (len(runs), max(runs, default=None), ix.get("latest_month"))
 
 
-def _probs(index: str, mean: float, lead: float, run: str) -> dict:
+def _probs(index: str, mean: float, lead: float, run: str, cal: dict | None = None) -> dict:
+    """Chances as the outlook gives them; for the IOD with calibration `cal`
+    ({"floor": {spring: {lead: sd}}, "k"}; None: the live one)."""
     if index == "dmi":
-        return no.iod_category_probs(mean, no._iod_error_sd(lead, run))
+        if cal is None:
+            return no.iod_category_probs(mean, no._iod_error_sd(lead, run, mean))
+        floor = cal["floor"][no._is_spring_run(run)]
+        return no.iod_category_probs(mean, no._iod_error_sd(lead, run, mean, floor=floor, k=cal["k"]))
     p = no.category_probs(mean, no._error_sd(lead))
     return {k: p[k] for k in INDEX["nino34"]["cats"]}
+
+
+def _v1_probs(mean: float, lead: int, run: str) -> dict:
+    table = V1_IOD_SD_SPRING if no._is_spring_run(run) else V1_IOD_SD
+    return no.iod_category_probs(mean, table[min(max(int(round(lead)), 1), max(table))])
+
+
+def calibrate_iod(rows: list[dict]) -> dict:
+    """Fit the IOD error width on scored DMI forecasts the way
+    nmme_outlook's constants were fitted: the floor for each lead (and for
+    runs started February-May) is the RMSE of forecasts inside the threshold,
+    rounded to 0.05 (a lead with too few borrows the nearest lead's); then the
+    factor k of the part proportional to |DMI| that gives the lowest RPS."""
+    rows = [r for r in rows if r["observed"] is not None]
+    t = INDEX["dmi"]["threshold"]
+    cats = INDEX["dmi"]["cats"]
+    if not rows:  # nothing to fit on: the live calibration
+        return {"floor": {True: dict(no.IOD_ERROR_FLOOR_BY_LEAD_SPRING), False: dict(no.IOD_ERROR_FLOOR_BY_LEAD)}, "k": no.IOD_AMP_K}
+    floor: dict[bool, dict[int, float]] = {}
+    for spring in (True, False):
+        raw = {}
+        for lead in LEADS:
+            e = [r["observed"] - r["forecast"] for r in rows
+                 if r["spring"] == spring and r["lead"] == lead and abs(r["forecast"]) < t]
+            raw[lead] = float(np.sqrt(np.mean(np.square(e)))) if len(e) >= FLOOR_MIN_N else None
+        known = [L for L in LEADS if raw[L] is not None]
+        floor[spring] = {}
+        if not known:  # too few such runs: keep the live floor
+            live = no.IOD_ERROR_FLOOR_BY_LEAD_SPRING if spring else no.IOD_ERROR_FLOOR_BY_LEAD
+            floor[spring] = {lead: live[lead] for lead in LEADS}
+            continue
+        for lead in LEADS:
+            v = raw[lead] if raw[lead] is not None else raw[min(known, key=lambda m: abs(m - lead))]
+            floor[spring][lead] = max(0.05, round(round(v / 0.05) * 0.05, 2))
+
+    def total(k: float) -> float:
+        cal = {"floor": floor, "k": k}
+        return sum(_rps(_probs("dmi", r["forecast"], r["lead"], r["run"], cal), cats, r["obs_cat"]) for r in rows)
+
+    k = min(K_GRID, key=total)
+    return {"floor": floor, "k": k}
 
 
 def _cat(index: str, v: float) -> str:
@@ -146,10 +209,9 @@ def _climatology(index: str, obs: dict[int, float]) -> dict[int, dict]:
     return out
 
 
-def _forecasts(index: str, runs: dict, obs: dict[int, float]) -> list[dict]:
-    """Every 3-month forecast at leads 1-7, scored where the 3 months are observed."""
+def _raw_forecasts(index: str, runs: dict, obs: dict[int, float]) -> list[dict]:
+    """Every 3-month forecast at leads 1-7 with what came, before any chances."""
     clim = _climatology(index, obs)
-    cats = INDEX[index]["cats"]
     out = []
     for run, v in runs.items():
         r0 = _ym(run)
@@ -160,14 +222,43 @@ def _forecasts(index: str, runs: dict, obs: dict[int, float]) -> list[dict]:
             if fm is None:
                 continue
             om = _window(obs, c)
-            p = _probs(index, fm, lead, run)
-            row = {"run": run, "lead": lead, "centre": _ym_str(c), "forecast": fm, "observed": om, "probs": p,
-                   "spring": int(run[5:]) in SPRING, "fc_cat": _cat(index, fm)}
+            row = {"run": run, "lead": lead, "centre": _ym_str(c), "forecast": fm, "observed": om,
+                   "spring": int(run[5:]) in SPRING, "fc_cat": _cat(index, fm), "clim": clim[c % 12]}
             if om is not None:
-                oc = _cat(index, om)
-                row.update(obs_cat=oc, rps=_rps(p, cats, oc), rps_clim=_rps(clim[c % 12], cats, oc))
+                row["obs_cat"] = _cat(index, om)
             out.append(row)
     return out
+
+
+def _year_calibrations(rows: list[dict]) -> dict[str, dict]:
+    """For each run year, the IOD calibration fitted on every other year."""
+    years = sorted({r["run"][:4] for r in rows})
+    return {y: calibrate_iod([r for r in rows if r["run"][:4] != y]) for y in years}
+
+
+def _with_probs(index: str, rows: list[dict], cals: dict[str, dict] | None, v1: bool = False) -> list[dict]:
+    """Copies of `rows` with chances (and RPS where observed): Niño 3.4 from the
+    published table; the IOD from its run year's calibration, or (v1) as the
+    dashboard gave them before the calibration."""
+    cats = INDEX[index]["cats"]
+    out = []
+    for r in rows:
+        if v1:
+            p = _v1_probs(r["forecast"], r["lead"], r["run"])
+        else:
+            p = _probs(index, r["forecast"], r["lead"], r["run"], (cals or {}).get(r["run"][:4]))
+        row = {**r, "probs": p}
+        if r["observed"] is not None:
+            row.update(rps=_rps(p, cats, r["obs_cat"]), rps_clim=_rps(r["clim"], cats, r["obs_cat"]))
+        out.append(row)
+    return out
+
+
+def _forecasts(index: str, runs: dict, obs: dict[int, float]) -> list[dict]:
+    """Every 3-month forecast at leads 1-7 with its chances, scored where the 3 months are observed."""
+    raw = _raw_forecasts(index, runs, obs)
+    cals = _year_calibrations(raw) if index == "dmi" else None
+    return _with_probs(index, raw, cals)
 
 
 def _score(rows: list[dict], index: str) -> dict | None:
@@ -212,7 +303,7 @@ def _reliability(rows: list[dict], index: str) -> list[dict]:
     return out
 
 
-def _season_rows(index: str, season: str, runs: dict, obs: dict[int, float]) -> list[dict]:
+def _season_rows(index: str, season: str, runs: dict, obs: dict[int, float], cals: dict[str, dict] | None = None) -> list[dict]:
     """Each year's Ethiopian season: NMME's chances from the runs started 1-3
     months before it began, and the season-mean index that came."""
     s = SEASONS[season]
@@ -235,7 +326,7 @@ def _season_rows(index: str, season: str, runs: dict, obs: dict[int, float]) -> 
                 continue
             mean = float(np.mean([f[m] for m in have]))
             lead = float(np.mean([m - r0 for m in have]))
-            p = _probs(index, mean, lead, run)
+            p = _probs(index, mean, lead, run, (cals or {}).get(run[:4]))
             calls.append({"run": run, "months_before": k, "value": _r(mean), "lead": round(lead, 1), "probs": p,
                           "likely": max(cats, key=lambda c: p[c]), "partial": len(have) < len(months)})
         if not calls:
@@ -282,8 +373,21 @@ def record(index: str = "dmi", season: str = "ond") -> dict:
         raise RecordUnavailable("No archived NMME runs.")
     obs, latest = _observed(index)
     meta = INDEX[index]
-    rows = _forecasts(index, runs, obs)
+    raw = _raw_forecasts(index, runs, obs)
+    cals = _year_calibrations(raw) if index == "dmi" else None
+    rows = _with_probs(index, raw, cals)
     scored = [r for r in rows if r["observed"] is not None]
+    calibration = None
+    if index == "dmi":
+        before = [r for r in _with_probs(index, raw, None, v1=True) if r["observed"] is not None]
+        fit = calibrate_iod(raw)
+        calibration = {
+            "k": no.IOD_AMP_K,
+            "cap": no.IOD_AMP_CAP,
+            "k_by_year": {y: c["k"] for y, c in cals.items()},
+            "k_all_runs": fit["k"],
+            "before": {"overall": _score(before, index), "reliability": _reliability(before, index)},
+        }
 
     by_lead = []
     for lead in LEADS:
@@ -323,9 +427,11 @@ def record(index: str = "dmi", season: str = "ond") -> dict:
         "season": season,
         "season_label": s["label"],
         "season_months": s["months_label"],
-        "season_rows": _season_rows(index, season, runs, obs),
+        "season_rows": _season_rows(index, season, runs, obs, cals),
         "season_runs": list(SEASON_RUNS),
         "error_note": meta["error_note"],
+        "calibration": calibration,
+        "calibration_note": meta["calibration_note"],
         "method": (
             "Each forecast is the NMME multi-model-mean 3-month value centred the given number of months after the run "
             "month, against the same 3 months of the observed CPC index (ERSSTv5, 1991–2020 base). Chances use the live "

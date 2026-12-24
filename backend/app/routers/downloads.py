@@ -749,7 +749,7 @@ def nmme_record_csv(index: Literal["dmi", "nino34"] = Query("dmi")) -> Response:
         f"{meta['label']}: NMME multi-model-mean 3-month forecasts, centred lead_months after the run month, against "
         "the observed CPC index over the same 3 months (°C, 1991–2020 base).",
         f"Phases: beyond ±{meta['threshold']} °C. Chances as the dashboard gives them: a normal distribution around "
-        f"the forecast with NMME's typical error at that lead, {meta['error_note']}.",
+        f"the forecast with NMME's typical error at that lead{' (for the IOD, growing with the forecast size)' if index == 'dmi' else ''}, {meta['error_note']}.",
         "Source: NOAA CPC NMME real-time ensemble-mean anomalies; NOAA CPC monthly indices.",
         blank="Blank observed cells: those months have not all been observed yet.",
         page_query=f"&index={index}" if index != "dmi" else "",

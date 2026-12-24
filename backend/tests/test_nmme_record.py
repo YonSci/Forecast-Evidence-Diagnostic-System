@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,7 +86,7 @@ def test_season_rows_bega(monkeypatch):
     sep = y["calls"][-1]  # Sep run: all 0.0
     assert sep["value"] == 0 and sep["likely"] == "neutral"
     jul = y["calls"][0]  # Jul run: Oct-Dec are months 3-5, all -0.8
-    assert jul["value"] == pytest.approx(-0.8) and jul["likely"] == "negative" and jul["probs"]["negative"] > 80
+    assert jul["value"] == pytest.approx(-0.8) and jul["likely"] == "negative" and jul["probs"]["negative"] > 70
 
 
 def test_archive_merges_seed_live_and_current(monkeypatch, tmp_path):
@@ -123,3 +124,44 @@ def test_endpoint_on_the_committed_data():
     e = client.get("/api/drivers/nmme-record", params={"index": "nino34", "season": "kiremt"}).json()
     assert e["names"]["el_nino"] == "El Niño" and e["season_label"] == "Kiremt"
     assert client.get("/api/drivers/nmme-record", params={"index": "oni"}).status_code == 422
+
+
+def test_calibrate_iod_recovers_the_floor_and_the_growing_error():
+    # Synthetic DMI forecasts whose error is 0.2 when small and grows by 0.6 x |forecast|.
+    rng = np.random.default_rng(1)
+    rows = []
+    for i in range(3000):
+        f = float(rng.uniform(-1.2, 1.2))
+        o = f + float(rng.normal(0, np.hypot(0.2, 0.6 * min(abs(f), 0.8))))
+        lead = 1 + i % 7
+        run = "2020-03" if i % 2 else "2020-08"
+        rows.append({"run": run, "lead": lead, "forecast": f, "observed": o, "spring": run.endswith("03"),
+                     "obs_cat": rec._cat("dmi", o)})
+    cal = rec.calibrate_iod(rows)
+    assert all(abs(v - 0.2) <= 0.05 for g in cal["floor"].values() for v in g.values())
+    assert 0.45 <= cal["k"] <= 0.75
+
+
+def test_live_iod_constants_match_a_refit_on_the_committed_archive(monkeypatch):
+    seed = json.loads(rec.SEED_PATH.read_text(encoding="utf-8"))["runs"]
+    monkeypatch.setattr(rec, "archive", lambda: dict(sorted(seed.items())))
+    raw = rec._raw_forecasts("dmi", rec.archive(), rec._observed("dmi")[0])
+    cal = rec.calibrate_iod(raw)
+    assert cal["k"] == pytest.approx(no.IOD_AMP_K, abs=0.05)
+    for spring, table in ((True, no.IOD_ERROR_FLOOR_BY_LEAD_SPRING), (False, no.IOD_ERROR_FLOOR_BY_LEAD)):
+        assert all(cal["floor"][spring][lead] == pytest.approx(table[lead], abs=0.051) for lead in rec.LEADS)
+
+
+def test_record_scores_the_iod_out_of_sample_and_keeps_the_old_odds():
+    d = client.get("/api/drivers/nmme-record", params={"index": "dmi", "season": "ond"}).json()
+    c = d["calibration"]
+    assert c["k"] == no.IOD_AMP_K and set(c["k_by_year"]) >= {"2019", "2023"}
+    assert all(0.3 <= k <= 1.0 for k in c["k_by_year"].values())
+    before = {b["lo"]: b for b in c["before"]["reliability"]}
+    now = {b["lo"]: b for b in d["reliability"]}
+    # The old odds were too confident at 70-90 %; the calibrated ones, tested on years left out, much less so.
+    assert before[70]["observed_pct"] < before[70]["mean_pct"] - 15
+    assert now[70]["observed_pct"] > before[70]["observed_pct"]
+    assert d["overall"]["rpss"] >= c["before"]["overall"]["rpss"]
+    e = client.get("/api/drivers/nmme-record", params={"index": "nino34"}).json()
+    assert e["calibration"] is None and "published error table" in e["calibration_note"]

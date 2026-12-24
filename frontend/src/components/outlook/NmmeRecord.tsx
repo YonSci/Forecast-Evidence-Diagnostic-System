@@ -101,6 +101,9 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
   const lastCall = (r: (typeof d.season_rows)[number]) => r.calls.find((x) => x.months_before === Math.min(...d.season_runs));
   const lastRight = done.filter((r) => lastCall(r)?.likely === r.observed_cat).length;
   const springNames = d.spring_runs.map((m) => MONTHS[m - 1]);
+  const cal = d.calibration;
+  const beforeBins = new Map((cal?.before.reliability ?? []).map((b) => [b.lo, b]));
+  const ks = cal ? Object.values(cal.k_by_year) : [];
   const gap = d.reliability
     .filter((b) => b.n >= 30 && b.mean_pct != null && b.observed_pct != null && Math.abs(b.observed_pct - b.mean_pct) >= 8)
     .sort((a, b) => Math.abs(b.observed_pct! - b.mean_pct!) - Math.abs(a.observed_pct! - a.mean_pct!))[0];
@@ -268,7 +271,7 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
           <h3 style={{ marginBottom: 6 }}>Are the chances honest?</h3>
           <p className="hint" style={{ marginBottom: 10 }}>
             Every chance NMME&apos;s forecasts gave for {events} (both, leads 1–7), grouped: when it said about X%, did it come about X% of
-            the time?
+            the time?{cal && " Each year's chances come from the calibration refitted without that year; the last column shows the odds this dashboard gave before."}
           </p>
           <table className="regions-table">
             <thead>
@@ -277,19 +280,31 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
                 <th className="num">Times</th>
                 <th className="num">Average given</th>
                 <th className="num">How often it came</th>
+                {cal && <th className="num">Before: given → came</th>}
               </tr>
             </thead>
             <tbody>
-              {d.reliability.filter((b) => b.n > 0).map((b) => (
-                <tr key={b.lo}>
-                  <td>{b.lo}–{b.hi}%</td>
-                  <td className="num">{b.n}</td>
-                  <td className="num">{b.mean_pct}%</td>
-                  <td className="num"><b>{b.observed_pct}%</b>{b.n < 30 && <span className="hint"> (few)</span>}</td>
-                </tr>
-              ))}
+              {d.reliability.filter((b) => b.n > 0 || (cal && beforeBins.get(b.lo)?.n)).map((b) => {
+                const old = beforeBins.get(b.lo);
+                return (
+                  <tr key={b.lo}>
+                    <td>{b.lo}–{b.hi}%</td>
+                    <td className="num">{b.n}</td>
+                    <td className="num">{b.n ? `${b.mean_pct}%` : "–"}</td>
+                    <td className="num">{b.n ? <b>{b.observed_pct}%</b> : "–"}{b.n > 0 && b.n < 30 && <span className="hint"> (few)</span>}</td>
+                    {cal && <td className="num">{old?.n ? `${old.mean_pct}% → ${old.observed_pct}%` : "–"}</td>}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+          {cal && (
+            <p className="hint" style={{ marginTop: 8 }}>
+              Before the calibration (one error width per lead, however large the forecast) skill was{" "}
+              {skill(cal.before.overall?.rpss)} and chances of 70–90% came {beforeBins.get(70)?.observed_pct ?? "–"}% of the time;
+              calibrated and tested on years left out, {skill(o?.rpss)} and {d.reliability.find((b) => b.lo === 70)?.observed_pct ?? "–"}%.
+            </p>
+          )}
           {gap && (
             <p className="hint" style={{ marginTop: 8 }}>
               The biggest gap: chances of {gap.lo}–{gap.hi}% ({gap.mean_pct}% on average) came {gap.observed_pct}% of the time, so{" "}
@@ -303,9 +318,12 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
         CPC keeps NMME&apos;s real-time forecasts from {monthLabel(d.first_run)} on, so this record covers {d.runs} runs, one a month,
         and grows with each new run. Forecasts from neighbouring runs and leads overlap and share the same few events, so the
         numbers are much less certain than the counts suggest. The chances are the ones this dashboard shows: a normal
-        distribution around NMME&apos;s value with its typical error at that lead, {d.error_note}
-        {isIod ? ", which should flatter them" : ""}. Skill compares those chances with how often each phase came in
-        the same months of 1991–2020.
+        distribution around NMME&apos;s value with its typical error at that lead
+        {isIod
+          ? `, plus an error that grows with the forecast's size (${cal?.k ?? "–"} × the forecast DMI, up to ±${cal?.cap ?? "–"} °C), ${d.error_note}. Refitted without each year the factor came out between ${ks.length ? Math.min(...ks) : "–"} and ${ks.length ? Math.max(...ks) : "–"}`
+          : `, ${d.error_note}`}
+        . Skill compares those chances with how often each phase came in the same months of 1991–2020.
+        {d.calibration_note && <> {d.calibration_note}</>}
       </Callout>
       <p className="hint">Source: {d.source}.</p>
     </>

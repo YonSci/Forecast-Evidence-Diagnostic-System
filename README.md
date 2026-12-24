@@ -136,9 +136,10 @@ knows the phase) shows where the method has worked: well for Kiremt, little for 
 The tab links to a printable one-page **ENSO briefing** (`/briefing`).
 An **Indian Ocean Dipole** section gives NMME's chance of a positive, neutral or negative IOD
 (DMI beyond ±0.4 °C) for each 3-month season and the coming Ethiopian seasons, by the same
-method with the DMI's own error by lead (`IOD_ERROR_SD_BY_LEAD`, measured on CPC's 105 archived NMME runs from April 2018 to December
-2026: about 0.25–0.3 °C for runs started June–January, growing from 0.3 to 0.5 °C over seven
-months for runs started February–May, the IOD's spring barrier, which get their own wider table). Each season
+method, with a width calibrated on CPC's 105 archived NMME runs from April 2018 to December 2026
+(`_iod_error_sd`): a floor by lead, about 0.2–0.25 °C for runs started June–January and 0.25–0.55 °C
+over seven months for runs started February–May (the IOD's spring barrier), plus an error that grows
+with the forecast DMI (see the NMME ocean-forecast record below). Each season
 card says what past positive- or negative-IOD seasons brought, and whether the IOD on its
 own has helped forecast that season. **Both oceans together** (`GET /api/rainfall/enso-iod`)
 lays out the Ethiopia-average rainfall of every past season by ENSO phase × IOD phase: in the
@@ -263,9 +264,19 @@ for all runs and split into runs started February–May (the spring barrier) and
 how honest the chances were (a reliability table) and, for every Belg, Kiremt or Bega, the chances from
 the runs one to three months before the season against the season mean that came. Over 105 runs the
 DMI was typically 0.27 °C out one month ahead and 0.38 °C seven months ahead (0.51 °C for runs started
-February–May), and the phase was named right 77 % of the time; when NMME gave a positive or negative
-IOD 70–90 %, it came 56 % of the time. The IOD error tables were measured on these same runs, which
-flatters how honest its chances look; the Niño 3.4 table is independent.
+February–May), and the phase was named right 77 % of the time.
+
+The record also calibrates the IOD odds. With one error width per lead, chances of 70–90 % for a positive
+or negative IOD came only 56 % of the time: NMME's DMI misses by more when it forecasts a large anomaly
+(about 0.41 °C for forecasts of 0.4–0.8 against 0.26 °C for small ones). The outlook's IOD width is now
+`sqrt(floor(lead)² + (0.65 × min(|DMI|, 0.8))²)`: a floor by lead (the RMSE of forecasts inside ±0.4,
+wider for runs started February–May) plus an error that grows with the forecast DMI
+(`nmme_outlook._iod_error_sd`). In the record each run year's IOD chances come from that calibration
+refitted without the year (`nmme_record.calibrate_iod`), so it never scores the fit on its own data:
+there the 70–90 % chances came 74 % of the time and skill rose from +44 % to +46 %, and the factor came out
+0.5–0.75 whichever year was left out. A test checks that the live constants still match a refit on the
+committed archive. Niño 3.4 keeps the published error table: recalibrating it gained almost nothing on the
+years left out.
 
 **Decisions** (Decisions tab; `GET /api/decision?region=`; `app/services/decision.py`) — what the
 evidence on the other tabs means for preparedness in Ethiopia or one region. Dry- and wet-stress

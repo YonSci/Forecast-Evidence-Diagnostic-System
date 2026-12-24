@@ -52,6 +52,15 @@ export interface SeasonRow {
   calls: SeasonCall[];
 }
 
+export interface RecordCalibration {
+  k: number;
+  cap: number;
+  /** The factor refitted without each run year. */
+  k_by_year: Record<string, number>;
+  k_all_runs: number;
+  before: { overall: RecordScore | null; reliability: RecordBin[] };
+}
+
 export interface NmmeRecord {
   index: RecordIndex;
   label: string;
@@ -80,6 +89,10 @@ export interface NmmeRecord {
   season_rows: SeasonRow[];
   season_runs: number[];
   error_note: string;
+  /** IOD only: the calibration and how the odds did before it. */
+  calibration: RecordCalibration | null;
+  /** ENSO only: what checking its odds against this record found. */
+  calibration_note: string | null;
   method: string;
   source: string;
 }

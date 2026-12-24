@@ -130,6 +130,21 @@ def test_iod_category_probs():
         assert q["negative"] + q["neutral"] + q["positive"] == 100
 
 
+def test_iod_error_grows_with_the_forecast_and_stops_at_the_cap():
+    floor = nm.IOD_ERROR_FLOOR_BY_LEAD[1]
+    assert nm._iod_error_sd(1, "2026-12", 0.0) == pytest.approx(floor)
+    small, mid = nm._iod_error_sd(1, "2026-12", 0.3), nm._iod_error_sd(1, "2026-12", -0.6)
+    assert floor < small < mid  # the sign does not matter
+    cap = nm._iod_error_sd(1, "2026-12", nm.IOD_AMP_CAP)
+    assert nm._iod_error_sd(1, "2026-12", 3.0) == pytest.approx(cap)
+    assert cap == pytest.approx((floor ** 2 + (nm.IOD_AMP_K * nm.IOD_AMP_CAP) ** 2) ** 0.5)
+    # Runs started February-May use the wider spring floor.
+    assert nm._iod_error_sd(6, "2027-03", 0.0) > nm._iod_error_sd(6, "2026-12", 0.0)
+    # A strong forecast is still near-certain; one at the threshold is a coin toss.
+    assert nm.iod_category_probs(1.5, nm._iod_error_sd(2, "2026-09", 1.5))["positive"] >= 95
+    assert 45 <= nm.iod_category_probs(0.4, nm._iod_error_sd(2, "2026-09", 0.4))["positive"] <= 55
+
+
 def test_with_iod_probs_widens_with_lead(tmp_path):
     mean = nm.file_indices(_nmme_file(tmp_path, "NMME", [3.0, 2.8, 2.5, 2.0, 1.6, 1.2, 0.8, 0.4, 0.0]))
     out = nm.with_iod_probs(nm.build_outlook("202612", {"NMME": mean}))

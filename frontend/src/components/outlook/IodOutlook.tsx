@@ -247,7 +247,8 @@ export function IodOutlook({ data }: { data: EnsoOutlook }) {
             ))}
           </div>
           <p className="hint" style={{ marginTop: 10 }}>
-            {data.iod_method} Values next to each season: the NMME-mean DMI for those three months.
+            {data.iod_method} Values next to each season: the NMME-mean DMI for those three months.{" "}
+            <Link to="/dashboard/track-record?of=ocean&season=ond">How NMME&apos;s IOD forecasts and odds have done →</Link>
           </p>
         </div>
       )}

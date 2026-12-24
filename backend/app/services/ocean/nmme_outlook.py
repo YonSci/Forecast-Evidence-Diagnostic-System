@@ -17,9 +17,11 @@ expected error of the NMME mean at that lead (ERROR_SD_BY_LEAD). Categories
 are NOAA's: El Niño >= +0.5, La Niña <= -0.5, neutral in between.
 
 IOD odds (positive >= +0.4, negative <= -0.4 on the DMI, the Bureau of
-Meteorology's threshold) use the same method with IOD_ERROR_SD_BY_LEAD. They
-are added when the outlook is read (with_iod_probs), so a cached or seed
-outlook written before they existed gets them too.
+Meteorology's threshold) use the same Gaussian, but its width grows with the
+size of the forecast DMI (_iod_error_sd): NMME's DMI misses by more when it
+forecasts a large anomaly. They are added when the outlook is read
+(with_iod_probs), so a cached or seed outlook written before they existed
+gets them too, and always with the current calibration.
 
 A new run is published around the 8th-10th of each month. The check is one
 small directory listing; the files are downloaded only when a new run
@@ -68,14 +70,24 @@ MEAN_MODEL = "NMME"
 # cautious, as it should be for a sample that short.
 ERROR_SD_BY_LEAD = {1: 0.3, 2: 0.4, 3: 0.5, 4: 0.6, 5: 0.7, 6: 0.75, 7: 0.8, 8: 0.85, 9: 0.9, 10: 0.9}
 STRONG = 1.5
-# Expected error (1 SD, deg C) of the NMME-mean 3-month DMI by lead. Scored
-# on CPC's 105 archived NMME-mean runs, Apr 2018 - Dec 2026, against the CPC
-# monthly DMI: runs started June-January held an RMSE of 0.25-0.29 at leads
-# 1-7; runs started February-May (the IOD's "spring barrier") went from 0.30
-# at lead 1 to 0.51 at lead 7. Rounded up slightly; leads 8-10 extrapolated.
-IOD_ERROR_SD_BY_LEAD = {1: 0.25, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.3, 6: 0.3, 7: 0.3, 8: 0.35, 9: 0.35, 10: 0.35}
-IOD_ERROR_SD_BY_LEAD_SPRING = {1: 0.3, 2: 0.4, 3: 0.4, 4: 0.4, 5: 0.45, 6: 0.5, 7: 0.5, 8: 0.55, 9: 0.55, 10: 0.55}
-IOD_SPRING_RUNS = (2, 3, 4, 5)  # start months that use the spring table
+# Expected error (1 SD, deg C) of the NMME-mean 3-month DMI, calibrated on
+# CPC's 105 archived NMME-mean runs, Apr 2018 - Dec 2026, against the CPC
+# monthly DMI (see nmme_record and the Track record tab). The error has two
+# parts: a floor by lead, the RMSE of forecasts inside +/-0.4 (runs started
+# February-May, the IOD's "spring barrier", have their own, wider floor),
+# and a part proportional to the forecast DMI, IOD_AMP_K x |DMI|, capped at
+# |DMI| = IOD_AMP_CAP: forecasts of 0.4-0.8 missed by about 0.41 against
+# 0.26 for small ones, so one width per lead made the 70-90 % chances come
+# only 58 % of the time. Scored leave-one-year-out the calibrated chances
+# came about as often as they said (70-90 %: 74 %) and RPSS rose from 0.44
+# to 0.46; IOD_AMP_K fitted 0.5-0.75 whichever year was left out. Floors
+# rounded to 0.05; leads 8-10 extrapolated. Recheck with
+# nmme_record.calibrate_iod() when the archive has grown.
+IOD_ERROR_FLOOR_BY_LEAD = {1: 0.2, 2: 0.2, 3: 0.2, 4: 0.25, 5: 0.25, 6: 0.25, 7: 0.25, 8: 0.3, 9: 0.3, 10: 0.3}
+IOD_ERROR_FLOOR_BY_LEAD_SPRING = {1: 0.25, 2: 0.25, 3: 0.3, 4: 0.3, 5: 0.4, 6: 0.45, 7: 0.55, 8: 0.6, 9: 0.6, 10: 0.6}
+IOD_AMP_K = 0.65
+IOD_AMP_CAP = 0.8  # deg C: beyond twice the threshold the extra error stops growing
+IOD_SPRING_RUNS = (2, 3, 4, 5)  # start months that use the spring floor
 MAX_ABS_ANOM = 10.0  # K; larger values in an anomaly file are land or fill, not sea
 
 MODEL_LABELS = {
@@ -186,19 +198,23 @@ def iod_category_probs(mean: float, sd: float, threshold: float = IOD_THRESHOLD)
     return {"negative": neg, "neutral": max(0, 100 - neg - pos), "positive": pos}
 
 
-def _iod_table(run: str | None) -> dict[int, float]:
-    """The error table for a run 'YYYY-MM': the spring one for runs started February-May."""
+def _is_spring_run(run: str | None) -> bool:
+    """Runs 'YYYY-MM' started February-May cross the IOD's spring barrier."""
     try:
-        month = int(str(run)[5:7])
+        return int(str(run)[5:7]) in IOD_SPRING_RUNS
     except ValueError:
-        month = 0
-    return IOD_ERROR_SD_BY_LEAD_SPRING if month in IOD_SPRING_RUNS else IOD_ERROR_SD_BY_LEAD
+        return False
 
 
-def _iod_error_sd(lead: float, run: str | None = None) -> float:
-    table = _iod_table(run)
-    lead = min(max(int(round(lead)), 1), max(table))
-    return table[lead]
+def _iod_error_sd(lead: float, run: str | None = None, dmi: float = 0.0,
+                  floor: dict | None = None, k: float = IOD_AMP_K) -> float:
+    """Expected error of a forecast 3-month DMI `dmi` at `lead` months from
+    the run: sqrt(floor(lead)^2 + (k * min(|dmi|, cap))^2). `floor` and `k`
+    are for refitting (nmme_record); by default the calibrated values."""
+    if floor is None:
+        floor = IOD_ERROR_FLOOR_BY_LEAD_SPRING if _is_spring_run(run) else IOD_ERROR_FLOOR_BY_LEAD
+    lead = min(max(int(round(lead)), 1), max(floor))
+    return math.hypot(floor[lead], k * min(abs(dmi), IOD_AMP_CAP))
 
 
 def with_iod_probs(data: dict) -> dict:
@@ -209,17 +225,20 @@ def with_iod_probs(data: dict) -> dict:
         for e in data.get(key) or []:
             if e.get("dmi") is None or e.get("lead") is None:
                 continue
-            sd = _iod_error_sd(e["lead"], run)
-            e["iod_sd"] = sd
+            sd = _iod_error_sd(e["lead"], run, float(e["dmi"]))
+            e["iod_sd"] = round(sd, 3)
             e["iod_probs"] = iod_category_probs(float(e["dmi"]), sd)
-    spring = _iod_table(run) is IOD_ERROR_SD_BY_LEAD_SPRING
+    spring = _is_spring_run(run)
     data["iod_threshold"] = IOD_THRESHOLD
     data["iod_spring_run"] = spring
     data["iod_method"] = (
-        "IOD odds: a normal distribution centred on the NMME-mean 3-month DMI, with a width equal to the typical error "
-        "of NMME's DMI at that lead, measured on 105 NMME runs from April 2018 to December 2026: about 0.25–0.3 °C for runs "
-        "started June–January, growing from 0.3 to 0.5 °C over seven months for runs started February–May, when IOD "
-        f"forecasts are hardest. This run uses the {'February–May' if spring else 'June–January'} figures. "
+        "IOD odds: a normal distribution centred on the NMME-mean 3-month DMI, calibrated on 105 NMME runs from April "
+        "2018 to December 2026. Its width has two parts: NMME's typical error when it forecasts a small DMI, about "
+        "0.2–0.25 °C for runs started June–January and 0.25–0.55 °C over seven months for runs started February–May, "
+        "when IOD forecasts are hardest; plus an extra error that grows with the forecast DMI (about 0.3 °C at ±0.5 °C, "
+        "0.5 °C at ±0.8 °C and beyond), because NMME misses by more when it forecasts a large anomaly. Tested on the "
+        "years left out, chances calibrated this way came about as often as they said. This run uses the "
+        f"{'February–May' if spring else 'June–January'} figures. "
         f"Positive IOD ≥ +{IOD_THRESHOLD:g} °C, negative ≤ −{IOD_THRESHOLD:g} °C."
     )
     return data
