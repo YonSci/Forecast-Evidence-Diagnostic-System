@@ -52,6 +52,9 @@ NMME_ENSMEAN_URL = "https://ftp.cpc.ncep.noaa.gov/NMME/realtime_anom/ENSMEAN/"
 OUTLOOK_PATH = OCEAN_DATA_DIR / "nmme_outlook.json"
 SEED_PATH = OCEAN_SEED_DIR / "nmme_outlook.json"
 RAW_DIR = OCEAN_DATA_DIR / "raw" / "nmme"
+# Every run's NMME-mean Niño 3.4 and DMI fetched on this machine, for the
+# track record (nmme_record); the committed archive covers the earlier runs.
+ARCHIVE_PATH = OCEAN_DATA_DIR / "nmme_archive.json"
 SCHEMA_VERSION = 1
 MEAN_MODEL = "NMME"
 
@@ -376,6 +379,18 @@ def _download(url: str, target) -> None:
     src._retry(_do, f"Download {url}", attempts=3, base_delay=5.0)
 
 
+def _remember(payload: dict) -> None:
+    """Add the run's NMME-mean series to the live archive (best effort)."""
+    try:
+        arc = _read(ARCHIVE_PATH) or {"schema_version": 1, "runs": {}}
+        arc["runs"][payload["run"]] = {"dmi": payload["mean"]["dmi"], "nino34": payload["mean"]["nino34"]}
+        tmp = ARCHIVE_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(arc, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(ARCHIVE_PATH)
+    except Exception as exc:  # the outlook itself is already saved
+        logger.warning("NMME run not added to the archive: %s", exc)
+
+
 def update_nmme_outlook(force: bool = False) -> dict:
     """Look for a newer NMME run and rebuild the outlook if there is one.
     Keeps the last good outlook on any failure."""
@@ -419,6 +434,7 @@ def update_nmme_outlook(force: bool = False) -> dict:
         tmp = OUTLOOK_PATH.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(payload, indent=1, ensure_ascii=False), encoding="utf-8")
         tmp.replace(OUTLOOK_PATH)
+        _remember(payload)
         # Only the newest run's files are needed.
         for old in RAW_DIR.iterdir():
             if old.is_dir() and old.name != run:

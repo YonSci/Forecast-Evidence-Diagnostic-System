@@ -7,6 +7,8 @@ import { RAIN_SEASONS } from "../../api/rainfall";
 import type { TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
 import { VERSION_LABEL } from "../../api/trackRecord";
 import type { GridResponse, OverlayInfo } from "../../api/types";
+import type { NmmeRecord as OceanRecord, RecordIndex } from "../../api/nmmeRecord";
+import { NmmeRecord } from "../../components/outlook/NmmeRecord";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
 import { TrackStrip } from "../../components/outlook/TrackStrip";
@@ -19,6 +21,11 @@ import { ShareLink } from "../../components/ui/ShareLink";
 
 const VERSIONS: TrackVersion[] = ["beforehand", "knowing"];
 const VERSION = oneOf(VERSIONS, "beforehand");
+const OF = oneOf(["rain", "ocean"] as const, "rain");
+const INDEXES: RecordIndex[] = ["dmi", "nino34"];
+const INDEX = oneOf(INDEXES, "dmi");
+const LEADS = ["1", "2", "3", "4", "5", "6", "7"] as const;
+const LEAD = oneOf(LEADS, "3");
 const PHRASE: Record<TrackVersion, string> = { beforehand: "with the ENSO odds a month before", knowing: "knowing the ENSO phase" };
 
 function rpssText(v: number | null | undefined): string {
@@ -44,19 +51,26 @@ function Tile({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * Outlook track record: how the ENSO rainfall outlook would have done in
- * every past Belg, Kiremt and Bega, with the ENSO odds known a month before
- * the season and knowing the phase it had, for Ethiopia, each region and
- * each cell.
+ * Track record, in two views. "rain": how the ENSO rainfall outlook would
+ * have done in every past Belg, Kiremt and Bega, with the ENSO odds known a
+ * month before the season and knowing the phase it had, for Ethiopia, each
+ * region and each cell. "ocean": how NMME's own IOD and Niño 3.4 forecasts
+ * compared with what came, run by run since 2018 (NmmeRecord).
  */
 export function TrackRecord() {
+  const [of, setOf] = useUrlState("of", OF);
   const [season, setSeason] = useUrlState("season", SEASON_KIREMT);
   const [region, setRegion] = useUrlState("region", regionCode);
   const [version, setVersion] = useUrlState("known", VERSION);
+  const [index, setIndex] = useUrlState("index", INDEX);
+  const [lead, setLead] = useUrlState("lead", LEAD);
+  const rain = of === "rain";
 
-  const ov = useFetch<TrackOverview>("/api/rainfall/track-record", { season });
+  const oc = useFetch<OceanRecord>(rain ? null : "/api/drivers/nmme-record", { index, season });
+  const rec = oc.data && oc.data.index === index && oc.data.season === season ? oc.data : null;
+  const ov = useFetch<TrackOverview>(rain ? "/api/rainfall/track-record" : null, { season });
   const o = ov.data && ov.data.season === season ? ov.data : null;
-  const det = useFetch<TrackAreaDetail>("/api/rainfall/track-record/area", { season, region });
+  const det = useFetch<TrackAreaDetail>(rain ? "/api/rainfall/track-record/area" : null, { season, region });
   const d = det.data && det.data.season === season && det.data.pcode === region ? det.data : null;
 
   const overlay: OverlayInfo | null = useMemo(
@@ -77,20 +91,47 @@ export function TrackRecord() {
       <div className="panel-head outlook-head">
         <div>
           <h2>Outlook track record</h2>
-          <p className="sub">
-            How the ENSO rainfall outlook would have done in every past season since 1981: the chances it gave of a below-, near- or
-            above-normal season next to what fell, for Ethiopia, each region and each location. Scored twice: with only the ENSO odds
-            known a month before the season, and knowing the ENSO phase the season had.
-          </p>
+          {rain ? (
+            <p className="sub">
+              How the ENSO rainfall outlook would have done in every past season since 1981: the chances it gave of a below-, near- or
+              above-normal season next to what fell, for Ethiopia, each region and each location. Scored twice: with only the ENSO odds
+              known a month before the season, and knowing the ENSO phase the season had.
+            </p>
+          ) : (
+            <p className="sub">
+              How NMME&apos;s forecasts of the ocean drivers did: every monthly run since April 2018, its Indian Ocean Dipole or Niño 3.4
+              forecast for the next seven 3-month seasons next to what came, and for every Belg, Kiremt and Bega the chances it gave
+              one to three months before the season began.
+            </p>
+          )}
         </div>
         <div className="head-actions">
           <ShareLink />
-          <Link to={`/dashboard/enso-rainfall?season=${season}`} className="btn">This season&apos;s outlook</Link>
-          <DownloadCsv name="track-record" params={{ season, region }} label="Download record (CSV)" what="this area's season-by-season record" />
+          {rain ? (
+            <>
+              <Link to={`/dashboard/enso-rainfall?season=${season}`} className="btn">This season&apos;s outlook</Link>
+              <DownloadCsv name="track-record" params={{ season, region }} label="Download record (CSV)" what="this area's season-by-season record" />
+            </>
+          ) : (
+            <>
+              <Link to="/dashboard/enso-outlook" className="btn">The latest NMME outlook</Link>
+              <DownloadCsv name="nmme-record" params={{ index }} label="Download forecasts (CSV)" what="every archived NMME forecast with what came" />
+            </>
+          )}
         </div>
       </div>
 
       <div className="control-bar sst-controls">
+        <div className="control-field sst-control-narrow">
+          <label>Record of</label>
+          <div className="scope-toggle" role="group" aria-label="Record of">
+            {(["rain", "ocean"] as const).map((k) => (
+              <button key={k} className={of === k ? "active" : ""} aria-pressed={of === k} onClick={() => setOf(k)}>
+                {k === "rain" ? "Rainfall outlook" : "NMME ocean forecasts"}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="control-field sst-control-narrow">
           <label>Season</label>
           <div className="scope-toggle" role="group" aria-label="Season">
@@ -101,28 +142,61 @@ export function TrackRecord() {
             ))}
           </div>
         </div>
-        <div className="control-field sst-control-narrow">
-          <label htmlFor="track-area">Area</label>
-          <select id="track-area" className="control-select" value={region} onChange={(ev) => setRegion(ev.target.value)}>
-            <option value="ET">Ethiopia</option>
-            {[...(o?.areas.slice(1) ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((a) => (
-              <option key={a.pcode} value={a.pcode}>{a.name}</option>
-            ))}
-          </select>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label>ENSO known</label>
-          <div className="scope-toggle" role="group" aria-label="ENSO known">
-            {VERSIONS.map((v) => (
-              <button key={v} className={version === v ? "active" : ""} aria-pressed={version === v} onClick={() => setVersion(v)}>
-                {v === "beforehand" ? "Odds a month before" : "The actual phase"}
-              </button>
-            ))}
-          </div>
-        </div>
+        {rain ? (
+          <>
+            <div className="control-field sst-control-narrow">
+              <label htmlFor="track-area">Area</label>
+              <select id="track-area" className="control-select" value={region} onChange={(ev) => setRegion(ev.target.value)}>
+                <option value="ET">Ethiopia</option>
+                {[...(o?.areas.slice(1) ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((a) => (
+                  <option key={a.pcode} value={a.pcode}>{a.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="control-field sst-control-narrow">
+              <label>ENSO known</label>
+              <div className="scope-toggle" role="group" aria-label="ENSO known">
+                {VERSIONS.map((v) => (
+                  <button key={v} className={version === v ? "active" : ""} aria-pressed={version === v} onClick={() => setVersion(v)}>
+                    {v === "beforehand" ? "Odds a month before" : "The actual phase"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="control-field sst-control-narrow">
+              <label>Ocean driver</label>
+              <div className="scope-toggle" role="group" aria-label="Ocean driver">
+                {INDEXES.map((k) => (
+                  <button key={k} className={index === k ? "active" : ""} aria-pressed={index === k} onClick={() => setIndex(k)}>
+                    {k === "dmi" ? "IOD (DMI)" : "ENSO (Niño 3.4)"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control-field sst-control-narrow">
+              <label htmlFor="record-lead">Chart lead</label>
+              <select id="record-lead" className="control-select" value={lead} onChange={(ev) => setLead(ev.target.value as (typeof LEADS)[number])}>
+                {LEADS.map((l) => (
+                  <option key={l} value={l}>{l} month{l === "1" ? "" : "s"} ahead</option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
       </div>
 
-      {ov.error ? (
+      {!rain ? (
+        oc.error ? (
+          <div className="card map-empty-card"><p>Could not load NMME&apos;s record ({oc.error}).</p></div>
+        ) : !rec ? (
+          <p className="hint">Loading NMME&apos;s record…</p>
+        ) : (
+          <NmmeRecord d={rec} lead={Number(lead)} />
+        )
+      ) : ov.error ? (
         <div className="card map-empty-card"><p>Could not load the track record ({ov.error}).</p></div>
       ) : !o ? (
         <p className="hint">Loading the track record…</p>
@@ -253,8 +327,9 @@ export function TrackRecord() {
             itself. That test is strict where ENSO&apos;s pull is weak: leaving a season out tips the odds away from what it brought, so
             the few calls made there tend to miss. Read a skill near zero or below as &quot;no useful ENSO signal here&quot;, not as a
             forecast that points the wrong way. With the ENSO odds a month before, the outlook can only be as good as that ENSO forecast;
-            here it comes from the latest ONI and its trend (fitted on every other year since 1951), because past NMME forecasts are
-            not archived. NMME usually does better, above all for Kiremt, whose ENSO forecast has to cross the northern spring, so the
+            here it comes from the latest ONI and its trend (fitted on every other year since 1951), because NMME&apos;s archived
+            forecasts only go back to 2018 (see <button type="button" className="link-btn" onClick={() => setOf("ocean")}>NMME&apos;s
+            own record</button>). NMME usually does better, above all for Kiremt, whose ENSO forecast has to cross the northern spring, so the
             real skill lies between the two scores. Categories: {o.base} terciles of each area&apos;s seasonal total; odds pulled
             towards a third each with the weight of {o.prior_years} seasons, as in the live outlook.
           </Callout>

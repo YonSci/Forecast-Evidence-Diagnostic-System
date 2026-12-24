@@ -8,6 +8,7 @@ app/services/csvout.py for the file layout.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
@@ -16,7 +17,7 @@ from app.routers import rainfall as rain_routes
 from app.routers.rainfall import Season
 from app.services import csvout
 from app.services.alerts import SITE_URL
-from app.services.ocean import updater
+from app.services.ocean import nmme_record, updater
 
 router = APIRouter(prefix="/api/downloads", tags=["downloads (CSV)"])
 
@@ -137,6 +138,14 @@ DATASETS = [
                        "outlook's chances of each category (both versions), the favoured category and what fell.",
         "page": "/dashboard/track-record",
         "params": {"season": "belg, kiremt (default) or ond", "region": "region pcode, or ET (default)"},
+    },
+    {
+        "name": "nmme-record",
+        "title": "NMME ocean forecast record",
+        "description": "Every NMME multi-model-mean 3-month forecast of the IOD (DMI) or Niño 3.4 since April 2018, "
+                       "leads 1-7: the forecast value, the chances of each phase it gave and what was observed.",
+        "page": "/dashboard/track-record?of=ocean",
+        "params": {"index": "dmi (default) or nino34"},
     },
     {
         "name": "alerts",
@@ -717,6 +726,35 @@ def track_record_csv(season: Season = Query("kiremt"), region: str = Query("ET")
         page_query=f"?season={season}" + (f"&region={region}" if region != "ET" else ""),
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), f"track-record-{season}-{region}.csv")
+
+
+@router.get("/nmme-record.csv", response_class=Response)
+def nmme_record_csv(index: Literal["dmi", "nino34"] = Query("dmi")) -> Response:
+    """Every archived NMME-mean 3-month forecast of the DMI or Niño 3.4, with what came."""
+    try:
+        rows_in = nmme_record.forecasts(index)
+    except nmme_record.RecordUnavailable as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    meta = nmme_record.INDEX[index]
+    cats = meta["cats"]
+    cols = ["run", "lead_months", "season_centre", "forecast_c", "observed_c",
+            *[f"pct_{c}" for c in cats], "forecast_phase", "observed_phase"]
+    rows = [[
+        r["run"], r["lead"], r["centre"], round(r["forecast"], 2),
+        None if r["observed"] is None else round(r["observed"], 2),
+        *[r["probs"][c] for c in cats], r.get("fc_cat"), r.get("obs_cat"),
+    ] for r in rows_in]
+    notes = _notes(
+        "nmme-record",
+        f"{meta['label']}: NMME multi-model-mean 3-month forecasts, centred lead_months after the run month, against "
+        "the observed CPC index over the same 3 months (°C, 1991–2020 base).",
+        f"Phases: beyond ±{meta['threshold']} °C. Chances as the dashboard gives them: a normal distribution around "
+        f"the forecast with NMME's typical error at that lead, {meta['error_note']}.",
+        "Source: NOAA CPC NMME real-time ensemble-mean anomalies; NOAA CPC monthly indices.",
+        blank="Blank observed cells: those months have not all been observed yet.",
+        page_query=f"&index={index}" if index != "dmi" else "",
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"nmme-record-{index}.csv")
 
 
 # --- Alerts ------------------------------------------------------------------------------

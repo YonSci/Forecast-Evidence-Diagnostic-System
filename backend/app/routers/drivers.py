@@ -8,6 +8,7 @@ app lifespan in app/main.py) re-checks every OCEAN_REFRESH_HOURS hours.
 from __future__ import annotations
 
 import threading
+from functools import lru_cache
 from datetime import date, datetime, timezone
 from typing import Literal
 
@@ -16,7 +17,7 @@ import gzip
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.config import OCEAN_INCLUDE_PROVISIONAL, OCEAN_MANUAL_COOLDOWN_S, OCEAN_REFRESH_HOURS
-from app.services.ocean import enso_diagnostics, enso_events, nmme_outlook, sst_maps, updater
+from app.services.ocean import enso_diagnostics, enso_events, nmme_outlook, nmme_record, sst_maps, updater
 
 router = APIRouter(prefix="/api/drivers", tags=["oceanic drivers (observed)"])
 
@@ -152,6 +153,29 @@ def get_enso_outlook() -> dict:
             "source": "NOAA CPC monthly Niño 3.4 (ERSSTv5) and DMI from ERSSTv5, 1991–2020 base",
         }
     return data
+
+
+@lru_cache(maxsize=12)
+def _nmme_record(index: str, season: str, key: tuple) -> dict:
+    return nmme_record.record(index, season)
+
+
+@router.get("/nmme-record")
+def get_nmme_record(
+    index: Literal["dmi", "nino34"] = Query("dmi", description="dmi (Indian Ocean Dipole) or nino34 (ENSO)"),
+    season: Literal["belg", "kiremt", "ond"] = Query("ond", description="Ethiopian season for the season-by-season calls"),
+) -> dict:
+    """NMME's track record for the IOD (DMI) or Niño 3.4: every archived
+    multi-model-mean run since April 2018 against the observed CPC index --
+    typical error, bias, phase called right and skill against climatology by
+    lead (all runs, runs started February-May, the rest), how honest its
+    chances were, the forecast and observed 3-month values at each lead, and
+    for each year's Belg, Kiremt or Bega the chances from the runs 1-3
+    months before against what came."""
+    try:
+        return _nmme_record(index, season, nmme_record.data_key())
+    except nmme_record.RecordUnavailable as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get("/enso-diagnostics")

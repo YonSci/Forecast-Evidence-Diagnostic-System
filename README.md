@@ -243,13 +243,29 @@ point: the dekads against normal, false starts and dry dekads (under 10 mm) afte
 past Belg, Kiremt and Bega since 1981, for Ethiopia, each region and each cell, leave-one-out (the
 season itself is left out of the odds). Scored twice: knowing the season's ENSO phase (the best case;
 the skill the ENSO & Rainfall tab reports) and with only the ENSO odds known a month before the
-season. Past NMME forecasts are not archived, so those odds come from a stand-in: a regression of the
+season. NMME's archived forecasts only go back to 2018, so those odds come from a stand-in: a regression of the
 season's Niño-3.4 on the latest ONI and its 3-month change (every other year since 1951), with
 normal errors. NMME usually does better, so the real skill lies between the two scores. Shows the
 RPSS, how often the favoured category (40 % or more) came, how often below-normal warnings came true,
 a season-by-season strip, RPSS maps and a reliability table. For Kiremt over Ethiopia: RPSS +7 % with
 the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
 times.
+
+**NMME ocean-forecast record** (Track record tab, "NMME ocean forecasts"; `GET /api/drivers/nmme-record?index=&season=`;
+`app/services/ocean/nmme_record.py`) — how NMME's own forecasts of the IOD (DMI) and Niño 3.4 compared
+with what came. CPC keeps the real-time NMME ensemble-mean files from the April 2018 run on; their box
+means (same boxes and land masking as the live outlook) are committed in
+`static_data/oceanic/nmme_archive.json`, and each new run the server fetches is added to a live archive,
+so the record grows. Each 3-month forecast at leads 1–7 is scored against the observed CPC index over the
+same months: the typical error (RMSE), bias, how often the phase was named right and the skill of the
+chances against climatology (RPSS against the 1991–2020 frequency in the same calendar season), by lead,
+for all runs and split into runs started February–May (the spring barrier) and the rest. It also shows
+how honest the chances were (a reliability table) and, for every Belg, Kiremt or Bega, the chances from
+the runs one to three months before the season against the season mean that came. Over 105 runs the
+DMI was typically 0.27 °C out one month ahead and 0.38 °C seven months ahead (0.51 °C for runs started
+February–May), and the phase was named right 77 % of the time; when NMME gave a positive or negative
+IOD 70–90 %, it came 56 % of the time. The IOD error tables were measured on these same runs, which
+flatters how honest its chances look; the Niño 3.4 table is independent.
 
 **Decisions** (Decisions tab; `GET /api/decision?region=`; `app/services/decision.py`) — what the
 evidence on the other tabs means for preparedness in Ethiopia or one region. Dry- and wet-stress
@@ -327,7 +343,8 @@ results identical to `np.nanpercentile`), which cut a full build from about 47 s
 **Data downloads** (`GET /api/downloads`, `app/routers/downloads.py`, `app/services/csvout.py`) — the
 main tables as CSV files: monthly ENSO/IOD indices, Ethiopia's SPI, the regions table, the season so far
 dekad by dekad (Ethiopia, a region or a point) and by region, the season onset and dry spells (dekad by
-dekad, every year since 1981, and by region), an area's outlook track record, and the alerts. Each is built by calling the endpoint the page itself reads, so a file holds what the page
+dekad, every year since 1981, and by region), an area's outlook track record, every archived NMME
+forecast of the IOD or Niño 3.4 with what came, and the alerts. Each is built by calling the endpoint the page itself reads, so a file holds what the page
 showed. A file starts with `# ` note lines (what it holds, source and baseline, the latest period, what
 blank cells mean, when it was downloaded), then a header row; UTF-8 with a byte-order mark so Excel
 opens names such as "Niño 3.4" correctly. In pandas: `pd.read_csv(url, comment="#")`. Each page has a

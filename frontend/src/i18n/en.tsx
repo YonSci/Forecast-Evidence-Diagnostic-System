@@ -92,7 +92,7 @@ export const en = {
   fOutlookTitle: "ENSO & IOD outlook",
   fOutlookText: "What the NMME models expect for Niño 3.4 and the Indian Ocean Dipole over the coming months, the odds of El Niño or La Niña and of a positive or negative IOD for each of Ethiopia's seasons, and the rainfall odds that follow at every location.",
   fHistoryTitle: "ENSO and rainfall",
-  fHistoryText: "What every El Niño, La Niña and neutral Belg, Kiremt and Bega since 1981 brought, by location and region, and how well the ENSO-based outlook would have done in past seasons.",
+  fHistoryText: "What every El Niño, La Niña and neutral Belg, Kiremt and Bega since 1981 brought, by location and region, how well the ENSO-based outlook would have done in past seasons, and how NMME's own IOD and ENSO forecasts have done since 2018.",
   fSeasonTitle: "Season monitoring",
   fSeasonText: "The season under way, updated every dekad from CHIRPS: rain so far against normal and how it is likely to end, when the rains started, dry spells, and the SPI drought monitor.",
   fDecideTitle: "Decisions and regions",

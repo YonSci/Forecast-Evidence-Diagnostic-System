@@ -39,10 +39,23 @@ def test_catalogue_lists_every_download():
     names = [d["name"] for d in body["datasets"]]
     assert names == ["ocean-indices", "spi", "regions", "season-so-far", "season-regions",
                      "onset-dekads", "onset-years", "onset-regions", "dry-spells-dekads", "dry-spells-years",
-                     "dry-spells-regions", "track-record", "alerts"]
+                     "dry-spells-regions", "track-record", "nmme-record", "alerts"]
     routes = {r.path for r in app.routes}
     for d in body["datasets"]:
         assert d["path"] in routes and d["page"].startswith("/dashboard/") and d["title"]
+
+
+def test_nmme_record_every_forecast_with_what_came():
+    notes, df, r = _csv("/api/downloads/nmme-record.csv?index=dmi")
+    assert 'filename="nmme-record-dmi.csv"' in r.headers["content-disposition"]
+    assert list(df.columns) == ["run", "lead_months", "season_centre", "forecast_c", "observed_c", "pct_negative",
+                                "pct_neutral", "pct_positive", "forecast_phase", "observed_phase"]
+    assert df["run"].iloc[0] == "2018-04" and set(df["lead_months"]) == set(range(1, 8))
+    assert ((df["pct_negative"] + df["pct_neutral"] + df["pct_positive"]) == 100).all()
+    assert df["forecast_phase"].notna().all() and df["observed_c"].isna().any()  # the latest runs are still to come
+    assert any("Barnston" not in n and "same runs" in n for n in notes)
+    _, e, _ = _csv("/api/downloads/nmme-record.csv?index=nino34")
+    assert "pct_el_nino" in e.columns
 
 
 def test_ocean_indices_match_the_endpoint():

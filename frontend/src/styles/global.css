@@ -567,6 +567,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .prob-seg { display: flex; align-items: center; justify-content: center; flex-basis: 0; min-width: 3px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .prob-legend, .plume-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: var(--ink-2); align-items: center; }
 .prob-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+.plume-legend span { white-space: nowrap; }
 .plume-legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
 .plume-legend .lg-obs { background: var(--ink); }
 .plume-legend .lg-mean { background: var(--accent); height: 4px; }
@@ -589,6 +590,14 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .iod-joint tr.iod-joint-total th, .iod-joint thead th.iod-joint-total { font-weight: 500; font-style: italic; }
 .iod-joint-n { display: block; color: var(--ink-2); font-size: 0.78rem; margin-top: 2px; }
 .iod-joint-now { display: inline-block; margin-top: 4px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+/* NMME ocean-forecast record (Track record, "NMME ocean forecasts") */
+.rec-seasons td { vertical-align: top; position: relative; }
+.rec-seasons th .hint { font-weight: 400; }
+.rec-call { display: block; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.rec-sub { display: block; font-size: 0.78rem; color: var(--ink-2); }
+.rec-mark { display: inline-block; width: 1.1em; font-weight: 700; }
+.rec-mark.is-right { color: var(--ink); }
+.rec-mark.is-wrong { color: var(--dry-text); }
 .prob-table { display: flex; flex-direction: column; gap: 5px; }
 .prob-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; }
 .prob-label { font-size: 0.84rem; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
