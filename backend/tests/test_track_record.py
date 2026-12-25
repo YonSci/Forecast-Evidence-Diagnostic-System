@@ -75,34 +75,40 @@ def test_area_detail(kiremt):
         tr.area("kiremt", "ETH.999")
 
 
-def test_iod_record_uses_the_run_out_on_the_issue_date():
+def test_nmme_record_uses_the_run_out_on_the_issue_date():
     try:
-        d = tr.iod_record("ond", "ET")
+        d = tr.nmme_record("ond", "ET")
     except Exception as exc:  # pragma: no cover - needs the committed data
         pytest.skip(f"no data: {exc}")
     assert d["run_month"] == "Aug" and d["issue"]["issued"] == "1 Sep" and d["driver"] == outlook.season_driver("ond")
     assert d["first_year"] >= 2018 and len(d["areas"]) == 15 and d["areas"][0]["pcode"] == "ET"
     for r in d["rows"]:
         assert r["run"] == f"{r['year']}-08"
-        assert abs(sum(r["iod_odds"].values()) - 100) <= 2
-        assert abs(sum(r["iod_before"].values()) - 100) <= 2 and r["obs"] in (-1, 0, 1)
-        assert r["iod"] in ("Positive", "Neutral", "Negative")
+        assert abs(sum(r["iod_odds"].values()) - 100) <= 2 and abs(sum(r["enso_odds"].values()) - 100) <= 2
+        for v in tr.NMME_VERSIONS:
+            assert abs(sum(r[v].values()) - 100) <= 2
+        assert r["obs"] in (-1, 0, 1) and r["iod"] in ("Positive", "Neutral", "Negative")
     s = d["summary"]
-    assert s["iod_before"]["n"] == len(d["rows"]) == s["enso_before"]["n"]
+    assert s["iod_nmme"]["n"] == s["enso_nmme"]["n"] == s["enso_before"]["n"] == len(d["rows"])
+    # The same seasons scored by the main record, knowing the phase.
+    full = {r["year"]: r for r in tr.area("ond", "ET")["rows"]}
+    assert all(r["enso_knowing"] == full[r["year"]]["knowing"] for r in d["rows"])
     # The whole record is scored too, for scale.
-    assert d["full"]["iod_knowing"]["n"] > 40 and d["full"]["first_year"] == 1981
+    assert d["full"]["iod_knowing"]["n"] > 40 and d["full"]["first_year"] == 1981 and d["full"]["enso_before"]["n"] > 40
     with pytest.raises(tr.TrackUnavailable):
-        tr.iod_record("ond", "ETH.999")
+        tr.nmme_record("ond", "ETH.999")
 
 
-def test_iod_record_mixes_the_odds(monkeypatch):
-    """P(category) = sum over IOD phases of NMME's chance x P(category | phase),
+def test_nmme_record_mixes_the_odds():
+    """P(category) = sum over phases of NMME's chance x P(category | phase),
     with the season itself left out of P(category | phase)."""
     phases = ["Positive"] * 5 + ["Negative"] * 5 + ["Neutral"] * 5
     cats = [1, 1, 1, 1, 0, -1, -1, -1, -1, 0, 0, 0, 0, 1, -1]
-    c = tr._cond_loo_iod(phases, cats, 0)
+    c = tr._cond_loo_by(phases, cats, 0, ("Positive", "Neutral", "Negative"))
     assert np.allclose(c["Positive"], outlook._cond(np.array([0.0, 1.0, 3.0]), np.array(4.0)))
     assert np.allclose(c["Negative"], outlook._cond(np.array([4.0, 1.0, 0.0]), np.array(5.0)))
+    p = tr._mix({"positive": 0.5, "neutral": 0.5, "negative": 0.0}, c, tr._KEYS["iod"])
+    assert np.allclose(p, 0.5 * c["Positive"] + 0.5 * c["Neutral"])
     rows = [{"obs": 1, "x": np.array([0.1, 0.2, 0.7])}] * 5
     s = tr._summ(rows, "x")
     assert s["n"] == 5 and s["calls"] == 5 and s["hits"] == 5 and s["rpss"] > 0.5

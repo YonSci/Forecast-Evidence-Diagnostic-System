@@ -4,7 +4,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { oneOf, regionCode, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { IodTrack as IodTrackData, TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
+import type { NmmeTrack as NmmeTrackData, TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
 import { VERSION_LABEL } from "../../api/trackRecord";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import type { NmmeRecord as OceanRecord, RecordIndex } from "../../api/nmmeRecord";
@@ -12,7 +12,7 @@ import { NmmeRecord } from "../../components/outlook/NmmeRecord";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
 import { TrackStrip } from "../../components/outlook/TrackStrip";
-import { IodTrack } from "../../components/outlook/IodTrack";
+import { NmmeTrack } from "../../components/outlook/NmmeTrack";
 import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { SKILL_SCALE } from "../../lib/rainScales";
@@ -73,8 +73,8 @@ export function TrackRecord() {
   const o = ov.data && ov.data.season === season ? ov.data : null;
   const det = useFetch<TrackAreaDetail>(rain ? "/api/rainfall/track-record/area" : null, { season, region });
   const d = det.data && det.data.season === season && det.data.pcode === region ? det.data : null;
-  const iodq = useFetch<IodTrackData>(rain ? "/api/rainfall/track-record/iod" : null, { season, region });
-  const iod = iodq.data && iodq.data.season === season && iodq.data.pcode === region ? iodq.data : null;
+  const nmq = useFetch<NmmeTrackData>(rain ? "/api/rainfall/track-record/nmme" : null, { season, region });
+  const nm = nmq.data && nmq.data.season === season && nmq.data.pcode === region ? nmq.data : null;
 
   const overlay: OverlayInfo | null = useMemo(
     () => (o ? { available: true, url: renderRaster(o.rpss[version], o.lats, o.lons, o.bounds, SKILL_SCALE, 10), bounds: o.bounds, unit: "%" } : null),
@@ -98,8 +98,8 @@ export function TrackRecord() {
             <p className="sub">
               How the ENSO rainfall outlook would have done in every past season since 1981: the chances it gave of a below-, near- or
               above-normal season next to what fell, for Ethiopia, each region and each location. Scored twice: with only the ENSO odds
-              known a month before the season, and knowing the ENSO phase the season had. Below the chart, the same outlook driven by the
-              Indian Ocean Dipole with NMME&apos;s archived IOD odds, for the seasons since 2018.
+              known a month before the season, and knowing the ENSO phase the season had. Below the chart, the seasons since 2018 scored with
+              NMME&apos;s archived ENSO and Indian Ocean Dipole odds.
             </p>
           ) : (
             <p className="sub">
@@ -246,12 +246,12 @@ export function TrackRecord() {
             {det.error ? <p className="hint">{det.error}</p> : d ? <TrackStrip d={d} version={version} /> : <p className="hint">Loading…</p>}
           </div>
 
-          {iodq.error ? (
-            <p className="hint">The IOD-odds record is not available ({iodq.error}).</p>
-          ) : iod ? (
-            <IodTrack d={iod} seasonShort={seasonShort} onArea={setRegion} />
+          {nmq.error ? (
+            <p className="hint">The record with NMME&apos;s odds is not available ({nmq.error}).</p>
+          ) : nm ? (
+            <NmmeTrack key={season} d={nm} seasonShort={seasonShort} onArea={setRegion} />
           ) : (
-            <p className="hint">Loading the IOD-odds record…</p>
+            <p className="hint">Loading the record with NMME&apos;s odds…</p>
           )}
 
           <div className="season-top">
@@ -341,8 +341,14 @@ export function TrackRecord() {
             forecast that points the wrong way. With the ENSO odds a month before, the outlook can only be as good as that ENSO forecast;
             here it comes from the latest ONI and its trend (fitted on every other year since 1951), because NMME&apos;s archived
             forecasts only go back to 2018 (see <button type="button" className="link-btn" onClick={() => setOf("ocean")}>NMME&apos;s
-            own record</button>; its IOD forecasts are used for the IOD-driven outlook above, on the seasons they cover). NMME usually does better, above all for Kiremt, whose ENSO forecast has to cross the northern spring, so the
-            real skill lies between the two scores. Categories: {o.base} terciles of each area&apos;s seasonal total; odds pulled
+            own record</button>; its archived ENSO and IOD odds are scored above on the seasons they cover)
+            {nm?.areas[0].enso_nmme && nm.areas[0].enso_before ? (
+              <>
+                . On those {nm.areas[0].enso_nmme.n} {seasonShort}s NMME&apos;s ENSO odds scored {rpssText(nm.areas[0].enso_nmme.rpss)} for
+                Ethiopia, against {rpssText(nm.areas[0].enso_before.rpss)} with this stand-in.
+              </>
+            ) : "."}{" "}
+            Categories: {o.base} terciles of each area&apos;s seasonal total; odds pulled
             towards a third each with the weight of {o.prior_years} seasons, as in the live outlook.
           </Callout>
           <p className="hint">Source: {o.source}; ENSO phases and ONI: NOAA CPC.</p>

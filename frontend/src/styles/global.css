@@ -1231,7 +1231,8 @@ main:focus { outline: none; }
 .hero-tools { position: relative; z-index: 1; display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; }
 .lang-btn { font-family: var(--sans); min-width: 4.5em; }
 .lang-note { margin: 14px 0 0; font-size: 0.82rem; color: var(--ink-2); background: var(--surface-3); border-radius: var(--radius-sm); padding: 6px 12px; }
-.iod-track > p { margin: 0 0 8px; }
-.iod-track-table td, .iod-track-table th { white-space: nowrap; }
-.iod-track-regions { margin-top: 14px; }
-.iod-track-regions > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.nmme-track > p { margin: 0 0 8px; }
+.nmme-track-ocean { margin: 2px 0 12px; }
+.nmme-track-table td, .nmme-track-table th { white-space: nowrap; }
+.nmme-track-regions { margin-top: 14px; }
+.nmme-track-regions > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }

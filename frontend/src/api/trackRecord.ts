@@ -77,63 +77,57 @@ export const VERSION_LABEL: Record<TrackVersion, string> = {
   knowing: "Knowing the ENSO phase",
 };
 
-// GET /api/rainfall/track-record/iod: the outlook with NMME's archived IOD
-// odds a month before the season (2018 on), next to knowing the IOD phase and
-// to ENSO on the same seasons. Only a handful of seasons.
-export type IodVersion = "iod_before" | "iod_knowing" | "enso_before" | "enso_knowing";
+// GET /api/rainfall/track-record/nmme: the outlook with NMME's archived odds a
+// month before the season (2018 on), for ENSO (Niño 3.4) and the IOD, next to
+// the stand-in ENSO odds and to knowing either phase on the same seasons. Only
+// a handful of seasons.
+export type NmmeVersion = "enso_nmme" | "enso_before" | "enso_knowing" | "iod_nmme" | "iod_knowing";
+export type Ocean = "enso" | "iod";
 type Pct3 = { below: number; near: number; above: number };
 
-export interface IodSummary {
+export interface NmmeSummary {
   n: number;
   rpss: number | null;
   calls: number;
   hits: number;
 }
 
-export interface IodTrackArea {
-  pcode: string;
-  name: string;
-  small: boolean;
-  minor: boolean;
-  iod_before: IodSummary | null;
-  iod_knowing: IodSummary | null;
-  enso_before: IodSummary | null;
-  enso_knowing: IodSummary | null;
-}
+export type NmmeTrackArea = { pcode: string; name: string; small: boolean; minor: boolean } & Record<NmmeVersion, NmmeSummary | null>;
 
-export interface IodTrackRow {
+export interface NmmeTrackRow extends Record<NmmeVersion, Pct3> {
   year: number;
   obs: Cat;
+  enso: string;
+  /** The season's Niño 3.4 value its ENSO phase is classified on. */
+  enso_value: number | null;
   iod: "Positive" | "Neutral" | "Negative";
   dmi: number | null;
-  enso: string;
-  /** NMME run "YYYY-MM" and its season-mean DMI forecast. */
+  /** NMME run "YYYY-MM" and its season-mean forecasts. */
   run: string;
+  nino34_forecast: number;
+  enso_odds: { la_nina: number; neutral: number; el_nino: number };
   dmi_forecast: number;
   iod_odds: { negative: number; neutral: number; positive: number };
-  iod_before: Pct3;
-  iod_knowing: Pct3;
-  enso_before: Pct3;
-  enso_knowing: Pct3;
-  favoured: Record<IodVersion, Cat | null>;
+  favoured: Record<NmmeVersion, Cat | null>;
 }
 
-export interface IodTrack {
+export interface NmmeTrack {
   season: RainSeason;
   season_label: string;
   /** The ocean the live outlook uses for this season. */
-  driver: "enso" | "iod";
+  driver: Ocean;
   issue: { issued: string; oni_season: string; months_before: number };
   run_month: string;
   first_year: number | null;
   last_year: number | null;
   min_seasons: number;
-  areas: IodTrackArea[];
+  enso_threshold: number;
+  areas: NmmeTrackArea[];
   pcode: string;
   name: string;
-  summary: Record<IodVersion, IodSummary | null>;
-  /** The whole record since 1981, knowing the phase, for scale. */
-  full: { iod_knowing: IodSummary | null; enso_knowing: TrackSummary | null; first_year: number | null };
-  rows: IodTrackRow[];
+  summary: Record<NmmeVersion, NmmeSummary | null>;
+  /** The whole record since 1981, for scale. */
+  full: { iod_knowing: NmmeSummary | null; enso_knowing: TrackSummary | null; enso_before: TrackSummary | null; first_year: number | null };
+  rows: NmmeTrackRow[];
   likely_min_pct: number;
 }

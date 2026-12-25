@@ -275,10 +275,12 @@ def test_regions_csv_has_iod_record():
     assert "iod_negative_seasons" in df.columns
 
 
-def test_track_record_csv_has_the_iod_odds_from_2018():
-    j = client.get("/api/rainfall/track-record/iod", params={"season": "ond", "region": "ETH.005"}).json()
+def test_track_record_csv_has_the_nmme_odds_from_2018():
+    j = client.get("/api/rainfall/track-record/nmme", params={"season": "ond", "region": "ETH.005"}).json()
+    assert client.get("/api/rainfall/track-record/iod", params={"season": "ond"}).status_code == 200  # the old name
     _, df, _ = _csv("/api/downloads/track-record.csv?season=ond&region=ETH.005")
     got = df[df["nmme_run"].notna()]
     assert got["year"].tolist() == [r["year"] for r in j["rows"]]
-    assert got["iod_odds_pct_above"].tolist() == pytest.approx([r["iod_before"]["above"] for r in j["rows"]])
+    assert got["iod_odds_pct_above"].tolist() == pytest.approx([r["iod_nmme"]["above"] for r in j["rows"]])
+    assert got["enso_nmme_odds_pct_below"].tolist() == pytest.approx([r["enso_nmme"]["below"] for r in j["rows"]])
     assert df[df["year"] < 2018]["nmme_run"].isna().all()

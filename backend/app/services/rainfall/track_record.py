@@ -12,16 +12,17 @@ left out of P(category | phase) and of the ENSO fit):
     by linear regression on every other year since 1950 of the season's
     Niño-3.4 (the value its ENSO phase is classified on), with normal
     errors: P(El Niño) = P(value >= +0.5), P(La Niña) = P(value <= -0.5).
-    There is no archive of past NMME forecasts here, so this simple ENSO
-    forecast stands in for them; NMME usually does at least as well.
+    NMME's archived forecasts only start in 2018, so this simple ENSO
+    forecast stands in for them over the whole record.
   * "knowing the phase": P(phase) = 1 for the phase the season had. The
     best the method can do; the skill the ENSO & Rainfall tab reports.
 
-iod_record() scores the same outlook driven by the Indian Ocean Dipole,
-with NMME's archived IOD odds from the latest run out on the issue date
-(chances from the IOD calibration refitted without that year), on the
-seasons since 2018 -- about eight per season, so indicative -- next to
-knowing the IOD phase and to ENSO on the same seasons.
+nmme_record() scores the outlook with NMME's archived odds on the seasons
+since 2018 -- about eight per season, so indicative -- from the latest
+run out on the issue date: driven by ENSO with NMME's Nino 3.4 odds (the
+published error table, as live) and by the Indian Ocean Dipole with its
+IOD odds (the IOD calibration refitted without that year), next to the
+stand-in ENSO odds above and knowing either phase, on the same seasons.
 
 Scores: the ranked probability skill score (RPSS) against always 1/3 each,
 and, where one category reached LIKELY_MIN (40 %), how often it came. The
@@ -403,56 +404,63 @@ def prewarm() -> None:
     for season in enso_rain.SEASON_LABELS:
         try:
             _build(season)
-            _iod_build(season)
+            _nmme_build(season)
         except Exception as exc:  # pragma: no cover - logged, computed on demand
             log.warning("Track-record prewarm failed for %s: %s", season, exc)
 
 
 # --------------------------------------------------------------------------
-# IOD odds from NMME's archived forecasts (2018 on)
+# NMME's archived odds for both oceans (2018 on)
 
-IOD_MIN_SEASONS = 5
-IOD_RUN_MONTHS_BEFORE = ISSUE_MONTHS_BEFORE + 1  # the latest run out on the issue date (runs come out mid-month)
-_IOD_KEYS = {"Positive": "positive", "Neutral": "neutral", "Negative": "negative"}
-_iod_cache: dict = {}
+NMME_MIN_SEASONS = 5
+NMME_RUN_MONTHS_BEFORE = ISSUE_MONTHS_BEFORE + 1  # the latest run out on the issue date (runs come out mid-month)
+_KEYS = {
+    "iod": {"Positive": "positive", "Neutral": "neutral", "Negative": "negative"},
+    "enso": {"El Niño": "el_nino", "Neutral": "neutral", "La Niña": "la_nina"},
+}
+NMME_VERSIONS = ("enso_nmme", "enso_before", "enso_knowing", "iod_nmme", "iod_knowing")
+_nmme_cache: dict = {}
 
 
-def _cond_loo_iod(phases: list[str | None], cats: list[int | None], t: int) -> dict[str, np.ndarray]:
-    """Shrunk P(category | IOD phase) from every season but t."""
+def _cond_loo_by(phases: list[str | None], cats: list[int | None], t: int, names: tuple) -> dict[str, np.ndarray]:
+    """Shrunk P(category | phase) over `names` from every season but t."""
     out = {}
-    for ph in enso_rain.IOD_PHASES:
+    for ph in names:
         cs = [c for j, (p, c) in enumerate(zip(phases, cats)) if j != t and p == ph and c is not None]
         cnt = np.array([cs.count(c) for c in outlook.CATS], dtype=float)
         out[ph] = outlook._cond(cnt, np.array(float(len(cs))))
     return out
 
 
-def _iod_calls(season: str) -> dict[int, dict]:
-    """{year: NMME's IOD forecast for the season from the latest run out on
-    the issue date, with chances from the IOD calibration refitted without
-    the run's year}."""
+def _nmme_calls(season: str) -> dict[str, dict[int, dict]]:
+    """{"enso"|"iod": {year: NMME's forecast for the season from the latest
+    run out on the issue date}}. Nino 3.4 chances from the published error
+    table (as live); IOD chances from the calibration refitted without the
+    run's year."""
     from app.services.ocean import nmme_record as nr
 
     runs = nr.archive()
     if not runs:
         raise TrackUnavailable("No archived NMME runs.")
-    try:
-        obs, _ = nr._observed("dmi")
-    except nr.RecordUnavailable as exc:
-        raise TrackUnavailable(str(exc)) from exc
-    cals = nr._year_calibrations(nr._raw_forecasts("dmi", runs, obs))
     out = {}
-    for r in nr._season_rows("dmi", season, runs, obs, cals):
-        c = next((x for x in r["calls"] if x["months_before"] == IOD_RUN_MONTHS_BEFORE), None)
-        if c:
-            out[r["year"]] = {"run": c["run"], "value": c["value"], "partial": c["partial"],
-                              "probs": {k: float(v) / 100 for k, v in c["probs"].items()}}
+    for ocean, index in (("enso", "nino34"), ("iod", "dmi")):
+        try:
+            obs, _ = nr._observed(index)
+        except nr.RecordUnavailable as exc:
+            raise TrackUnavailable(str(exc)) from exc
+        cals = nr._year_calibrations(nr._raw_forecasts(index, runs, obs)) if index == "dmi" else None
+        out[ocean] = {}
+        for r in nr._season_rows(index, season, runs, obs, cals):
+            c = next((x for x in r["calls"] if x["months_before"] == NMME_RUN_MONTHS_BEFORE), None)
+            if c:
+                out[ocean][r["year"]] = {"run": c["run"], "value": c["value"],
+                                         "probs": {k: float(v) / 100 for k, v in c["probs"].items()}}
     return out
 
 
 def _summ(rows: list[dict], version: str) -> dict | None:
     """RPSS and hits on a handful of seasons (no 10-season minimum)."""
-    if len(rows) < IOD_MIN_SEASONS:
+    if len(rows) < NMME_MIN_SEASONS:
         return None
     clim = np.array([1 / 3, 1 / 3, 1 / 3])
     r_f = sum(_rps1(r[version], r["obs"]) for r in rows)
@@ -462,18 +470,19 @@ def _summ(rows: list[dict], version: str) -> dict | None:
     return {"n": len(rows), "rpss": round(1 - r_f / r_c, 2) if r_c > 0 else None, "calls": len(calls), "hits": int(hits)}
 
 
-IOD_VERSIONS = ("iod_before", "iod_knowing", "enso_before", "enso_knowing")
+def _mix(probs: dict[str, float], cond: dict[str, np.ndarray], keys: dict[str, str]) -> np.ndarray:
+    return sum(probs[keys[ph]] * cond[ph] for ph in keys)
 
 
-def _iod_build(season: str) -> dict:
+def _nmme_build(season: str) -> dict:
     from app.services.ocean import nmme_record as nr
 
     b = _build(season)
     key = (_key(), nr.data_key(), season)
     with _lock:
-        if key in _iod_cache:
-            return _iod_cache[key]
-    calls = _iod_calls(season)
+        if key in _nmme_cache:
+            return _nmme_cache[key]
+    calls = _nmme_calls(season)
     classes = enso_rain.season_classes(season)
     areas = []
     for a in b["areas"]:
@@ -481,45 +490,54 @@ def _iod_build(season: str) -> dict:
         enso_rows = {r["year"]: r for r in a["rows"]}
         rows = []
         for t, (y, c) in enumerate(zip(a["years"], a["cats"])):
-            if c is None or y not in calls or iph[t] not in enso_rain.IOD_PHASES or y not in enso_rows:
+            if (c is None or y not in calls["iod"] or y not in calls["enso"] or iph[t] not in enso_rain.IOD_PHASES
+                    or y not in enso_rows):
                 continue
-            cond = _cond_loo_iod(iph, a["cats"], t)
-            p = calls[y]["probs"]
+            ci = _cond_loo_by(iph, a["cats"], t, enso_rain.IOD_PHASES)
             e = enso_rows[y]
+            ce = _cond_loo(a["phases"], a["cats"], t)
+            cl = classes.get(y) or {}
             rows.append({
-                "year": y, "obs": c, "iod": iph[t], "dmi": (classes.get(y) or {}).get("dmi"), "enso": e["phase"],
-                "nmme": calls[y],
-                "iod_before": sum(p[_IOD_KEYS[ph]] * cond[ph] for ph in enso_rain.IOD_PHASES),
-                "iod_knowing": cond[iph[t]],
+                "year": y, "obs": c, "iod": iph[t], "dmi": cl.get("dmi"), "enso": e["phase"],
+                "enso_value": cl.get("enso_value"), "nmme": {o: calls[o][y] for o in calls},
+                "enso_nmme": _mix(calls["enso"][y]["probs"], ce, _KEYS["enso"]),
                 "enso_before": e["beforehand"],
                 "enso_knowing": e["knowing"],
+                "iod_nmme": _mix(calls["iod"][y]["probs"], ci, _KEYS["iod"]),
+                "iod_knowing": ci[iph[t]],
             })
         # The whole record, knowing the phase, for scale.
-        full = [{"obs": c, "iod_knowing": _cond_loo_iod(iph, a["cats"], t)[iph[t]]}
+        full = [{"obs": c, "iod_knowing": _cond_loo_by(iph, a["cats"], t, enso_rain.IOD_PHASES)[iph[t]]}
                 for t, c in enumerate(a["cats"]) if c is not None and iph[t] in enso_rain.IOD_PHASES]
-        areas.append({**{k: a[k] for k in ("pcode", "name", "minor")}, "small": a.get("small", False), "rows": rows,
-                      "full": {"iod_knowing": _summ(full, "iod_knowing"), "enso_knowing": summarize(a["rows"], "knowing"),
-                               "first_year": min((y for y, c in zip(a["years"], a["cats"]) if c is not None), default=None)}})
-    out = {"calls": calls, "areas": areas}
+        areas.append({
+            **{k: a[k] for k in ("pcode", "name", "minor")}, "small": a.get("small", False), "rows": rows,
+            "full": {"iod_knowing": _summ(full, "iod_knowing"), "enso_knowing": summarize(a["rows"], "knowing"),
+                     "enso_before": summarize(a["rows"], "beforehand"),
+                     "first_year": min((y for y, c in zip(a["years"], a["cats"]) if c is not None), default=None)},
+        })
+    out = {"areas": areas}
     with _lock:
-        if any(k[:2] != key[:2] for k in _iod_cache):
-            _iod_cache.clear()
-        _iod_cache[key] = out
+        if any(k[:2] != key[:2] for k in _nmme_cache):
+            _nmme_cache.clear()
+        _nmme_cache[key] = out
     return out
 
 
-def iod_record(season: str = "ond", pcode: str = "ET") -> dict:
-    """The rainfall outlook with NMME's IOD odds as they stood a month before
-    the season (the run out on the issue date, chances from the calibration
-    refitted without its year), scored on the few seasons NMME's archive
-    covers, next to knowing the IOD phase and to ENSO on the same seasons.
-    Ethiopia and every region, and one area's seasons."""
-    b = _iod_build(season)
+def _odds(p: dict[str, float]) -> dict[str, int]:
+    return {k: round(v * 100) for k, v in p.items()}
+
+
+def nmme_record(season: str = "ond", pcode: str = "ET") -> dict:
+    """The rainfall outlook with NMME's archived odds as they stood a month
+    before the season, for ENSO (Nino 3.4) and the IOD, scored on the few
+    seasons NMME's archive covers next to the stand-in ENSO odds and to
+    knowing either phase: Ethiopia and every region, and one area's seasons."""
+    b = _nmme_build(season)
     a = next((x for x in b["areas"] if x["pcode"] == pcode), None)
     if a is None:
         raise TrackUnavailable(f"Unknown region '{pcode}'.")
     years = [r["year"] for r in b["areas"][0]["rows"]]
-    run_month = int(enso_rain.SEASON_MONTHS[season][0]) - IOD_RUN_MONTHS_BEFORE
+    run_month = int(enso_rain.SEASON_MONTHS[season][0]) - NMME_RUN_MONTHS_BEFORE
     return {
         "season": season,
         "season_label": enso_rain.SEASON_LABELS[season],
@@ -528,23 +546,27 @@ def iod_record(season: str = "ond", pcode: str = "ET") -> dict:
         "run_month": _MONTHS[(run_month - 1) % 12],
         "first_year": min(years) if years else None,
         "last_year": max(years) if years else None,
-        "min_seasons": IOD_MIN_SEASONS,
+        "min_seasons": NMME_MIN_SEASONS,
+        "enso_threshold": ENSO_THRESHOLD,
         "areas": [
             {"pcode": x["pcode"], "name": x["name"], "small": x["small"], "minor": x["minor"],
-             **{v: _summ(x["rows"], v) for v in IOD_VERSIONS}}
+             **{v: _summ(x["rows"], v) for v in NMME_VERSIONS}}
             for x in b["areas"]
         ],
         "pcode": pcode,
         "name": a["name"],
-        "summary": {v: _summ(a["rows"], v) for v in IOD_VERSIONS},
+        "summary": {v: _summ(a["rows"], v) for v in NMME_VERSIONS},
         "full": a["full"],
         "rows": [
             {
-                "year": r["year"], "obs": r["obs"], "iod": r["iod"], "dmi": None if r["dmi"] is None else round(float(r["dmi"]), 2),
-                "enso": r["enso"], "run": r["nmme"]["run"], "dmi_forecast": r["nmme"]["value"],
-                "iod_odds": {k: round(v * 100) for k, v in r["nmme"]["probs"].items()},
-                **{v: _pct3(r[v]) for v in IOD_VERSIONS},
-                "favoured": {v: _favoured(r[v]) for v in IOD_VERSIONS},
+                "year": r["year"], "obs": r["obs"],
+                "enso": r["enso"], "enso_value": None if r["enso_value"] is None else round(float(r["enso_value"]), 2),
+                "iod": r["iod"], "dmi": None if r["dmi"] is None else round(float(r["dmi"]), 2),
+                "run": r["nmme"]["iod"]["run"],
+                "nino34_forecast": r["nmme"]["enso"]["value"], "enso_odds": _odds(r["nmme"]["enso"]["probs"]),
+                "dmi_forecast": r["nmme"]["iod"]["value"], "iod_odds": _odds(r["nmme"]["iod"]["probs"]),
+                **{v: _pct3(r[v]) for v in NMME_VERSIONS},
+                "favoured": {v: _favoured(r[v]) for v in NMME_VERSIONS},
             }
             for r in a["rows"]
         ],

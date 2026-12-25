@@ -272,23 +272,33 @@ season itself is left out of the odds). Scored twice: knowing the season's ENSO 
 the skill the ENSO & Rainfall tab reports) and with only the ENSO odds known a month before the
 season. NMME's archived forecasts only go back to 2018, so those odds come from a stand-in: a regression of the
 season's Niño-3.4 on the latest ONI and its 3-month change (every other year since 1951), with
-normal errors. NMME usually does better, so the real skill lies between the two scores. Shows the
+normal errors (how NMME's own ENSO odds compare on the seasons since 2018 is scored below). Shows the
 RPSS, how often the favoured category (40 % or more) came, how often below-normal warnings came true,
 a season-by-season strip, RPSS maps and a reliability table. For Kiremt over Ethiopia: RPSS +7 % with
 the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
 times.
 
-The same tab scores the outlook driven by the **Indian Ocean Dipole** with NMME's archived IOD odds
-(`GET /api/rainfall/track-record/iod?season=&region=`; `track_record.iod_record`): for each season since
-2018, the IOD odds from the latest NMME run out on the issue date (the August run for the Bega, out by
-1 September), its chances from the IOD calibration refitted without that year, mixed with P(category |
-IOD phase) left-one-out, next to knowing the IOD phase and to ENSO (odds a month before, and knowing the
-phase) on the same seasons, for Ethiopia and each region, with the whole record knowing the phase for
-scale. Only about eight seasons per season, so it is flagged as indicative. For the Bega over Ethiopia
-(2018–2025): +17 % with NMME's IOD odds against +2 % with the ENSO odds; Somali +40 % against +24 %.
-Knowing the IOD phase, the whole Bega record since 1981 scores only +2 % over Ethiopia (+19 % in Somali),
-so the recent seasons, with the strong positive IODs of 2019 and 2023, flatter it. The track-record CSV
-carries these columns (`nmme_run`, `nmme_iod_pct_*`, `iod_odds_pct_*`, …) from 2018.
+The same tab scores the outlook with **NMME's archived odds** on the seasons since 2018
+(`GET /api/rainfall/track-record/nmme?season=&region=`; `track_record.nmme_record`): for each season,
+the odds from the latest NMME run out on the issue date (the April run for the Kiremt, out by 1 May;
+the August run for the Bega, out by 1 September), mixed with P(category | phase) left-one-out. Two
+oceans, one toggle (opening on the one the live outlook uses): ENSO with NMME's Niño 3.4 odds (the
+published error table, as live), next to the stand-in ENSO odds and to knowing the ENSO phase; and the
+Indian Ocean Dipole with its IOD odds (the IOD calibration refitted without that year), next to knowing
+the IOD phase. Ethiopia and each region, with the whole record for scale. Only about eight seasons per
+season, so it is flagged as indicative. What it shows for Ethiopia:
+- **Kiremt (2018–2026):** NMME's ENSO odds −2 % against −11 % with the stand-in, better in 13 of 14
+  regions (Afar +51 % against +24 %). The stand-in's spring-barrier weakness shows here; even knowing the
+  phase scores only −11 % on these seasons, against +22 % over the whole record.
+- **Bega (2018–2025):** NMME's IOD odds +17 % against −3 % with its ENSO odds and +2 % with the stand-in
+  (Somali +40 %). NMME expected La Niña for 2024 (Niño 3.4 came −0.3 °C) and 2025 (−0.6 °C, but too
+  short-lived to count as a La Niña episode). Knowing the IOD phase, the whole Bega record since 1981
+  scores only +2 % over Ethiopia (+19 % in Somali), so the strong positive IODs of 2019 and 2023 flatter
+  the recent seasons.
+- **Belg (2019–2026):** NMME's ENSO odds +8 % against +6 % with the stand-in.
+
+The track-record CSV carries these columns (`nmme_run`, `nmme_enso_pct_*`, `enso_nmme_odds_pct_*`,
+`nmme_iod_pct_*`, `iod_odds_pct_*`, …) from 2018. `/track-record/iod`, its first name, still answers.
 
 **NMME ocean-forecast record** (Track record tab, "NMME ocean forecasts"; `GET /api/drivers/nmme-record?index=&season=`;
 `app/services/ocean/nmme_record.py`) — how NMME's own forecasts of the IOD (DMI) and Niño 3.4 compared

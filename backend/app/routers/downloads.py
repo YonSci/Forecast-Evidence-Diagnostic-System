@@ -136,7 +136,7 @@ DATASETS = [
         "title": "Outlook track record, season by season",
         "description": "Every past season since 1981 for Ethiopia or a region: the ENSO odds a month before, the "
                        "outlook's chances of each category (both versions), the favoured category and what fell; from "
-                       "2018, also NMME's IOD odds a month before and the IOD-driven outlook's chances.",
+                       "2018, also NMME's ENSO and IOD odds a month before and the outlook's chances with each.",
         "page": "/dashboard/track-record",
         "params": {"season": "belg, kiremt (default) or ond", "region": "region pcode, or ET (default)"},
     },
@@ -717,16 +717,23 @@ def dry_spells_regions_csv(season: Season | None = Query(None), year: int | None
 # --- Track record ---------------------------------------------------------------------
 
 
-_IOD_COLS = ["nmme_run", "nmme_dmi_forecast", "nmme_iod_pct_negative", "nmme_iod_pct_neutral", "nmme_iod_pct_positive",
-             "iod_dmi_observed", "iod_phase", *[f"iod_odds_pct_{c}" for c in ("below", "near", "above")], "favoured_iod_odds"]
+_NMME_COLS = ["nmme_run",
+              "nmme_nino34_forecast", "nmme_enso_pct_la_nina", "nmme_enso_pct_neutral", "nmme_enso_pct_el_nino",
+              "enso_value_observed", *[f"enso_nmme_odds_pct_{c}" for c in ("below", "near", "above")], "favoured_enso_nmme_odds",
+              "nmme_dmi_forecast", "nmme_iod_pct_negative", "nmme_iod_pct_neutral", "nmme_iod_pct_positive",
+              "iod_dmi_observed", "iod_phase", *[f"iod_odds_pct_{c}" for c in ("below", "near", "above")], "favoured_iod_odds"]
 
 
-def _iod_cells(r: dict | None) -> list:
+def _nmme_cells(r: dict | None) -> list:
     if not r:
-        return [None] * len(_IOD_COLS)
-    return [r["run"], r["dmi_forecast"], *[_get(r, "iod_odds", k) for k in ("negative", "neutral", "positive")],
-            r.get("dmi"), r.get("iod"), *[_get(r, "iod_before", c) for c in ("below", "near", "above")],
-            csvout.category(_get(r, "favoured", "iod_before"))]
+        return [None] * len(_NMME_COLS)
+    cats = ("below", "near", "above")
+    return [r["run"],
+            r["nino34_forecast"], *[_get(r, "enso_odds", k) for k in ("la_nina", "neutral", "el_nino")],
+            r.get("enso_value"), *[_get(r, "enso_nmme", c) for c in cats], csvout.category(_get(r, "favoured", "enso_nmme")),
+            r["dmi_forecast"], *[_get(r, "iod_odds", k) for k in ("negative", "neutral", "positive")],
+            r.get("dmi"), r.get("iod"), *[_get(r, "iod_nmme", c) for c in cats],
+            csvout.category(_get(r, "favoured", "iod_nmme"))]
 
 
 @router.get("/track-record.csv", response_class=Response)
@@ -737,22 +744,22 @@ def track_record_csv(season: Season = Query("kiremt"), region: str = Query("ET")
     cols = ["year", "enso_phase", "oni", "oni_season", "outlook_issued",
             "enso_odds_el_nino", "enso_odds_neutral", "enso_odds_la_nina",
             *[f"beforehand_pct_{c}" for c in cats], *[f"knowing_pct_{c}" for c in cats],
-            "favoured_beforehand", "favoured_knowing", "observed", *_IOD_COLS]
+            "favoured_beforehand", "favoured_knowing", "observed", *_NMME_COLS]
     try:
-        iod = rain_routes.outlook_track_record_iod(season=season, region=region)
+        nm = rain_routes.outlook_track_record_nmme(season=season, region=region)
     except HTTPException:
-        iod = {}
-    iod_rows = {r["year"]: r for r in iod.get("rows", [])}
+        nm = {}
+    nm_rows = {r["year"]: r for r in nm.get("rows", [])}
     rows = [[
         r["year"], r.get("phase"), r.get("oni"), r.get("oni_season"), r.get("issued"),
         _get(r, "enso_odds", "el_nino"), _get(r, "enso_odds", "neutral"), _get(r, "enso_odds", "la_nina"),
         *[_get(r, "beforehand", c) for c in cats], *[_get(r, "knowing", c) for c in cats],
         csvout.category(_get(r, "favoured", "beforehand")), csvout.category(_get(r, "favoured", "knowing")),
         csvout.category(r.get("obs")),
-        *_iod_cells(iod_rows.get(r["year"])),
+        *_nmme_cells(nm_rows.get(r["year"])),
     ] for r in a["rows"]]
     sb, sk = _get(a, "summary", "beforehand") or {}, _get(a, "summary", "knowing") or {}
-    si = _get(iod, "summary", "iod_before") or {}
+    se, si = _get(nm, "summary", "enso_nmme") or {}, _get(nm, "summary", "iod_nmme") or {}
     notes = _notes(
         "track-record",
         f"{a['name']}, {a['season_label']}, every season since 1981 (each scored leaving that season out).",
@@ -760,12 +767,13 @@ def track_record_csv(season: Season = Query("kiremt"), region: str = Query("ET")
         f"season had. A category is favoured when its chance is at least {a['likely_min_pct']}%.",
         f"Scores: beforehand RPSS {sb.get('rpss')}, {sb.get('hits')} hits in {sb.get('calls')} calls; knowing RPSS "
         f"{sk.get('rpss')}, {sk.get('hits')} hits in {sk.get('calls')} calls.",
-        "iod_*: from 2018, the outlook driven by the Indian Ocean Dipole with NMME's IOD odds from the latest run out "
-        "on the issue date (nmme_run; chances from the IOD calibration refitted without that year), next to the "
-        f"season's observed DMI and IOD phase. Only a handful of seasons, so indicative: RPSS {si.get('rpss')}, "
-        f"{si.get('hits')} hits in {si.get('calls')} calls.",
-        "Source: CHIRPS v2.0 seasonal rainfall; ENSO odds from NOAA's ONI history; IOD forecasts from NOAA CPC NMME.",
-        blank="Blank favoured_* cells: no category reached that chance. Blank iod_* cells: before NMME's archive (2018).",
+        "nmme_*, enso_nmme_*, iod_*: from 2018, the outlook with NMME's odds from the latest run out on the issue date "
+        "(nmme_run), driven by ENSO with its Nino 3.4 odds (published error table) and by the Indian Ocean Dipole with "
+        "its IOD odds (calibration refitted without that year), next to the season's observed Nino 3.4 value, DMI and "
+        f"IOD phase. Only a handful of seasons, so indicative: ENSO RPSS {se.get('rpss')} ({se.get('hits')} hits in "
+        f"{se.get('calls')} calls), IOD RPSS {si.get('rpss')} ({si.get('hits')} hits in {si.get('calls')} calls).",
+        "Source: CHIRPS v2.0 seasonal rainfall; ENSO odds from NOAA's ONI history; NMME forecasts from NOAA CPC.",
+        blank="Blank favoured_* cells: no category reached that chance. Blank nmme_*, enso_nmme_* and iod_* cells: before NMME's archive (2018).",
         page_query=f"?season={season}" + (f"&region={region}" if region != "ET" else ""),
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), f"track-record-{season}-{region}.csv")

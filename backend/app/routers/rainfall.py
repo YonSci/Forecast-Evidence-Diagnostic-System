@@ -396,20 +396,25 @@ def outlook_track_record_area(
     except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable) as exc:
         raise _unavailable(exc) from exc
 
-@router.get("/track-record/iod")
-def outlook_track_record_iod(
+@router.get("/track-record/nmme")
+def outlook_track_record_nmme(
     season: Season = Query("ond"),
     region: str = Query("ET", description="Region pcode, or ET for Ethiopia"),
 ) -> dict:
-    """The rainfall outlook with NMME's archived IOD odds as they stood a
-    month before the season (2018 on, chances calibrated without the year),
-    next to knowing the IOD phase and to ENSO on the same seasons: Ethiopia
-    and every region, and the chosen area season by season. Only a handful
-    of seasons, so indicative."""
+    """The rainfall outlook with NMME's archived odds as they stood a month
+    before the season (2018 on): driven by ENSO with NMME's Nino 3.4 odds
+    and by the IOD with its IOD odds (calibrated without the year), next to
+    the stand-in ENSO odds and to knowing either phase, on the same seasons:
+    Ethiopia and every region, and the chosen area season by season. Only a
+    handful of seasons, so indicative."""
     try:
-        return track_record.iod_record(season, region)
+        return track_record.nmme_record(season, region)
     except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable) as exc:
         raise _unavailable(exc) from exc
+
+
+# The first name of /track-record/nmme, when it scored the IOD alone.
+router.add_api_route("/track-record/iod", outlook_track_record_nmme, methods=["GET"], include_in_schema=False)
 
 
 # --- Regional bulletin -------------------------------------------------------
