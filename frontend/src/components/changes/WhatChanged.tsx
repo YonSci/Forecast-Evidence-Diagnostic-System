@@ -4,6 +4,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { months, useLang, useT } from "../../i18n";
 import type { Messages } from "../../i18n/en";
 import { signed } from "../../lib/oceanFormat";
+import { monthLabel } from "../../api/outlook";
 
 const FETCH_OPTS = { retryUnavailable: true };
 const MARK: Record<ChangeDirection, string> = { worse: "▲", better: "✓", news: "●" };
@@ -34,6 +35,7 @@ function Strip({ c }: { c: Changes }) {
   const e = c.ethiopia;
   const dr = "month" in c.drought ? c.drought : null;
   const enso = c.enso;
+  const iod = c.iod;
   const rainWas = e.rain
     ? [e.rain.category.now != null ? category(m, e.rain.category.now) : null, dekadEarlier(m, e.rain.pct_of_normal)].filter(Boolean).join(m.semi)
     : undefined;
@@ -59,6 +61,13 @@ function Strip({ c }: { c: Changes }) {
               : `${m.phase(enso.phase, null)}${enso.stage_label ? `${m.comma}${m.stage(enso.stage_label)}` : ""}`
           }
           was={m.chOni(signed(enso.oni.value, 1), enso.oni_before ? signed(enso.oni_before.value, 1) : null, enso.oni_before ? short(enso.oni_before.season) : null)}
+        />
+      )}
+      {iod && (
+        <Cell
+          k={m.chIod(monthLabel(iod.dmi.month))}
+          v={m.chIodPhase(iod.event?.phase ?? iod.phase, iod.event ? monthLabel(iod.event.start, true).split(" ")[0] : null)}
+          was={m.chDmi(signed(iod.dmi.value, 2), iod.dmi_before ? signed(iod.dmi_before.value, 2) : null, iod.dmi_before ? monthLabel(iod.dmi_before.month).split(" ")[0] : null)}
         />
       )}
     </div>
@@ -95,7 +104,7 @@ function Item({ i }: { i: ChangeItem }) {
 /**
  * What moved since the previous dekad, for Ethiopia and each region: rain
  * so far changing tercile, the rains starting, dry spells, drought (month
- * on month) and ENSO news. On the home page and in the briefing.
+ * on month) and ENSO and IOD news. On the home page and in the briefing.
  */
 export function WhatChanged({ place }: { place: "home" | "briefing" }) {
   const { data: c, error, waiting } = useFetch<Changes>("/api/changes", undefined, FETCH_OPTS);

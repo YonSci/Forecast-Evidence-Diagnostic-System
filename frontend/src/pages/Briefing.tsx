@@ -8,6 +8,8 @@ import { OutlookProbabilities } from "../components/outlook/OutlookProbabilities
 import { TercileBar, TercileLegend } from "../components/outlook/RainfallOutlook";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { WhatChanged } from "../components/changes/WhatChanged";
+import { IodBar, IodLegend } from "../components/outlook/IodOutlook";
+import type { Changes } from "../api/changes";
 import { LangToggle } from "../components/ui/LangToggle";
 import type { RainOutlookSummary, RainSeason } from "../api/rainfall";
 import { combineEthiopia, likelyText, nmmeWeights } from "../lib/rainOutlook";
@@ -46,10 +48,50 @@ function RainOdds({ season }: { season: RainSeason }) {
 }
 
 
+const CHANGES_OPTS = { retryUnavailable: true };
+
+/** The IOD now (latest DMI, the event under way) and NMME's IOD odds for the coming seasons. */
+function IodSection({ out }: { out: EnsoOutlook | null }) {
+  const m = useT();
+  const c = useFetch<Changes>("/api/changes", undefined, CHANGES_OPTS);
+  const iod = c.data?.iod;
+  const seasons = (out?.ethiopia_seasons ?? []).filter((s) => s.iod_probs);
+  if (!iod && !seasons.length) return null;
+  const month = (ym: string) => monthLabel(ym);
+  return (
+    <section className="briefing-section briefing-iod">
+      <h2>{m.briefIod}</h2>
+      {iod && (
+        <p className="briefing-note">
+          {m.briefIodNow(signed(iod.dmi.value, 2), month(iod.dmi.month), iod.event ? null : iod.phase)}
+          {iod.event && <> {m.briefIodEvent(iod.event.phase, month(iod.event.start), signed(iod.event.peak, 2), month(iod.event.peak_month))}</>}
+        </p>
+      )}
+      {out && seasons.length > 0 && (
+        <div className="briefing-rain">
+          <div className="briefing-note">{m.briefIodOdds(month(out.run))}</div>
+          {seasons.map((s) => (
+            <div className="briefing-rain-row" key={`${s.season}${s.year}`}>
+              <div>
+                <b>{m.seasonName(s.label)}{"\u00a0"}{s.year}</b>
+                <span className="hint"> · DMI{"\u00a0"}{signed(s.dmi ?? 0, 1)}{"\u00a0"}°C</span>
+              </div>
+              <IodBar probs={s.iod_probs!} compact name={m.iodPhase} />
+            </div>
+          ))}
+          <IodLegend name={m.iodPhase} />
+        </div>
+      )}
+      <p className="hint">{m.briefIodNote}</p>
+    </section>
+  );
+}
+
 /**
  * One-page ENSO briefing for Ethiopia: current state and stage, NOAA's
  * alert, what the models expect for the coming seasons and what those
- * phases have meant for rainfall, plus the ocean-atmosphere checks. Built
+ * phases have meant for rainfall, plus the ocean-atmosphere checks and the
+ * Indian Ocean Dipole. Built
  * from the same live endpoints as the dashboard; print or save as PDF.
  */
 export function Briefing() {
@@ -67,7 +109,7 @@ export function Briefing() {
     <main className="briefing">
       <div className="briefing-bar no-print">
         <Link to="/dashboard/enso-outlook" className="back-link">{m.briefBack}</Link>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
           <LangToggle />
           <ThemeToggle />
           <button type="button" className="btn" onClick={() => window.print()} disabled={loading}>
@@ -144,6 +186,8 @@ export function Briefing() {
           <p className="hint">{out.error ?? m.loading}</p>
         )}
       </section>
+
+      <IodSection out={out.data} />
 
       <footer className="briefing-foot">{m.briefFoot(today())}</footer>
     </main>

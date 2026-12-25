@@ -28,6 +28,11 @@ const NOAA: Record<string, string> = {
   "Not Active": "ንቁ አይደለም",
 };
 
+const IOD: Record<string, string> = { positive: "አዎንታዊ", negative: "አሉታዊ", neutral: "ገለልተኛ" };
+const sign2 = (v: number | undefined) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}`);
+const EN_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11" -> "ኖቬምበር 2026". */
+const ym = (s: string | undefined) => (s ? months(`${EN_ABBR[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}`, "am") : "—");
 const sign = (v: number | undefined) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}`);
 const was = (b: number | undefined) => `ከአሥር ቀን በፊት ${b}% ነበር።`;
 
@@ -84,6 +89,31 @@ function item(i: ChangeItem): { title: string; text: string } | null {
           `ONI በ${i.season} ${sign(i.now)} °C ሆኗል፤ በ${i.previous_season} ${sign(i.before)} °C ነበር።` +
           (i.stage_label ? ` ደረጃ፦ ${STAGE[i.stage_label] ?? i.stage_label}።` : ""),
       };
+    case "dmi":
+      return {
+        title: `አዲስ የDMI ወር፦ ${ym(i.month)}`,
+        text:
+          `DMI በ${ym(i.month)} ${sign2(i.now)} °C ሆኗል፤ በ${ym(i.previous_month)} ${sign2(i.before)} °C ነበር።` +
+          (i.event ? ` ከ${ym(i.event.start)} ጀምሮ ${IOD[i.event.phase]} IOD ላይ ነው።` : ""),
+      };
+    case "iod_start":
+      return {
+        title: `${IOD[i.phase ?? ""] ?? ""} IOD ጀምሯል`,
+        text: `DMI ከ${ym(i.month)} ጀምሮ ለሁለት ተከታታይ ወራት ${i.phase === "positive" ? "+0.4 °C ወይም ከዚያ በላይ" : "−0.4 °C ወይም ከዚያ በታች"} ሆኗል።`,
+      };
+    case "iod_end":
+      return {
+        title: `${IOD[i.phase ?? ""] ?? ""} IOD አብቅቷል`,
+        text: `DMI በ${ym(i.month)} ወደ ±0.4 °C ውስጥ ተመልሷል፤ ከፍተኛው በ${ym(i.peak_month)} ${sign2(i.peak)} °C ነበር።`,
+      };
+    case "iod_odds": {
+      const [sname, syear] = (i.season_name ?? "").split(" ");
+      const up = (i.now ?? 0) > (i.before ?? 0);
+      return {
+        title: `NMME፦ ለ${SEASON[sname] ?? sname} ${syear} ${IOD[i.phase ?? ""] ?? ""} IOD የመሆን ዕድል ወደ ${i.now}% ${up ? "ከፍ አለ" : "ዝቅ አለ"}`,
+        text: `በ${ym(i.previous_run)} ሩጫ ${i.before}% ነበር፤ የNMME አማካይ DMI ${sign2(i.dmi)} °C (ከአንድ ሩጫ በፊት ${sign2(i.dmi_before)} °C)።`,
+      };
+    }
     case "noaa": {
       const d = i.issued ? new Date(`${i.issued}T00:00:00Z`) : null;
       return {
@@ -242,13 +272,16 @@ export const am: Messages = {
   chInMonth: (p, month) => `በ${months(month, "am")} ${p}`,
   chEnso: (season) => `ኤንሶ፣ ${season}`,
   chOni: (v, before, prevSeason) => `ONI ${v} °C${before != null ? `፤ በ${prevSeason} ${before}` : ""}`,
+  chIod: (month) => `IOD፣ ${months(month, "am")}`,
+  chIodPhase: (phase, since) => `${IOD[phase] ?? phase} IOD${since ? ` ከ${months(since, "am")} ጀምሮ` : ""}`,
+  chDmi: (v, before, prevMonth) => `DMI ${v} °C${before != null ? `፤ በ${months(prevMonth ?? "", "am")} ${before}` : ""}`,
   worse: "የባሰ",
   better: "የተሻለ",
   news: "ዜና",
   chNone: "ካለፈው አሥር ቀን ወዲህ ገደቡን ያለፈ አካባቢ የለም።",
   chMore: (n) => `እና ${n} ሌሎች አነስተኛ ለውጦች። `,
   chRules: (r) =>
-    `የሚዘረዘሩት፦ እስካሁን የዘነበው ወደ ሌላ የ1991–2020 ሲሶ ሲገባ (ከወቅቱ ${r.min_dekads}ኛ አሥር ቀን ጀምሮ)፣ ዝናቡ ከመጀመሪያ አካባቢው ከግማሽ በላይ ወይም በ${r.onset_step} ነጥብ ተጨማሪ ላይ ሲጀምር፣ ዝናብ ከጀመረበት አካባቢ በደረቅ ጊዜ ውስጥ ያለው ድርሻ ${r.spell_share_pct}%ን ሲያልፍ ወይም በ${r.spell_step} ነጥብ ሲለወጥ፣ በድርቅ ውስጥ ያለው አካባቢ (SPI-3 ≤ −1) ግማሹን ሲያልፍ ወይም በ${r.drought_step} ነጥብ ሲለወጥ፣ ወይም አዲስ የONI ወቅት ወይም የNOAA ማስጠንቀቂያ ሲወጣ ነው። ሁለቱም ወገኖች የዛሬውን መረጃ ይጠቀማሉ። `,
+    `የሚዘረዘሩት፦ እስካሁን የዘነበው ወደ ሌላ የ1991–2020 ሲሶ ሲገባ (ከወቅቱ ${r.min_dekads}ኛ አሥር ቀን ጀምሮ)፣ ዝናቡ ከመጀመሪያ አካባቢው ከግማሽ በላይ ወይም በ${r.onset_step} ነጥብ ተጨማሪ ላይ ሲጀምር፣ ዝናብ ከጀመረበት አካባቢ በደረቅ ጊዜ ውስጥ ያለው ድርሻ ${r.spell_share_pct}%ን ሲያልፍ ወይም በ${r.spell_step} ነጥብ ሲለወጥ፣ በድርቅ ውስጥ ያለው አካባቢ (SPI-3 ≤ −1) ግማሹን ሲያልፍ ወይም በ${r.drought_step} ነጥብ ሲለወጥ፣ አዲስ የONI ወቅት፣ የNOAA ማስጠንቀቂያ ወይም የDMI ወር ሲወጣ፣ አዎንታዊ ወይም አሉታዊ IOD ሲጀምር ወይም ሲያበቃ፣ ወይም NMME ለሚመጣ ወቅት የሰጠው የIOD ዕድል ከቀደመው ሩጫ በ${r.iod_odds_step} ነጥብ ሲለወጥ ነው። ሁለቱም ወገኖች የዛሬውን መረጃ ይጠቀማሉ። `,
   allAlerts: "ሁሉም ማስጠንቀቂያዎች",
   periodNew: "አዲስ",
   periodVs: (a, b) => `${months(a, "am")} ከ${months(b, "am")} ጋር`,
@@ -256,13 +289,21 @@ export const am: Messages = {
   // Briefing
   briefBack: "← የኤንሶ ትንበያ",
   briefPrint: "አትም / እንደ PDF አስቀምጥ",
-  briefKicker: "የኤንሶ መግለጫ · ኢትዮጵያ",
+  briefKicker: "የኤንሶና የIOD መግለጫ · ኢትዮጵያ",
   briefStatus: "የኤል ኒኞ / ላ ኒና ሁኔታ",
   briefNow: "አሁን",
   briefOcean: "ውቅያኖስና ከባቢ አየር",
   briefOutlook: "ለኢትዮጵያ ወቅቶች ትንበያ",
+  briefIod: "የሕንድ ውቅያኖስ ዳይፖል (IOD)",
+  briefIodNow: (dmi, month, phase) =>
+    `DMI በ${months(month, "am")} ${dmi} °C${phase == null ? "" : `፦ ${phase === "neutral" ? "በ±0.4 °C ውስጥ፣ ገለልተኛ IOD" : `${IOD[phase] ?? phase} IOD`}`}።`,
+  briefIodEvent: (phase, start, peak, peakMonth) =>
+    `ከ${months(start, "am")} ጀምሮ ${IOD[phase] ?? phase} IOD ላይ ነው፤ እስካሁን ከፍተኛው በ${months(peakMonth, "am")} ${peak} °C ነበር።`,
+  briefIodOdds: (run) => `NMME ለሚመጡት ወቅቶች የሰጠው የአሉታዊ፣ ገለልተኛ ወይም አዎንታዊ IOD ዕድል (የ${months(run, "am")} ሩጫ)፦`,
+  briefIodNote:
+    "IOD በይበልጥ የሚመለከተው የደቡብና ደቡብ ምሥራቅ የበጋ (ኦክቶበር–ዲሴምበር) ዝናብን ነው፤ አዎንታዊ IOD እርጥብ፣ አሉታዊ IOD ደግሞ ደረቅ በጋ የማምጣት ዝንባሌ አለው።",
   briefFoot: (today) =>
-    `ኤንሶ የደረቅ ወይም የእርጥብ ወቅት ዕድልን እንጂ ውጤቱን አይወስንም፤ የአካባቢ ሁኔታዎች ከኢትዮጵያ አማካይ ሊለዩ ይችላሉ። ከኢትዮጵያ ሜቲዎሮሎጂ ኢንስቲትዩትና ከICPAC ይፋዊ ትንበያዎች ጋር አብረው ይጠቀሙ። ምንጮች፦ NOAA CPC (ONI፣ ሳምንታዊ ኒኞ 3.4፣ የኤንሶ ውይይት፣ SOI፣ OLR፣ የንግድ ነፋሳት፣ የሙቀት ክምችት፣ NMME)፣ CHIRPS v2.0 ዝናብ። በውቅያኖስ ትንበያ ማስረጃና ምርመራ ሥርዓት ከቀጥታ መረጃ በ${today} የተዘጋጀ።`,
+    `ኤንሶ የደረቅ ወይም የእርጥብ ወቅት ዕድልን እንጂ ውጤቱን አይወስንም፤ የአካባቢ ሁኔታዎች ከኢትዮጵያ አማካይ ሊለዩ ይችላሉ። ከኢትዮጵያ ሜቲዎሮሎጂ ኢንስቲትዩትና ከICPAC ይፋዊ ትንበያዎች ጋር አብረው ይጠቀሙ። ምንጮች፦ NOAA CPC (ONI፣ ሳምንታዊ ኒኞ 3.4፣ DMI፣ የኤንሶ ውይይት፣ SOI፣ OLR፣ የንግድ ነፋሳት፣ የሙቀት ክምችት፣ NMME)፣ CHIRPS v2.0 ዝናብ። በውቅያኖስ ትንበያ ማስረጃና ምርመራ ሥርዓት ከቀጥታ መረጃ በ${today} የተዘጋጀ።`,
   phase_neutral: "ገለልተኛ ኤንሶ",
   phase: (phase, strength) => `${strength ? (STRENGTH[strength] ?? strength) + " " : ""}${PHASE[phase] ?? phase}`,
   stage: (label) => STAGE[label] ?? label,

@@ -133,7 +133,8 @@ or above-normal Belg, Kiremt or Bega at every CHIRPS cell: Σ P(phase) × how of
 category came in past seasons of that phase, shrunk towards 1/3 with the weight of 3 seasons.
 The odds can be changed by hand, and a leave-one-out hindcast (RPSS, an upper bound since it
 knows the phase) shows where the method has worked: well for Kiremt, little for Belg and Bega.
-The tab links to a printable one-page **ENSO briefing** (`/briefing`).
+The tab links to a printable one-page **ENSO & IOD briefing** (`/briefing`), which also gives the
+latest DMI, the IOD event under way and NMME's IOD odds for the coming Ethiopian seasons.
 An **Indian Ocean Dipole** section gives NMME's chance of a positive, neutral or negative IOD
 (DMI beyond ±0.4 °C) for each 3-month season and the coming Ethiopian seasons, by the same
 method, with a width calibrated on CPC's 105 archived NMME runs from April 2018 to December 2026
@@ -436,8 +437,11 @@ each region: rain so far moving into another third of 1991–2020 (from the seas
 the rains starting over half the onset area, or 15 points more of it (both sides as the data out
 then showed it, since a start is only confirmed by the dekads after it); the started area in a dry
 spell crossing a third or moving 20 points; the area in drought (SPI-3 ≤ −1) crossing half or
-moving 20 points, month on month; and a new ONI season or NOAA alert since the previous dekad was
-out. Ethiopia's numbers both times, then the items ranked worse first, then better, then news, each
+moving 20 points, month on month; a new ONI season or NOAA alert since the previous dekad was
+out; and for the Indian Ocean a new DMI month, an IOD event beginning or ending (dated when the
+month that confirms it was out), and NMME's chance of a positive or negative IOD for a coming
+Ethiopian season moving 15 points or more from the run before (the earlier run's odds worked out
+again from the archive, with today's calibration). Ethiopia's numbers both times, then the items ranked worse first, then better, then news, each
 labelled with what it compares ("1–10 Dec vs 21–30 Nov", "Nov vs Oct"). Like the alerts, nothing is
 stored: both sides are worked out from today's data.
 

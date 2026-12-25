@@ -9,7 +9,12 @@ against the month before) and ENSO news since the previous dekad was out.
     confirmed by the rain of the dekads after it);
   * dry spells: share of the started area in a dry spell;
   * drought: share of the area at SPI-3 -1 or below;
-  * ENSO: a new ONI season or NOAA alert since the previous dekad was out.
+  * ENSO: a new ONI season or NOAA alert since the previous dekad was out;
+  * the Indian Ocean Dipole: a new month of the DMI, a positive or negative
+    IOD beginning or ending (the alerts' rule), and NMME's IOD odds for a
+    coming Ethiopian season moving by IOD_ODDS_STEP points or more from the
+    run before (a run counts as out on the IOD_RUN_DAY of its month, when
+    CPC has published it).
 
 Nothing is stored: both sides are worked out from today's data, so a
 dekad that was preliminary then and final now is compared at its final
@@ -35,6 +40,8 @@ ONSET_STEP = 15  # percentage points of the onset area newly started
 SPELL_STEP = 20  # points of the started area going into (or out of) a dry spell
 DROUGHT_STEP = 20  # points of the area in drought
 MAX_ITEMS = 12
+IOD_ODDS_STEP = 15  # points of chance for a positive or negative IOD, run on run
+IOD_RUN_DAY = 10  # CPC publishes the NMME run around the 8th-10th
 _CAT = {-1: "the driest third", 0: "near normal", 1: "the wettest third"}
 _RANK = {"worse": 0, "better": 1, "news": 2}
 
@@ -331,6 +338,136 @@ def enso_part(ev: dict, since: date) -> tuple[dict, list[dict]]:
     return out, items
 
 
+def _iod_phase(v: float) -> str:
+    t = alerts.IOD_THRESHOLD
+    return "positive" if v >= t else "negative" if v <= -t else "neutral"
+
+
+def _season_dmi(run: str, dmi: list[float | None], season: str, year: int) -> tuple[float, float] | None:
+    """A run's mean DMI over an Ethiopian season and its mean lead, if at
+    least 3 of the season's months (all, if fewer) are in its range, as in
+    the live outlook."""
+    from app.services.ocean.enso_events import SEASONS
+
+    ry, rm = (int(x) for x in run.split("-"))
+    r0 = ry * 12 + rm - 1
+    f = {r0 + k: v for k, v in enumerate(dmi) if v is not None}
+    wanted = [year * 12 + m - 1 for m in SEASONS[season]["months"]]
+    have = [m for m in wanted if m in f]
+    if len(have) < min(3, len(wanted)) or wanted[0] < r0:
+        return None
+    return float(np.mean([f[m] for m in have])), float(np.mean([m - r0 for m in have]))
+
+
+def iod_odds_items(nm: dict, prev_run: str | None, prev_dmi: list[float | None] | None, since: date) -> list[dict]:
+    """NMME's chance of a positive or negative IOD for a coming Ethiopian
+    season moving by IOD_ODDS_STEP points or more since the run before, once
+    the new run is out (its IOD_RUN_DAY) on or after `since`."""
+    from app.services.ocean import nmme_outlook as no
+
+    run = nm.get("run")
+    if not run or not prev_run or not prev_dmi:
+        return []
+    y, m = (int(x) for x in run.split("-"))
+    if date(y, m, IOD_RUN_DAY) < since:
+        return []
+    items = []
+    for e in nm.get("ethiopia_seasons") or []:
+        now = e.get("iod_probs")
+        old = _season_dmi(prev_run, prev_dmi, e["season"], e["year"])
+        if not now or old is None:
+            continue
+        before = no.iod_category_probs(old[0], no._iod_error_sd(old[1], prev_run, old[0]))
+        moves = {k: now[k] - before[k] for k in ("positive", "negative")}
+        k = max(moves, key=lambda c: abs(moves[c]))
+        if abs(moves[k]) < IOD_ODDS_STEP:
+            continue
+        name = f"{e['label']} {e['year']}"
+        up = moves[k] > 0
+        others = ", ".join(f"{c} {now[c]}%" for c in ("positive", "neutral", "negative") if c != k)
+        items.append(_item(
+            "iod", "news", abs(moves[k]),
+            f"NMME: chance of a {k} IOD for {name} {'up' if up else 'down'} to {now[k]}%",
+            f"From {before[k]}% in the {_month_label(prev_run)} run; now {others}. NMME-mean DMI "
+            f"{alerts._dmi(e['dmi'])} °C, against {alerts._dmi(old[0])} °C a run earlier.",
+            "/dashboard/enso-outlook#outlook-iod",
+            kind="iod_odds", phase=k, season=e["season"], season_name=name, now=now[k], before=before[k],
+            run=run, previous_run=prev_run, dmi=e["dmi"], dmi_before=round(old[0], 2),
+        ))
+    return items
+
+
+def iod_part(months: list[str], dmi: list[float | None], since: date, nm: dict | None = None,
+             prev_run: str | None = None, prev_dmi: list[float | None] | None = None) -> tuple[dict, list[dict]]:
+    """The latest monthly DMI and the month before, the IOD event under way,
+    and news out since `since`: a new DMI month, an IOD beginning or ending,
+    NMME's IOD odds moving."""
+    vals = [(mo, v) for mo, v in zip(months, dmi) if v is not None]
+    if not vals:
+        raise ValueError("no DMI months")
+    (m_now, v_now) = vals[-1]
+    before = vals[-2] if len(vals) > 1 else None
+    eps = alerts.iod_episodes(months, dmi)
+    ongoing = next((e for e in reversed(eps) if e["ongoing"]), None)
+    out = {
+        "dmi": {"month": m_now, "value": round(v_now, 2)},
+        "dmi_before": {"month": before[0], "value": round(before[1], 2)} if before else None,
+        "dmi_new": alerts._month_known(m_now) >= since,
+        "phase": _iod_phase(v_now),
+        "event": None if ongoing is None else {
+            "phase": ongoing["phase"].lower(), "start": ongoing["start"], "months": ongoing["months"],
+            "peak": ongoing["peak"], "peak_month": ongoing["peak_month"],
+        },
+        "threshold": alerts.IOD_THRESHOLD,
+    }
+    link = "/dashboard/enso-outlook#outlook-iod"
+    items = []
+    if out["dmi_new"] and before:
+        d = v_now - before[1]
+        trend = "up" if d >= 0.05 else "down" if d <= -0.05 else "unchanged"
+        text = (f"DMI {alerts._dmi(v_now)} °C in {_month_label(m_now)}, "
+                f"{trend + ' from' if trend != 'unchanged' else 'about the same as'} {alerts._dmi(before[1])} °C in "
+                f"{_month_label(before[0])}.")
+        if ongoing:
+            text += f" A {ongoing['phase'].lower()} IOD has been under way since {_month_label(ongoing['start'])}."
+        items.append(_item("iod", "news", abs(d), f"New DMI month: {_month_label(m_now)}", text, link,
+                           kind="dmi", month=m_now, previous_month=before[0], now=round(v_now, 2),
+                           before=round(before[1], 2), event=out["event"]))
+    for e in eps:
+        y, mo = alerts._add_months(e["start"], 1)
+        confirm = f"{y}-{mo:02d}"
+        if alerts._month_known(confirm) >= since:
+            word = e["phase"].lower()
+            items.append(_item(
+                "iod", "news", 1.0, f"{e['phase']} IOD has begun",
+                f"The DMI has been {'at or above +' if word == 'positive' else 'at or below −'}{alerts.IOD_THRESHOLD:g} °C "
+                f"for two months running, from {_month_label(e['start'])}.",
+                link, kind="iod_start", phase=word, month=e["start"]))
+        if e["after"] and alerts._month_known(e["after"]["month"]) >= since:
+            word = e["phase"].lower()
+            items.append(_item(
+                "iod", "news", 1.0, f"{e['phase']} IOD has ended",
+                f"The DMI fell back inside ±{alerts.IOD_THRESHOLD:g} °C in {_month_label(e['after']['month'])} "
+                f"({alerts._dmi(e['after']['dmi'])} °C) after {e['months']} months, peaking at {alerts._dmi(e['peak'])} °C "
+                f"in {_month_label(e['peak_month'])}.",
+                link, kind="iod_end", phase=word, month=e["after"]["month"], peak=e["peak"], peak_month=e["peak_month"]))
+    if nm:
+        items += iod_odds_items(nm, prev_run, prev_dmi, since)
+    return out, items
+
+
+def _previous_run(nm: dict | None) -> tuple[str | None, list | None]:
+    """The NMME run before the current one, from the archive."""
+    from app.services.ocean import nmme_record
+
+    if not nm or not nm.get("run"):
+        return None, None
+    y, m = (int(x) for x in nm["run"].split("-"))
+    prev = f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
+    v = nmme_record.archive().get(prev)
+    return (prev, v["dmi"]) if v else (None, None)
+
+
 _lock = threading.Lock()
 _cache: dict = {}
 
@@ -338,7 +475,9 @@ _cache: dict = {}
 def changes(limit: int = MAX_ITEMS) -> dict:
     """Ethiopia's numbers now and a dekad earlier, and the ranked list of
     what moved, for Ethiopia and every region."""
-    key = alerts.data_key()
+    from app.services.ocean import nmme_outlook
+
+    key = (*alerts.data_key(), (nmme_outlook.load_outlook() or {}).get("run"))
     with _lock:
         v = _cache.get("value") if _cache.get("key") == key else None
     if v is None:
@@ -388,6 +527,17 @@ def _build() -> dict:
         log.warning("Changes: ENSO failed: %s", exc)
         problems.append("enso")
         enso, eitems = None, []
+    try:
+        from app.services.ocean import nmme_outlook, updater
+
+        mo = (updater.load_indices() or {})["monthly"]
+        nm = nmme_outlook.load_outlook()
+        prev_run, prev_dmi = _previous_run(nm)
+        iod, iitems = iod_part(mo["months"], mo["anom"]["dmi"], since, nm, prev_run, prev_dmi)
+    except Exception as exc:
+        log.warning("Changes: IOD failed: %s", exc)
+        problems.append("iod")
+        iod, iitems = None, []
 
     def area_row(pcode: str) -> dict:
         return {
@@ -402,9 +552,9 @@ def _build() -> dict:
         it["period"] = dek
     for it in ditems:
         it["period"] = f"{_short_month(dlabel['month'])} vs {_short_month(dlabel['previous_month'])}"
-    for it in eitems:
+    for it in eitems + iitems:
         it["period"] = "New"
-    items = rank(parts["rain"][1] + parts["onset"][1] + parts["dry_spells"][1] + ditems + eitems)
+    items = rank(parts["rain"][1] + parts["onset"][1] + parts["dry_spells"][1] + ditems + eitems + iitems)
     return {
         "season": season,
         "season_label": sp.SEASON_LABELS[season],
@@ -418,6 +568,7 @@ def _build() -> dict:
         "season_dekads": K if in_season else None,
         "drought": dlabel,
         "enso": enso,
+        "iod": iod,
         "ethiopia": area_row("ET"),
         "regions": [{**a, **area_row(a["pcode"])} for a in areas[1:]],
         "all_items": items,
@@ -425,6 +576,7 @@ def _build() -> dict:
         "rules": {
             "onset_step": ONSET_STEP, "spell_step": SPELL_STEP, "drought_step": DROUGHT_STEP,
             "spell_share_pct": round(alerts.SPELL_SHARE * 100), "min_dekads": MIN_DEKADS + 1,
+            "iod_odds_step": IOD_ODDS_STEP,
         },
     }
 

@@ -76,8 +76,60 @@ def test_enso_part_news_only_when_new():
     assert out["oni"] is None and items == []
 
 
+def _dmi_months(first: str, vals: list[float | None]) -> list[str]:
+    y, m = (int(x) for x in first.split("-"))
+    out = []
+    for _ in vals:
+        out.append(f"{y}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def test_iod_part_new_month_and_events():
+    # DMI from Jan 2026: a positive IOD from Aug (Aug, Sep beyond +0.4), still on in Nov.
+    vals = [0.0] * 7 + [0.5, 0.7, 0.9, 0.6]
+    months = _dmi_months("2026-01", vals)
+    out, items = changes.iod_part(months, vals, since=date(2026, 12, 1))  # Nov is out on 1 December
+    assert out["dmi"] == {"month": "2026-11", "value": 0.6} and out["dmi_before"]["month"] == "2026-10"
+    assert out["dmi_new"] and out["phase"] == "positive"
+    assert out["event"]["phase"] == "positive" and out["event"]["start"] == "2026-08" and out["event"]["peak"] == 0.9
+    assert [i["kind"] for i in items] == ["dmi"]
+    assert "down from +0.90 °C in Oct 2026" in items[0]["text"] and "under way since Aug 2026" in items[0]["text"]
+    # The event was confirmed by September's DMI, out on 1 October.
+    _, items = changes.iod_part(months, vals, since=date(2026, 10, 1))
+    assert {i["kind"] for i in items} == {"dmi", "iod_start"}
+    # Nothing new after the November value had been out a while.
+    _, items = changes.iod_part(months, vals, since=date(2026, 12, 11))
+    assert items == []
+    # The event ends when a month falls back inside: news once that month is out.
+    vals2 = vals + [0.2]
+    out, items = changes.iod_part(_dmi_months("2026-01", vals2), vals2, since=date(2027, 1, 1))
+    assert out["event"] is None and out["phase"] == "neutral"
+    ends = [i for i in items if i["kind"] == "iod_end"]
+    assert len(ends) == 1 and "after 4 months, peaking at +0.90 °C in Oct 2026" in ends[0]["text"]
+
+
+def test_iod_odds_items_only_for_a_real_move_in_a_new_run():
+    nm = {"run": "2027-06", "ethiopia_seasons": [
+        {"season": "ond", "label": "Bega", "year": 2027, "dmi": 0.7, "iod_probs": {"negative": 1, "neutral": 31, "positive": 68}},
+        {"season": "kiremt", "label": "Kiremt", "year": 2027, "dmi": 0.1, "iod_probs": {"negative": 5, "neutral": 85, "positive": 10}},
+    ]}
+    prev = [0.0, 0.0, 0.05, 0.1, 0.1]  # a May run to September only: Bega out of its range
+    items = changes.iod_odds_items(nm, "2027-05", prev, since=date(2027, 6, 1))
+    assert items == []  # Bega not covered by the May run, Kiremt barely moved
+    prev = [0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.1, 0.1, 0.1, 0.1]  # covers Oct-Dec at ~0.1
+    items = changes.iod_odds_items(nm, "2027-05", prev, since=date(2027, 6, 1))
+    assert [i["season"] for i in items] == ["ond"]
+    i = items[0]
+    assert i["kind"] == "iod_odds" and i["phase"] == "positive" and i["now"] == 68 and i["before"] < 68 - changes.IOD_ODDS_STEP
+    assert i["title"] == "NMME: chance of a positive IOD for Bega 2027 up to 68%" and "May 2027 run" in i["text"]
+    # Before the new run is out (the 10th), nothing.
+    assert changes.iod_odds_items(nm, "2027-05", prev, since=date(2027, 6, 11)) == []
+
+
 KINDS = {"rain_tercile", "onset_half", "onset_step", "spell_up", "spell_down", "spell_more", "spell_less",
-         "drought_enter", "drought_leave", "drought_more", "drought_less", "oni", "noaa"}
+         "drought_enter", "drought_leave", "drought_more", "drought_less", "oni", "noaa",
+         "dmi", "iod_start", "iod_end", "iod_odds"}
 
 
 @pytest.fixture(scope="module")
@@ -99,6 +151,7 @@ def test_real_changes_shape(real):
         assert i["kind"] in KINDS
     eth = real["ethiopia"]
     assert eth["drought_pct"] is not None
+    assert real["iod"]["dmi"]["month"] and real["iod"]["phase"] in ("positive", "neutral", "negative")
     assert {r["pcode"] for r in real["regions"]} and all(r["pcode"].startswith("ETH.") for r in real["regions"])
     # Cached, and the limit applies.
     again = changes.changes(limit=1)

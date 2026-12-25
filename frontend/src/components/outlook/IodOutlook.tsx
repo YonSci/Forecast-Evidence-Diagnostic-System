@@ -14,13 +14,15 @@ const CATS: { key: IodKey; name: string; phase: "Negative" | "Neutral" | "Positi
   { key: "positive", name: "Positive IOD", phase: "Positive", fill: WARM, ink: "#ffffff" },
 ];
 
-/** One 100% stacked bar: negative | neutral | positive IOD. */
-function IodBar({ probs, compact = false }: { probs: IodProbs; compact?: boolean }) {
+const same = (n: string) => n;
+
+/** One 100% stacked bar: negative | neutral | positive IOD. `name` translates the phase names. */
+export function IodBar({ probs, compact = false, name = same }: { probs: IodProbs; compact?: boolean; name?: (n: string) => string }) {
   return (
-    <div className={`prob-bar${compact ? " compact" : ""}`} role="img" aria-label={CATS.map((c) => `${c.name} ${probs[c.key]}%`).join(", ")}>
+    <div className={`prob-bar${compact ? " compact" : ""}`} role="img" aria-label={CATS.map((c) => `${name(c.name)} ${probs[c.key]}%`).join(", ")}>
       {CATS.map((c) =>
         probs[c.key] > 0 ? (
-          <div key={c.key} className="prob-seg" style={{ flexGrow: probs[c.key], background: c.fill, color: c.ink }} title={`${c.name}: ${probs[c.key]}%`}>
+          <div key={c.key} className="prob-seg" style={{ flexGrow: probs[c.key], background: c.fill, color: c.ink }} title={`${name(c.name)}: ${probs[c.key]}%`}>
             {probs[c.key] >= (compact ? 12 : 9) ? `${probs[c.key]}%` : ""}
           </div>
         ) : null,
@@ -29,12 +31,12 @@ function IodBar({ probs, compact = false }: { probs: IodProbs; compact?: boolean
   );
 }
 
-function IodLegend() {
+export function IodLegend({ name = same }: { name?: (n: string) => string }) {
   return (
     <div className="prob-legend">
       {CATS.map((c) => (
         <span key={c.key}>
-          <i style={{ background: c.fill }} /> {c.name}
+          <i style={{ background: c.fill }} /> {name(c.name)}
         </span>
       ))}
     </div>
