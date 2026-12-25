@@ -273,3 +273,12 @@ def test_regions_csv_has_iod_record():
     want = [r["season"]["iod"]["anom_pct"]["positive"] for r in j["regions"]]
     assert df["anom_pct_iod_positive"].tolist() == pytest.approx(_nan(want), nan_ok=True)
     assert "iod_negative_seasons" in df.columns
+
+
+def test_track_record_csv_has_the_iod_odds_from_2018():
+    j = client.get("/api/rainfall/track-record/iod", params={"season": "ond", "region": "ETH.005"}).json()
+    _, df, _ = _csv("/api/downloads/track-record.csv?season=ond&region=ETH.005")
+    got = df[df["nmme_run"].notna()]
+    assert got["year"].tolist() == [r["year"] for r in j["rows"]]
+    assert got["iod_odds_pct_above"].tolist() == pytest.approx([r["iod_before"]["above"] for r in j["rows"]])
+    assert df[df["year"] < 2018]["nmme_run"].isna().all()

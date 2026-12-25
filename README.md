@@ -278,6 +278,18 @@ a season-by-season strip, RPSS maps and a reliability table. For Kiremt over Eth
 the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
 times.
 
+The same tab scores the outlook driven by the **Indian Ocean Dipole** with NMME's archived IOD odds
+(`GET /api/rainfall/track-record/iod?season=&region=`; `track_record.iod_record`): for each season since
+2018, the IOD odds from the latest NMME run out on the issue date (the August run for the Bega, out by
+1 September), its chances from the IOD calibration refitted without that year, mixed with P(category |
+IOD phase) left-one-out, next to knowing the IOD phase and to ENSO (odds a month before, and knowing the
+phase) on the same seasons, for Ethiopia and each region, with the whole record knowing the phase for
+scale. Only about eight seasons per season, so it is flagged as indicative. For the Bega over Ethiopia
+(2018–2025): +17 % with NMME's IOD odds against +2 % with the ENSO odds; Somali +40 % against +24 %.
+Knowing the IOD phase, the whole Bega record since 1981 scores only +2 % over Ethiopia (+19 % in Somali),
+so the recent seasons, with the strong positive IODs of 2019 and 2023, flatter it. The track-record CSV
+carries these columns (`nmme_run`, `nmme_iod_pct_*`, `iod_odds_pct_*`, …) from 2018.
+
 **NMME ocean-forecast record** (Track record tab, "NMME ocean forecasts"; `GET /api/drivers/nmme-record?index=&season=`;
 `app/services/ocean/nmme_record.py`) — how NMME's own forecasts of the IOD (DMI) and Niño 3.4 compared
 with what came. CPC keeps the real-time NMME ensemble-mean files from the April 2018 run on; their box

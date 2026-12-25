@@ -73,3 +73,37 @@ def test_area_detail(kiremt):
     assert set(r["favoured"]) == {"beforehand", "knowing"}
     with pytest.raises(tr.TrackUnavailable):
         tr.area("kiremt", "ETH.999")
+
+
+def test_iod_record_uses_the_run_out_on_the_issue_date():
+    try:
+        d = tr.iod_record("ond", "ET")
+    except Exception as exc:  # pragma: no cover - needs the committed data
+        pytest.skip(f"no data: {exc}")
+    assert d["run_month"] == "Aug" and d["issue"]["issued"] == "1 Sep" and d["driver"] == outlook.season_driver("ond")
+    assert d["first_year"] >= 2018 and len(d["areas"]) == 15 and d["areas"][0]["pcode"] == "ET"
+    for r in d["rows"]:
+        assert r["run"] == f"{r['year']}-08"
+        assert abs(sum(r["iod_odds"].values()) - 100) <= 2
+        assert abs(sum(r["iod_before"].values()) - 100) <= 2 and r["obs"] in (-1, 0, 1)
+        assert r["iod"] in ("Positive", "Neutral", "Negative")
+    s = d["summary"]
+    assert s["iod_before"]["n"] == len(d["rows"]) == s["enso_before"]["n"]
+    # The whole record is scored too, for scale.
+    assert d["full"]["iod_knowing"]["n"] > 40 and d["full"]["first_year"] == 1981
+    with pytest.raises(tr.TrackUnavailable):
+        tr.iod_record("ond", "ETH.999")
+
+
+def test_iod_record_mixes_the_odds(monkeypatch):
+    """P(category) = sum over IOD phases of NMME's chance x P(category | phase),
+    with the season itself left out of P(category | phase)."""
+    phases = ["Positive"] * 5 + ["Negative"] * 5 + ["Neutral"] * 5
+    cats = [1, 1, 1, 1, 0, -1, -1, -1, -1, 0, 0, 0, 0, 1, -1]
+    c = tr._cond_loo_iod(phases, cats, 0)
+    assert np.allclose(c["Positive"], outlook._cond(np.array([0.0, 1.0, 3.0]), np.array(4.0)))
+    assert np.allclose(c["Negative"], outlook._cond(np.array([4.0, 1.0, 0.0]), np.array(5.0)))
+    rows = [{"obs": 1, "x": np.array([0.1, 0.2, 0.7])}] * 5
+    s = tr._summ(rows, "x")
+    assert s["n"] == 5 and s["calls"] == 5 and s["hits"] == 5 and s["rpss"] > 0.5
+    assert tr._summ(rows[:4], "x") is None

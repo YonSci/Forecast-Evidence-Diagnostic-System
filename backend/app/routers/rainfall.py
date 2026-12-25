@@ -396,6 +396,22 @@ def outlook_track_record_area(
     except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable) as exc:
         raise _unavailable(exc) from exc
 
+@router.get("/track-record/iod")
+def outlook_track_record_iod(
+    season: Season = Query("ond"),
+    region: str = Query("ET", description="Region pcode, or ET for Ethiopia"),
+) -> dict:
+    """The rainfall outlook with NMME's archived IOD odds as they stood a
+    month before the season (2018 on, chances calibrated without the year),
+    next to knowing the IOD phase and to ENSO on the same seasons: Ethiopia
+    and every region, and the chosen area season by season. Only a handful
+    of seasons, so indicative."""
+    try:
+        return track_record.iod_record(season, region)
+    except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable) as exc:
+        raise _unavailable(exc) from exc
+
+
 # --- Regional bulletin -------------------------------------------------------
 
 
