@@ -209,6 +209,14 @@ weighted by the share inside the region. `scripts/35_build_regions.py` builds
 `frontend/public/eth_regions.geojson` (outlines, also drawn on the ENSO & Rainfall, rainfall
 outlook and Drought Monitor maps) and `backend/app/static_data/rainfall/eth_regions.json`
 (grid weights). The area OCHA marks as contested is outlined and left out of the summaries.
+The outlook follows the national choice of ocean for the season (`driven`). A **Which ocean**
+layer (`oceans`, `_ocean_record`) shows each region's own leave-one-out RPSS for ENSO alone and
+the IOD alone on the 44–45 seasons since 1982, and which leads (about equal within 0.02; neither
+under 0.05). It is shown, not used: split into the two halves of the record, the preferred ocean
+held up in 10 of 14 regions for the Kiremt (where ENSO leads everywhere it has skill), but only
+6 of 14 for the Belg and 4 of 13 for the Bega (`ocean_stability`), so a region-by-region choice
+would mostly follow noise. For the Bega the IOD leads in Somali, Gambela and South West Ethiopia
+and ENSO in Harari; neither ocean has shown skill in most other regions.
 
 **Season so far tab** (`GET /api/rainfall/season-progress`, `/season-progress/series`;
 `app/services/rainfall/season_progress.py`) — how the current Belg, Kiremt or Bega is going,

@@ -156,6 +156,58 @@ def _phase_stats(cats: list[int | None], phases: list[str | None], driver: str =
     }
 
 
+# "Which ocean here": each region's own leave-one-out RPSS for ENSO and for
+# the IOD, on the seasons with both phases known. Shown, not used to pick the
+# region's outlook (that follows outlook.season_driver): split in two halves
+# of the record, the preferred ocean of most regions does not hold up.
+OCEAN_CLOSE = 0.02  # RPSS gap under which the two are called about equal
+OCEAN_MIN_SKILL = 0.05  # below this, "no demonstrated skill", as elsewhere (bulletin.WEAK_SKILL)
+OCEAN_MIN_SEASONS = 20
+
+
+def _rpss_pair(rows: list[tuple[str, str, int]], score: range | list[int], train: range | list[int] | None = None) -> dict[str, float]:
+    """Leave-one-out RPSS of ENSO alone and the IOD alone over `score`
+    seasons, each forecast from the `train` seasons (all others by default)."""
+    train = list(range(len(rows))) if train is None else list(train)
+    r = {"enso": 0.0, "iod": 0.0}
+    clim = 0.0
+    c3 = np.array([1 / 3, 1 / 3, 1 / 3])[:, None]
+    for t in score:
+        o = np.array([float(rows[t][2])])
+        for k, col in (("enso", 0), ("iod", 1)):
+            cs = [rows[j][2] for j in train if j != t and rows[j][col] == rows[t][col]]
+            cnt = np.array([cs.count(c) for c in outlook.CATS], dtype=float)
+            r[k] += float(outlook._rps(outlook._cond(cnt, np.array(float(len(cs))))[:, None], o)[0])
+        clim += float(outlook._rps(c3, o)[0])
+    return {k: 1 - v / clim for k, v in r.items()}
+
+
+def _leader(sc: dict[str, float]) -> str:
+    best = max(sc, key=sc.get)
+    if sc[best] < OCEAN_MIN_SKILL:
+        return "neither"
+    return "close" if abs(sc["enso"] - sc["iod"]) < OCEAN_CLOSE else best
+
+
+def _ocean_record(cats: list[int | None], ens: list[str | None], iod: list[str | None]) -> dict | None:
+    """One region's ENSO and IOD skill, its leader, and the split-half check:
+    the ocean preferred in the first half of the record, and the one that did
+    better in the second half when forecast from the first."""
+    rows = [(e, i, c) for e, i, c in zip(ens, iod, cats)
+            if e in enso_rain.PHASES and i in enso_rain.IOD_PHASES and c is not None]
+    if len(rows) < OCEAN_MIN_SEASONS:
+        return None
+    # Rounded as shown, so the leader always matches the figures beside it.
+    sc = {k: round(v, 2) for k, v in _rpss_pair(rows, range(len(rows))).items()}
+    h = len(rows) // 2
+    first = _rpss_pair(rows, range(h), range(h))
+    second = _rpss_pair(rows, range(h, len(rows)), range(h))
+    return {
+        "enso": sc["enso"], "iod": sc["iod"], "n": len(rows), "leader": _leader(sc),
+        "first_half": max(first, key=first.get), "second_half": max(second, key=second.get),
+    }
+
+
 def _tercile(v: float, t1: float, t2: float) -> int | None:
     return enso_rain._tercile(v, t1, t2)
 
@@ -180,11 +232,12 @@ def summary(season: str) -> dict:
     classes = enso_rain.season_classes(season)
     years = [int(y) for y in ss["years"]]
     phases = [(classes.get(y) or {}).get("enso") for y in years]
+    iods = [(classes.get(y) or {}).get("iod") for y in years]
     nmme = outlook.nmme_phase_probs(season)
     # The ocean the outlooks follow for this season (outlook.season_driver):
     # each region's odds from it, alongside the ENSO ones.
     driver = outlook.season_driver(season)
-    d_phases = phases if driver == "enso" else [(classes.get(y) or {}).get("iod") for y in years]
+    d_phases = phases if driver == "enso" else iods
     d_nmme = nmme if driver == "enso" else outlook.nmme_phase_probs(season, driver)
     d_keys = list(outlook.DRIVERS[driver]["keys"].values())
     last_done = max((i for i, d in enumerate(ss["done"]) if d), default=None)
@@ -237,6 +290,7 @@ def summary(season: str) -> dict:
                 "outlook": out_probs,
                 "latest": latest,
                 "driven": {"driver": driver, "outlook": d_probs, "skill": d_skill, "by_phase": d_by},
+                "oceans": _ocean_record(cats, phases, iods),
             },
         })
     return {
@@ -246,6 +300,10 @@ def summary(season: str) -> dict:
         "nmme": nmme,
         "driver": driver,
         "driver_nmme": d_nmme,
+        "ocean_stability": {
+            "agree": sum(1 for r in rows if (o := r["season"]["oceans"]) and o["first_half"] == o["second_half"]),
+            "n": sum(1 for r in rows if r["season"]["oceans"]),
+        },
         "regions": rows,
         "excluded": reg["excluded"],
         "base": f"{enso_rain.BASE_YEARS[0]}–{enso_rain.BASE_YEARS[1]}",

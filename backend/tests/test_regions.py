@@ -82,3 +82,35 @@ def test_outlook_hit_rate_is_over_enso_seasons():
 
     eth = outlook.build("kiremt")["skill"]["ethiopia"]
     assert eth["hit_n"] < eth["n"] and eth["hit_pct"] > 60
+
+
+def test_ocean_leader():
+    assert rg._leader({"enso": 0.20, "iod": -0.05}) == "enso"
+    assert rg._leader({"enso": 0.01, "iod": 0.07}) == "iod"
+    assert rg._leader({"enso": 0.08, "iod": 0.09}) == "close"
+    assert rg._leader({"enso": 0.04, "iod": -0.2}) == "neither"  # under 5%: no demonstrated skill
+
+
+def test_ocean_record_finds_the_ocean_that_matters():
+    # Rain that follows the IOD and ignores ENSO: the IOD leads, in both halves.
+    rng = np.random.default_rng(1)
+    n = 44
+    iod = list(rng.choice(["Positive", "Neutral", "Negative"], n))
+    ens = list(rng.choice(["El Niño", "Neutral", "La Niña"], n))
+    cats = [{"Positive": 1, "Negative": -1}.get(i, int(rng.integers(-1, 2))) for i in iod]
+    o = rg._ocean_record(cats, ens, iod)
+    assert o["leader"] == "iod" and o["iod"] > 0.3 > o["enso"]
+    assert o["first_half"] == o["second_half"] == "iod" and o["n"] == n
+    assert rg._ocean_record(cats[:10], ens[:10], iod[:10]) is None  # too few seasons
+
+
+def test_summary_oceans_shown_not_used():
+    s = rg.summary("kiremt")
+    recs = [r["season"]["oceans"] for r in s["regions"] if r["season"]["oceans"]]
+    assert recs and all(o["leader"] in ("enso", "iod", "close", "neither") for o in recs)
+    # Kiremt: ENSO leads wherever either ocean has shown skill.
+    assert all(o["leader"] in ("enso", "neither", "close") for o in recs)
+    st = s["ocean_stability"]
+    assert st["n"] == len(recs) and 0 <= st["agree"] <= st["n"]
+    # Each region's outlook still follows the national choice.
+    assert {r["season"]["driven"]["driver"] for r in s["regions"]} == {s["driver"]}

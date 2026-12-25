@@ -27,8 +27,8 @@ import { ShareLink } from "../../components/ui/ShareLink";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { oneOf, regionOrNull, useUrlState } from "../../hooks/useUrlState";
 
-type Metric = "drought" | "onset" | "dry_spells" | "outlook" | "el_nino" | "la_nina" | "skill";
-const METRIC = oneOf<Metric>(["drought", "onset", "dry_spells", "outlook", "el_nino", "la_nina", "skill"], "drought");
+type Metric = "drought" | "onset" | "dry_spells" | "outlook" | "el_nino" | "la_nina" | "skill" | "ocean";
+const METRIC = oneOf<Metric>(["drought", "onset", "dry_spells", "outlook", "el_nino", "la_nina", "skill", "ocean"], "drought");
 const SORT = oneOf(["value", "name"] as const, "value");
 const METRICS: { key: Metric; label: string }[] = [
   { key: "drought", label: "Drought now" },
@@ -38,8 +38,25 @@ const METRICS: { key: Metric; label: string }[] = [
   { key: "el_nino", label: "In El Niño seasons" },
   { key: "la_nina", label: "In La Niña seasons" },
   { key: "skill", label: "Past skill" },
+  { key: "ocean", label: "Which ocean" },
 ];
 const CLEAR_HEX = "#f3f1ea";
+// Which ocean leads in a region: categorical slots 1 and 2 (validated light and dark), a mid gray for about
+// equal, and the pale "no better" fill for neither.
+type Leader = NonNullable<RegionRow["season"]["oceans"]>["leader"];
+const OCEAN_HEX: Record<Leader, string> = { enso: "#2a78d6", iod: "#eb6834", close: "#a3a9b2", neither: CLEAR_HEX };
+const OCEAN_LABEL: Record<Leader, string> = {
+  enso: "ENSO has the better record",
+  iod: "IOD has the better record",
+  close: "About equal",
+  neither: "Neither has shown skill",
+};
+const pctS = (x: number) => `${signed(x * 100, 0)}%`;
+
+/** "ENSO +24%, IOD −6%". */
+function oceansText(o: NonNullable<RegionRow["season"]["oceans"]>): string {
+  return `ENSO ${pctS(o.enso)}, IOD ${pctS(o.iod)}`;
+}
 
 function colorOf(v: number | null, scale: BinScale): string | null {
   if (v == null) return null;
@@ -121,6 +138,15 @@ function metricValue(r: RegionRow, m: Metric, now: SeasonNow): { value: number |
       const v = se.anom_pct[m];
       return { value: v, color: colorOf(v, RAIN_PCT_SCALE), text: phaseText(r, m) };
     }
+    case "ocean": {
+      const o = se.oceans;
+      if (!o || se.normal_mm == null) return { value: null, color: null, text: "Too few seasons" };
+      return {
+        value: Math.max(o.enso, o.iod) * 100,
+        color: OCEAN_HEX[o.leader],
+        text: `${OCEAN_LABEL[o.leader]}: past skill here ${oceansText(o)} (${o.n} seasons)`,
+      };
+    }
     case "skill": {
       const v = se.skill ? se.skill.rpss * 100 : null;
       return {
@@ -190,6 +216,7 @@ export function Regions() {
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   // The outlook follows the ocean with the better record for the season.
   const dn = s?.driver_nmme ?? null;
+  const otherLeads = s ? s.regions.filter((r) => r.season.normal_mm != null && (r.season.oceans?.leader === (s.driver === "iod" ? "enso" : "iod"))).length : 0;
   const drvName = s?.driver === "iod" ? "IOD" : "ENSO";
   const target = dn ? `${seasonShort} ${dn.year}` : `next ${seasonShort}`;
   const spiPoint: SpiPoint | null = d
@@ -212,6 +239,15 @@ export function Regions() {
       <BinnedLegend scale={DRY_SHARE_SCALE} title="Share of the area where the rains started that has had a dry spell (2+ dry dekads in a row)" format={(v) => `${v}%`} />
     ) : metric === "outlook" ? (
       <LikelyLegend />
+    ) : metric === "ocean" ? (
+      <>
+        <div className="binned-legend-title">Which ocean has the better past skill (RPSS) for each region&apos;s own {seasonShort} rainfall</div>
+        <div className="prob-legend">
+          {(Object.keys(OCEAN_HEX) as Leader[]).map((k) => (
+            <span key={k}><i style={{ background: OCEAN_HEX[k], border: k === "neither" ? "1px solid var(--border)" : undefined }} /> {OCEAN_LABEL[k]}</span>
+          ))}
+        </div>
+      </>
     ) : metric === "skill" ? (
       <BinnedLegend scale={SKILL_SCALE} title="Past skill: RPSS vs always forecasting 1/3 each (%); gray = no better" format={(v) => `${signed(v, 0)}%`} />
     ) : (
@@ -278,6 +314,21 @@ export function Regions() {
               ))}
             {(metric === "el_nino" || metric === "la_nina") && <>Each region&apos;s average {seasonShort} rainfall in past {metric === "el_nino" ? "El Niño" : "La Niña"} seasons (1981 on), against its {s.base} normal.</>}
             {metric === "skill" && <>How well the ENSO phase alone would have foretold each region&apos;s {seasonShort} in past years (leave-one-out, knowing the phase: an upper bound).</>}
+            {metric === "ocean" && (
+              <>
+                Which ocean has done better for each region&apos;s own {seasonShort} rainfall: its past skill (leave-one-out RPSS, knowing the
+                phase, 1982 on) from ENSO alone and from the IOD alone. <b>Shown, not used:</b> every region&apos;s outlook follows the national
+                choice ({s.driver === "iod" ? "the IOD" : "ENSO"}
+                {s.driver === "enso" && season === "belg" ? ", as neither ocean has a national record for the Belg" : ""})
+                {otherLeads > 0
+                  ? <>, because a region&apos;s preferred ocean held up in only {s.ocean_stability.agree} of {s.ocean_stability.n} regions between the
+                      earlier and later halves of the record, so the {otherLeads} region{otherLeads === 1 ? "" : "s"} where the other ocean leads may
+                      not stay that way.</>
+                  : <>, which leads or is about equal wherever either ocean has shown skill.</>}{" "}
+                Where neither has shown skill, plan on local conditions and the official outlooks.{" "}
+                <Link to={`/dashboard/enso-outlook?season=${season}`}>National comparison</Link>.
+              </>
+            )}
             {metric === "onset" &&
               (now.onset ? (
                 <>
@@ -360,6 +411,14 @@ export function Regions() {
                             <TercileBar t={row.season.driven.outlook} compact />
                           </li>
                         )}
+                        {row.season.oceans && (
+                          <li>
+                            <b>Which ocean here:</b> {OCEAN_LABEL[row.season.oceans.leader]}{" "}
+                            <span className="hint">
+                              (past skill {oceansText(row.season.oceans)}, {row.season.oceans.n} seasons; the outlook follows the national choice)
+                            </span>
+                          </li>
+                        )}
                       </>
                     )}
                   </ul>
@@ -409,6 +468,7 @@ export function Regions() {
                   <th>in La Niña years</th>
                   <th>{target}{s.driver === "iod" ? " (IOD-based)" : ""}: below / near / above</th>
                   <th className="num">Past skill{s.driver === "iod" ? " (IOD)" : ""}</th>
+                  <th>Which ocean here</th>
                 </tr>
               </thead>
               <tbody>
@@ -445,6 +505,27 @@ export function Regions() {
                         <span className={r.season.driven.skill.rpss < 0.05 ? "hint" : undefined}>{signed(r.season.driven.skill.rpss * 100, 0)}%</span>
                       ) : (
                         "–"
+                      )}
+                    </td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {r.season.oceans && r.season.normal_mm != null ? (
+                        <>
+                          <i className="spi-dot" style={{ background: r.season.oceans.leader === "neither" ? "transparent" : OCEAN_HEX[r.season.oceans.leader], border: "1px solid var(--border)" }} />{" "}
+                          {(["enso", "iod"] as const).map((k, i) => {
+                            const o = r.season.oceans!;
+                            const lead = o.leader === k;
+                            return (
+                              <span key={k} className={lead ? undefined : "hint"}>
+                                {i ? " · " : ""}
+                                {lead ? <b>{k.toUpperCase()} {pctS(o[k])}</b> : `${k.toUpperCase()} ${pctS(o[k])}`}
+                              </span>
+                            );
+                          })}
+                          {r.season.oceans.leader === "close" && <span className="hint"> (about equal)</span>}
+                          {r.season.oceans.leader === "neither" && <span className="hint"> (neither)</span>}
+                        </>
+                      ) : (
+                        <span className="hint">–</span>
                       )}
                     </td>
                   </tr>

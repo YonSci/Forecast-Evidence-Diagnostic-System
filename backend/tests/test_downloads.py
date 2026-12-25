@@ -255,3 +255,13 @@ def test_to_csv_layout_and_quoting():
     assert text == '﻿# Title\r\n# two lines\r\na,b\r\n1,"say ""hi"", then go"\r\n,2.5\r\n'
     with pytest.raises(ValueError):
         csvout.to_csv([], ["a", "b"], [[1]])
+
+
+def test_regions_csv_has_which_ocean():
+    j = client.get("/api/rainfall/regions", params={"season": "ond"}).json()
+    notes, df, _ = _csv("/api/downloads/regions.csv?season=ond")
+    assert set(df["outlook_ocean"].dropna()) == {j["driver"]}
+    want = [((r["season"].get("oceans") or {}).get("iod")) for r in j["regions"]]
+    assert df["here_iod_rpss"].tolist() == pytest.approx(_nan(want), nan_ok=True)
+    assert set(df["here_leader"].dropna()) <= {"enso", "iod", "close", "neither"}
+    assert any("does not switch on it" in n for n in notes)

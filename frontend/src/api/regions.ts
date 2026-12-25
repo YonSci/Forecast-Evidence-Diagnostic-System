@@ -33,6 +33,16 @@ export interface RegionRow {
       skill: { rpss: number; hit_pct: number | null; hit_n: number; n: number } | null;
       by_phase: Record<string, RegionPhaseStats>;
     };
+    /** Which ocean here: the region's own leave-one-out RPSS for ENSO alone and the IOD alone (seasons with both
+     * phases known), and which leads ("close": within 0.02; "neither": both under 0.05). Shown, not used. */
+    oceans: {
+      enso: number;
+      iod: number;
+      n: number;
+      leader: "enso" | "iod" | "close" | "neither";
+      first_half: OutlookDriver;
+      second_half: OutlookDriver;
+    } | null;
   };
 }
 
@@ -44,6 +54,8 @@ export interface RegionsSummary {
   /** The ocean the outlook follows for this season, and NMME's odds of its phases. */
   driver: OutlookDriver;
   driver_nmme: RainOutlook<string>["nmme"];
+  /** Regions whose preferred ocean in the first half of the record also did better in the second half. */
+  ocean_stability: { agree: number; n: number };
   regions: RegionRow[];
   excluded: { name: string; area_km2: number }[];
   base: string;
