@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartFrame } from "../charts/ChartFrame";
 import type { RegionDetail } from "../../api/regions";
@@ -8,12 +9,19 @@ const NEUTRAL_BAR = "#a3a8b0";
 const AXIS = { fontSize: 11, fill: "var(--muted)" };
 const CAT = { "-1": "below normal", "0": "near normal", "1": "above normal" } as const;
 
-function fill(enso: string | null): string {
-  return enso === "El Niño" ? WARM : enso === "La Niña" ? COOL : NEUTRAL_BAR;
+type Year = RegionDetail["years"][number];
+type By = "enso" | "iod";
+// Warm phase (El Niño / positive IOD), cool phase (La Niña / negative IOD), neutral; seasons before 1982 have no IOD phase.
+const NO_IOD_BAR = "transparent";
+
+function fill(y: Year, by: By): string {
+  if (by === "iod") return y.iod === "Positive" ? WARM : y.iod === "Negative" ? COOL : y.iod ? NEUTRAL_BAR : NO_IOD_BAR;
+  return y.enso === "El Niño" ? WARM : y.enso === "La Niña" ? COOL : NEUTRAL_BAR;
 }
 
-/** The region's seasonal rainfall in every year vs normal, coloured by ENSO phase. */
+/** The region's seasonal rainfall in every year vs normal, coloured by ENSO or IOD phase. */
 export function RegionYearsChart({ detail }: { detail: RegionDetail }) {
+  const [by, setBy] = useState<By>(detail.season === "ond" ? "iod" : "enso");
   const rows = detail.years.map((y) => ({ ...y, v: y.anom_pct }));
   const vals = rows.map((r) => r.v ?? 0);
   const lim = Math.max(30, Math.ceil(Math.max(...vals.map(Math.abs)) / 10) * 10);
@@ -22,10 +30,18 @@ export function RegionYearsChart({ detail }: { detail: RegionDetail }) {
   const wet = known.reduce<(typeof rows)[number] | null>((b, r) => (!b || (r.v ?? 0) > (b.v ?? 0) ? r : b), null);
   const latest = known[known.length - 1];
   const summary = known.length
-    ? `${detail.season_label.split(" ")[0]} rainfall in ${detail.name} every year from ${rows[0].year} against the ${detail.normal_mm} mm normal: ${latest.year} ${signed(latest.v ?? 0, 0)}%; driest ${dry!.year} (${signed(dry!.v ?? 0, 0)}%), wettest ${wet!.year} (${signed(wet!.v ?? 0, 0)}%). Bars are coloured by ENSO phase.`
+    ? `${detail.season_label.split(" ")[0]} rainfall in ${detail.name} every year from ${rows[0].year} against the ${detail.normal_mm} mm normal: ${latest.year} ${signed(latest.v ?? 0, 0)}%; driest ${dry!.year} (${signed(dry!.v ?? 0, 0)}%), wettest ${wet!.year} (${signed(wet!.v ?? 0, 0)}%). Bars are coloured by ${by === "iod" ? "IOD phase (1982 on)" : "ENSO phase"}.`
     : `No ${detail.season_label.split(" ")[0]} rainfall record here.`;
   return (
     <div>
+      <div className="chip-toggle region-chart-by" role="group" aria-label="Colour bars by">
+        <span className="hint">Colour bars by</span>
+        {(["enso", "iod"] as const).map((k) => (
+          <button key={k} type="button" className={by === k ? "on" : undefined} aria-pressed={by === k} onClick={() => setBy(k)}>
+            {k === "enso" ? "ENSO" : "IOD"}
+          </button>
+        ))}
+      </div>
       <ChartFrame summary={summary}>
         <ResponsiveContainer width="100%" height={210}>
           <BarChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, bottom: 4, left: 0 }} barCategoryGap={1}>
@@ -47,22 +63,24 @@ export function RegionYearsChart({ detail }: { detail: RegionDetail }) {
                       {r.category != null && ` (${CAT[String(r.category) as keyof typeof CAT]})`}
                     </div>
                     <div className="hint">{r.enso ? `${r.enso}${r.strength && r.enso !== "Neutral" ? ` (${r.strength})` : ""}` : "ENSO phase not classified"}</div>
+                    <div className="hint">{r.iod ? `${r.iod === "Neutral" ? "Neutral IOD" : `${r.iod} IOD`} (DMI ${signed(r.dmi ?? 0, 2)} °C)` : "No IOD phase (before 1982)"}</div>
                   </div>
                 );
               }}
             />
             <Bar dataKey="v" isAnimationActive={false} radius={[2, 2, 0, 0]}>
               {rows.map((r) => (
-                <Cell key={r.year} fill={fill(r.enso)} />
+                <Cell key={r.year} fill={fill(r, by)} stroke={fill(r, by) === NO_IOD_BAR ? NEUTRAL_BAR : undefined} strokeDasharray={fill(r, by) === NO_IOD_BAR ? "2 2" : undefined} />
               ))}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i style={{ background: WARM }} /> El Niño season</span>
-        <span><i style={{ background: COOL }} /> La Niña</span>
+        <span><i style={{ background: WARM }} /> {by === "iod" ? "Positive IOD" : "El Niño season"}</span>
+        <span><i style={{ background: COOL }} /> {by === "iod" ? "Negative IOD" : "La Niña"}</span>
         <span><i style={{ background: NEUTRAL_BAR }} /> Neutral</span>
+        {by === "iod" && rows.some((r) => !r.iod) && <span><i style={{ background: "transparent", border: `1px dashed ${NEUTRAL_BAR}` }} /> No DMI (before 1982)</span>}
         <span className="hint">Normal: {detail.normal_mm} mm (1991–2020)</span>
       </div>
     </div>

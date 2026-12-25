@@ -201,7 +201,11 @@ into `runtime_data/rainfall/`.
 **Regions tab** (`GET /api/rainfall/regions`, `/regions/{pcode}`;
 `app/services/rainfall/regions.py`) — each of Ethiopia's 14 regions and chartered cities
 (OCHA COD-AB admin-1, CC BY-IGO): drought now (SPI-3 / SPI-12), each season's normal and its
-record in past El Niño / neutral / La Niña seasons, the NMME-weighted outlook with its past
+record in past El Niño / neutral / La Niña seasons and in past positive / neutral / negative IOD
+seasons (season-mean DMI ±0.4 °C, 1982 on; map layers, the detail panel, and the year-by-year
+chart, whose bars can be coloured by either; the Bega opens on the IOD: Somali's Bega averaged
++125 % of normal in the five positive-IOD seasons, all also El Niño years, and −37 % in the ten
+negative ones), the NMME-weighted outlook with its past
 skill, the latest season's onset and dry spells (from the Season onset and Dry spells
 tabs' data), a choropleth map and a year-by-year chart per region. Region rainfall is the
 area-weighted mean over the 0.25° cells where it is that region's rainy season, each cell

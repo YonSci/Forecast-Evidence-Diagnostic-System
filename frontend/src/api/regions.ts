@@ -1,7 +1,7 @@
 // Regional summaries: GET /api/rainfall/regions?season=, /api/rainfall/regions/{pcode}
 // (backend/app/services/rainfall/regions.py).
 import type { MonthPhase } from "./drought";
-import type { OutlookDriver, OutlookPhaseKey, RainOutlook, RainSeason } from "./rainfall";
+import type { IodPhaseKey, OutlookDriver, OutlookPhaseKey, RainOutlook, RainSeason } from "./rainfall";
 
 export interface RegionPhaseStats {
   n: number;
@@ -43,6 +43,8 @@ export interface RegionRow {
       first_half: OutlookDriver;
       second_half: OutlookDriver;
     } | null;
+    /** The record by IOD phase (season-mean DMI ±0.4 °C, 1982 on), like anom_pct / by_phase for ENSO. */
+    iod: { anom_pct: Record<IodPhaseKey, number | null>; by_phase: Record<IodPhaseKey, RegionPhaseStats> };
   };
 }
 
@@ -72,6 +74,10 @@ export interface RegionDetail {
   season: RainSeason;
   season_label: string;
   normal_mm: number | null;
-  years: { year: number; mm: number | null; anom_pct: number | null; category: -1 | 0 | 1 | null; enso: MonthPhase; strength: string | null }[];
+  years: {
+    year: number; mm: number | null; anom_pct: number | null; category: -1 | 0 | 1 | null; enso: MonthPhase; strength: string | null;
+    /** IOD phase from the season-mean DMI (°C); null before 1982 or with a month missing. */
+    iod: "Positive" | "Neutral" | "Negative" | null; dmi: number | null;
+  }[];
   spi3: { months: string[]; values: (number | null)[] };
 }

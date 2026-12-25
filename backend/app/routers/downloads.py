@@ -250,6 +250,7 @@ def spi_csv(scale: int = Query(3, description="SPI timescale in months: 1, 3, 4,
 # --- Regions -----------------------------------------------------------------------
 
 _PHASES = ("el_nino", "neutral", "la_nina")
+_IOD_PHASES = ("positive", "neutral", "negative")
 
 
 def _season_now(season: str) -> tuple[dict | None, dict | None]:
@@ -286,6 +287,8 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
         "season", "normal_mm", "pct_area_with_season", "minor_season",
         *[f"anom_pct_{p}" for p in _PHASES],
         *[f"{p}_{c}" for p in _PHASES for c in ("seasons", "below", "near", "above")],
+        *[f"anom_pct_iod_{p}" for p in _IOD_PHASES],
+        *[f"iod_{p}_{c}" for p in _IOD_PHASES for c in ("seasons", "below", "near", "above")],
         "outlook_pct_below", "outlook_pct_near", "outlook_pct_above",
         "skill_rpss", "skill_hit_pct", "skill_seasons",
         "outlook_ocean", "ocean_outlook_pct_below", "ocean_outlook_pct_near", "ocean_outlook_pct_above", "ocean_skill_rpss",
@@ -308,6 +311,8 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
             s["season_label"], se.get("normal_mm"), se.get("rainy_share_pct"), se.get("minor"),
             *[_get(se, "anom_pct", p) for p in _PHASES],
             *[_get(se, "by_phase", p, c) for p in _PHASES for c in ("n", "below", "near", "above")],
+            *[_get(se, "iod", "anom_pct", p) for p in _IOD_PHASES],
+            *[_get(se, "iod", "by_phase", p, c) for p in _IOD_PHASES for c in ("n", "below", "near", "above")],
             _get(se, "outlook", "below"), _get(se, "outlook", "near"), _get(se, "outlook", "above"),
             _get(se, "skill", "rpss"), _get(se, "skill", "hit_pct"), _get(se, "skill", "n"),
             _get(se, "driven", "driver"), _get(se, "driven", "outlook", "below"), _get(se, "driven", "outlook", "near"),
@@ -325,7 +330,8 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
         f"Season: {s['season_label']}. Drought: SPI-3 and SPI-12 for {s['drought_month']}; pct_in_drought is the share "
         "of the region's assessed area with SPI-3 at or below -1.",
         f"Normals and terciles: {s['base']}. anom_pct_*: mean rainfall anomaly (% of normal) in past seasons of each "
-        "ENSO phase; *_seasons and *_below/near/above: how many such seasons and how they fell.",
+        "ENSO phase; *_seasons and *_below/near/above: how many such seasons and how they fell. The iod_* and "
+        "anom_pct_iod_* columns give the same by IOD phase (season-mean DMI at or beyond ±0.4 °C, 1982 on).",
         f"Outlook: the NMME {nm['run']} run gives El Niño {nm['el_nino']}%, neutral {nm['neutral']}%, La Niña "
         f"{nm['la_nina']}% for {s['season_label']} {nm['year']}" + (f" (covering {nm['covered']} only)" if nm.get("partial") else "")
         + "; outlook_pct_* are the chances of each category from past seasons with those odds." if nm.get("run") else None,

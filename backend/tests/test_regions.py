@@ -114,3 +114,20 @@ def test_summary_oceans_shown_not_used():
     assert st["n"] == len(recs) and 0 <= st["agree"] <= st["n"]
     # Each region's outlook still follows the national choice.
     assert {r["season"]["driven"]["driver"] for r in s["regions"]} == {s["driver"]}
+
+
+def test_iod_record_by_region():
+    s = rg.summary("ond")
+    for r in s["regions"]:
+        io_ = r["season"]["iod"]
+        assert set(io_["anom_pct"]) == set(io_["by_phase"]) == {"positive", "neutral", "negative"}
+        for p in io_["by_phase"].values():
+            assert p["below"] + p["near"] + p["above"] == p["n"]
+    # The known Bega signal: Somali wet with a positive IOD, dry with a negative one.
+    som = next(r for r in s["regions"] if r["name"] == "Somali")["season"]["iod"]
+    assert som["anom_pct"]["positive"] > 50 and som["anom_pct"]["negative"] < -20
+    d = rg.detail("ETH.005", "ond")
+    assert all(y["iod"] is None for y in d["years"] if y["year"] < 1982)
+    assert {y["iod"] for y in d["years"] if y["year"] >= 1982} <= {"Positive", "Neutral", "Negative", None}
+    y23 = next(y for y in d["years"] if y["year"] == 2023)
+    assert y23["iod"] == "Positive" and y23["dmi"] > 0.4

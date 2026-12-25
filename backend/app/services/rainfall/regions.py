@@ -258,7 +258,13 @@ def summary(season: str) -> dict:
             out_probs = {
                 c: round(sum(w[p] / 100 * by_phase[p][f"p_{c}"] for p in w), 1) for c in ("below", "near", "above")
             }
-        d_by, d_skill = (by_phase, skill) if driver == "enso" else _phase_stats(cats, d_phases, driver)
+        # The record by IOD phase (1982 on), alongside the ENSO one.
+        iod_by, iod_skill = _phase_stats(cats, iods, "iod")
+        iod_anom = {}
+        for ph, key in outlook.DRIVERS["iod"]["keys"].items():
+            vals = [ser[i] for i, p in enumerate(iods) if p == ph and np.isfinite(ser[i])]
+            iod_anom[key] = _r((np.mean(vals) / normal - 1) * 100, 0) if vals and normal > 0 else None
+        d_by, d_skill = (by_phase, skill) if driver == "enso" else (iod_by, iod_skill)
         d_probs = None
         if d_nmme:
             d_probs = {c: round(sum(d_nmme[p] / 100 * d_by[p][f"p_{c}"] for p in d_keys), 1) for c in ("below", "near", "above")}
@@ -291,6 +297,7 @@ def summary(season: str) -> dict:
                 "latest": latest,
                 "driven": {"driver": driver, "outlook": d_probs, "skill": d_skill, "by_phase": d_by},
                 "oceans": _ocean_record(cats, phases, iods),
+                "iod": {"anom_pct": iod_anom, "by_phase": iod_by},
             },
         })
     return {
@@ -314,8 +321,8 @@ def summary(season: str) -> dict:
 
 
 def detail(pcode: str, season: str) -> dict:
-    """One region: its seasonal rainfall in every year with the ENSO phase,
-    and its area-mean SPI-3 for every month."""
+    """One region: its seasonal rainfall in every year with the ENSO and IOD
+    phases, and its area-mean SPI-3 for every month."""
     reg = _regions()
     idx = next((k for k, r in enumerate(reg["regions"]) if r["pcode"] == pcode), None)
     if idx is None:
@@ -338,6 +345,8 @@ def detail(pcode: str, season: str) -> dict:
             "category": _tercile(float(v), t1, t2),
             "enso": c.get("enso"),
             "strength": c.get("strength"),
+            "iod": c.get("iod"),
+            "dmi": c.get("dmi"),
         })
     dd, z3 = drought.spi(3)
     spi_series, cover = _means(z3, reg["W"][idx : idx + 1])

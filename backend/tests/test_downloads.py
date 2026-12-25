@@ -265,3 +265,11 @@ def test_regions_csv_has_which_ocean():
     assert df["here_iod_rpss"].tolist() == pytest.approx(_nan(want), nan_ok=True)
     assert set(df["here_leader"].dropna()) <= {"enso", "iod", "close", "neither"}
     assert any("does not switch on it" in n for n in notes)
+
+
+def test_regions_csv_has_iod_record():
+    j = client.get("/api/rainfall/regions", params={"season": "ond"}).json()
+    _, df, _ = _csv("/api/downloads/regions.csv?season=ond")
+    want = [r["season"]["iod"]["anom_pct"]["positive"] for r in j["regions"]]
+    assert df["anom_pct_iod_positive"].tolist() == pytest.approx(_nan(want), nan_ok=True)
+    assert "iod_negative_seasons" in df.columns

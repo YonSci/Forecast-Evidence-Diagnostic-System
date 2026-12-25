@@ -206,6 +206,7 @@ html:has(.tabs) { scroll-padding-top: 170px; }
 }
 .tt-input { min-width: 200px; }
 .chip-toggle { display: flex; gap: 6px; flex-wrap: wrap; }
+.region-chart-by { align-items: center; margin-bottom: 4px; font-size: 0.8rem; }
 .chip-toggle button {
   border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2); border-radius: 100px;
   padding: 6px 13px; font-size: 0.78rem; font-weight: 600; cursor: pointer;

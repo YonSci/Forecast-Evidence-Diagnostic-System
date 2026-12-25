@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { OutlookPhaseKey } from "../../api/rainfall";
+import type { IodPhaseKey, OutlookPhaseKey } from "../../api/rainfall";
 import type { RegionDetail, RegionRow, RegionsSummary } from "../../api/regions";
 import type { SpiPoint } from "../../api/drought";
 import { addMonths } from "../../api/drought";
@@ -27,8 +27,10 @@ import { ShareLink } from "../../components/ui/ShareLink";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { oneOf, regionOrNull, useUrlState } from "../../hooks/useUrlState";
 
-type Metric = "drought" | "onset" | "dry_spells" | "outlook" | "el_nino" | "la_nina" | "skill" | "ocean";
-const METRIC = oneOf<Metric>(["drought", "onset", "dry_spells", "outlook", "el_nino", "la_nina", "skill", "ocean"], "drought");
+type Metric = "drought" | "onset" | "dry_spells" | "outlook" | "el_nino" | "la_nina" | "iod_pos" | "iod_neg" | "skill" | "ocean";
+const METRIC = oneOf<Metric>(["drought", "onset", "dry_spells", "outlook", "el_nino", "la_nina", "iod_pos", "iod_neg", "skill", "ocean"], "drought");
+const IOD_METRIC = { iod_pos: "positive", iod_neg: "negative" } as const;
+const PHASE_LABEL: Partial<Record<Metric, string>> = { el_nino: "El Niño", la_nina: "La Niña", iod_pos: "positive-IOD", iod_neg: "negative-IOD" };
 const SORT = oneOf(["value", "name"] as const, "value");
 const METRICS: { key: Metric; label: string }[] = [
   { key: "drought", label: "Drought now" },
@@ -37,6 +39,8 @@ const METRICS: { key: Metric; label: string }[] = [
   { key: "outlook", label: "Outlook" },
   { key: "el_nino", label: "In El Niño seasons" },
   { key: "la_nina", label: "In La Niña seasons" },
+  { key: "iod_pos", label: "In positive-IOD seasons" },
+  { key: "iod_neg", label: "In negative-IOD seasons" },
   { key: "skill", label: "Past skill" },
   { key: "ocean", label: "Which ocean" },
 ];
@@ -68,6 +72,14 @@ function colorOf(v: number | null, scale: BinScale): string | null {
 function phaseText(r: RegionRow, k: OutlookPhaseKey): string {
   const a = r.season.anom_pct[k];
   const p = r.season.by_phase[k];
+  if (a == null || !p.n) return "–";
+  return `${signed(a, 0)}% (${p.below} of ${p.n} below normal)`;
+}
+
+/** The same for an IOD phase: "+125% (0 of 5 below normal)". */
+function iodText(r: RegionRow, k: IodPhaseKey): string {
+  const a = r.season.iod.anom_pct[k];
+  const p = r.season.iod.by_phase[k];
   if (a == null || !p.n) return "–";
   return `${signed(a, 0)}% (${p.below} of ${p.n} below normal)`;
 }
@@ -147,6 +159,12 @@ function metricValue(r: RegionRow, m: Metric, now: SeasonNow): { value: number |
         text: `${OCEAN_LABEL[o.leader]}: past skill here ${oceansText(o)} (${o.n} seasons)`,
       };
     }
+    case "iod_pos":
+    case "iod_neg": {
+      const k = IOD_METRIC[m];
+      const v = se.iod.anom_pct[k];
+      return { value: v, color: colorOf(v, RAIN_PCT_SCALE), text: iodText(r, k) };
+    }
     case "skill": {
       const v = se.skill ? se.skill.rpss * 100 : null;
       return {
@@ -164,7 +182,7 @@ function metricValue(r: RegionRow, m: Metric, now: SeasonNow): { value: number |
 function sortKey(r: RegionRow, m: Metric, now: SeasonNow): number {
   const v = metricValue(r, m, now).value;
   if (v == null) return -Infinity;
-  return m === "drought" ? -v : m === "el_nino" || m === "la_nina" ? Math.abs(v) : v;
+  return m === "drought" ? -v : m === "el_nino" || m === "la_nina" || m === "iod_pos" || m === "iod_neg" ? Math.abs(v) : v;
 }
 
 export function Regions() {
@@ -216,6 +234,9 @@ export function Regions() {
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   // The outlook follows the ocean with the better record for the season.
   const dn = s?.driver_nmme ?? null;
+  const iodCount = s && (metric === "iod_pos" || metric === "iod_neg")
+    ? Math.max(0, ...s.regions.map((r) => r.season.iod.by_phase[IOD_METRIC[metric]].n))
+    : 0;
   const otherLeads = s ? s.regions.filter((r) => r.season.normal_mm != null && (r.season.oceans?.leader === (s.driver === "iod" ? "enso" : "iod"))).length : 0;
   const drvName = s?.driver === "iod" ? "IOD" : "ENSO";
   const target = dn ? `${seasonShort} ${dn.year}` : `next ${seasonShort}`;
@@ -251,7 +272,7 @@ export function Regions() {
     ) : metric === "skill" ? (
       <BinnedLegend scale={SKILL_SCALE} title="Past skill: RPSS vs always forecasting 1/3 each (%); gray = no better" format={(v) => `${signed(v, 0)}%`} />
     ) : (
-      <BinnedLegend scale={RAIN_PCT_SCALE} title={`Average ${seasonShort} rainfall in past ${metric === "el_nino" ? "El Niño" : "La Niña"} seasons vs normal (%); within ±10% pale`} format={(v) => `${signed(v, 0)}%`} />
+      <BinnedLegend scale={RAIN_PCT_SCALE} title={`Average ${seasonShort} rainfall in past ${PHASE_LABEL[metric] ?? ""} seasons vs normal (%); within ±10% pale`} format={(v) => `${signed(v, 0)}%`} />
     );
 
   return (
@@ -261,7 +282,7 @@ export function Regions() {
           <h2>Regions</h2>
           <p className="sub">
             Ethiopia region by region: how dry it is now, when the latest season&apos;s rains started and how many dry spells broke them,
-            what El Niño and La Niña have meant for each region&apos;s Belg, Kiremt and Bega rains, and the odds for the coming season.
+            what El Niño, La Niña and the Indian Ocean Dipole have meant for each region&apos;s Belg, Kiremt and Bega rains, and the odds for the coming season.
             Click a region on the map or in the table for its year-by-year record.
           </p>
         </div>
@@ -313,6 +334,14 @@ export function Regions() {
                 <>NMME does not reach {seasonShort} yet; pick Belg or Kiremt, or see the odds by ENSO phase in the table.</>
               ))}
             {(metric === "el_nino" || metric === "la_nina") && <>Each region&apos;s average {seasonShort} rainfall in past {metric === "el_nino" ? "El Niño" : "La Niña"} seasons (1981 on), against its {s.base} normal.</>}
+            {(metric === "iod_pos" || metric === "iod_neg") && (
+              <>
+                Each region&apos;s average {seasonShort} rainfall in past {PHASE_LABEL[metric]} seasons (season-mean DMI{" "}
+                {metric === "iod_pos" ? "+0.4 °C or more" : "−0.4 °C or less"}, 1982 on: {iodCount} seasons), against its {s.base} normal.
+                {metric === "iod_pos" && season === "ond" && " Every positive-IOD Bega since 1982 was also an El Niño year, so the two signals overlap."}
+                {season === "belg" && " The IOD usually forms in June–August, so it seldom matters for the Belg."}
+              </>
+            )}
             {metric === "skill" && <>How well the ENSO phase alone would have foretold each region&apos;s {seasonShort} in past years (leave-one-out, knowing the phase: an upper bound).</>}
             {metric === "ocean" && (
               <>
@@ -400,6 +429,10 @@ export function Regions() {
                           <b>{seasonShort} in El Niño years:</b> {phaseText(row, "el_nino")}; <b>La Niña:</b> {phaseText(row, "la_nina")}
                           {row.season.minor && <span className="hint"> (a minor season here)</span>}.
                         </li>
+                        <li>
+                          <b>{seasonShort} in positive-IOD years:</b> {iodText(row, "positive")}; <b>negative IOD:</b> {iodText(row, "negative")}
+                          <span className="hint"> (1982 on)</span>.
+                        </li>
                         {row.season.driven.outlook && (
                           <li>
                             <b>{target}{s.driver === "iod" ? " (IOD-based)" : ""}:</b> {likelyText(row.season.driven.outlook)}
@@ -431,7 +464,7 @@ export function Regions() {
                       {d.years.length > 0 && (
                         <>
                           <div className="region-chart-title">{seasonShort} rainfall every year vs normal</div>
-                          <RegionYearsChart detail={d} />
+                          <RegionYearsChart key={d.season} detail={d} />
                         </>
                       )}
                       {spiPoint && (
