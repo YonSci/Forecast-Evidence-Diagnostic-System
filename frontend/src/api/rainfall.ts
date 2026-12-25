@@ -137,6 +137,29 @@ export interface RainOutlook<K extends string = OutlookPhaseKey> {
   } & Record<K, number>) | null;
 }
 
+/** GET /api/rainfall/outlook/drivers: which ocean to use for each season. */
+export type DriverMethod = OutlookDriver | "pairs" | "blend";
+export interface DriverComparison {
+  season: RainSeason;
+  season_label: string;
+  years: number;
+  first_year: number;
+  last_year: number;
+  /** Leave-one-out RPSS over the map (area-weighted) and of the Ethiopia average; % of the rainy area beating climatology. */
+  methods: { key: DriverMethod; rpss_map: number; rpss_ethiopia: number; area_positive_pct: number }[];
+  /** The better single ocean, or null if neither beat climatology. */
+  best: OutlookDriver | null;
+  best_combination: "pairs" | "blend";
+  combined_helps: boolean;
+  /** Past seasons per "ensoPhase|iodPhase" pair. */
+  pair_seasons: Record<string, number>;
+  margin: number;
+  method: string;
+}
+export interface OutlookDrivers {
+  seasons: DriverComparison[];
+}
+
 /** GET /api/rainfall/outlook?summary=1: Ethiopia averages and skill, no grids. */
 export interface RainOutlookSummary {
   season: RainSeason;

@@ -148,7 +148,14 @@ Bega, the five El Niño years with a positive IOD averaged +72 % of normal (4 of
 normal), the ten without one −5 %. The rainfall outlook can switch its **ocean driver** to the
 IOD (`?driver=iod`), with the same map, sliders and leave-one-out skill: the IOD helps most
 for the Bega (59 % of the rainy area beat climatology), little for the Kiremt, and the Belg
-has had only five positive or negative IOD seasons since 1982. NMME files from November 2018
+has had only five positive or negative IOD seasons since 1982. **Which ocean** (`GET /api/rainfall/outlook/drivers`,
+`outlook.compare_drivers`) scores ENSO alone, the IOD alone and two ways of using both on the
+same 44–45 seasons since 1982, leave-one-out: past seasons of the same ENSO *and* IOD phase
+(pulled towards the mean of the two single-ocean odds with the weight of 8 seasons; 1–23 seasons
+per pair) and half of each. Neither combination beats the better single ocean in any season (over
+the map, Kiremt: ENSO +6 %, pairs +4 %; Bega: IOD +4 %, half of each +3 %; Belg: all below zero),
+so the outlook opens on the better one for the season (ENSO for the Kiremt, the IOD for the Bega,
+ENSO for the Belg, where neither has helped) unless `?driver=` picks one, and says why. NMME files from November 2018
 to March 2021 leave land unmasked (absolute temperatures and fill values over Sumatra and
 Java, inside the IOD East box); `file_indices` drops any value beyond ±10 K so such a run
 cannot distort the DMI.

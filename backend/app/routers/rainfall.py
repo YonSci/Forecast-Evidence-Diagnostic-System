@@ -113,6 +113,24 @@ def _outlook(season: str, driver: str, latest: tuple[str | None, str | None]) ->
     return outlook.build(season, driver)
 
 
+@lru_cache(maxsize=4)
+def _drivers(latest: tuple[str | None, str | None]) -> dict:
+    return {"seasons": [outlook.compare_drivers(s) for s in ("belg", "kiremt", "ond")]}
+
+
+@router.get("/outlook/drivers")
+def rainfall_outlook_drivers() -> dict:
+    """Which ocean to use for each season's rainfall outlook: the
+    leave-one-out skill of ENSO alone, the IOD alone and two ways of using
+    both (seasons of the same ENSO and IOD phase; half of each), on the
+    same past seasons, and the better single ocean (none if neither beat
+    climatology)."""
+    try:
+        return _drivers(_latest_months())
+    except enso_rain.RainfallUnavailable as exc:
+        raise _unavailable(exc) from exc
+
+
 @router.get("/outlook")
 def rainfall_outlook(
     season: Season = Query("belg"),

@@ -763,6 +763,19 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .rain-outlook-skill { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rain-outlook-warn { background: var(--dry-soft); border-left: 3px solid var(--dry); border-radius: var(--radius); padding: 10px 14px; font-size: 0.86rem; color: var(--ink-2); margin-bottom: 12px; }
 .rain-outlook-warn b { color: var(--ink); }
+.rain-driver-choice { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius); padding: 10px 14px; font-size: 0.86rem; color: var(--ink-2); margin-bottom: 12px; }
+.rain-driver-choice > b { color: var(--ink); }
+.rain-driver-choice details { margin-top: 6px; }
+.rain-driver-choice summary { cursor: pointer; color: var(--accent); }
+.rain-driver-choice .table-scroll { margin: 8px 0; }
+.rain-driver-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.rain-driver-table th, .rain-driver-table td { padding: 6px 10px; border-bottom: 1px solid var(--hairline); text-align: left; font-weight: 400; }
+.rain-driver-table thead th { color: var(--muted); font-size: 0.78rem; }
+.rain-driver-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rain-driver-table td.num { white-space: nowrap; }
+.rain-driver-table tbody th { min-width: 8.5em; }
+.rain-driver-table tr.best th, .rain-driver-table tr.best td { font-weight: 600; color: var(--ink); }
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .rain-outlook-legend { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 26px; align-items: flex-end; }
 .rain-outlook-legend-group { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .rain-outlook-legend-group .binned-legend-row { width: auto; padding-bottom: 0; }

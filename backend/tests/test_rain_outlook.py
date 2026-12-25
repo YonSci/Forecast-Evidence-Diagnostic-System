@@ -97,3 +97,52 @@ def test_iod_endpoint_and_joint():
     r = rows[("El Niño", "Positive")]
     if r["n"]:
         assert r["below"] + r["near"] + r["above"] == r["n"]
+
+
+def test_compare_drivers_real_data():
+    # Kiremt follows ENSO and the Bega the IOD; for the Belg neither ocean has
+    # beaten climatology, and no way of combining them beats the better one.
+    picks = {}
+    for season in ("belg", "kiremt", "ond"):
+        r = ro.compare_drivers(season)
+        by = {m["key"]: m for m in r["methods"]}
+        assert set(by) == set(ro.COMPARE_METHODS)
+        assert r["first_year"] >= 1982 and r["years"] == sum(r["pair_seasons"].values())
+        assert all(-1 < m["rpss_map"] < 1 and 0 <= m["area_positive_pct"] <= 100 for m in r["methods"])
+        assert r["combined_helps"] is False
+        picks[season] = r["best"]
+    assert picks == {"belg": None, "kiremt": "enso", "ond": "iod"}
+
+
+def test_compare_drivers_finds_a_joint_signal(monkeypatch):
+    # Synthetic rain that is wet only when El Niño and a positive IOD come
+    # together: neither ocean alone explains it, the pairs do.
+    rng = np.random.default_rng(0)
+    T, ny, nx = 60, 3, 4
+    ens = rng.choice(["El Niño", "Neutral", "La Niña"], T)
+    iod = rng.choice(["Positive", "Neutral", "Negative"], T)
+    ens[:10], iod[:10] = "El Niño", "Positive"
+    cat = rng.choice([-1.0, 0.0], (T, ny, nx))
+    both = (ens == "El Niño") & (iod == "Positive")
+    cat[both] = 1.0
+    years = np.arange(1960, 1960 + T)
+    season = {
+        "cat": cat, "done": np.ones(T, bool), "wet": np.ones((ny, nx), bool), "eth_w": np.ones((ny, nx)),
+        "eth_tot": np.where(both, 300.0, 100.0) + rng.normal(0, 1, T), "eth_t1": 150.0, "eth_t2": 250.0,
+    }
+    monkeypatch.setattr(ro, "_data", lambda: {"years": years, "seasons": {"kiremt": season}})
+    monkeypatch.setattr(ro, "season_classes", lambda s: {int(y): {"enso": e, "iod": i} for y, e, i in zip(years, ens, iod)})
+    r = ro.compare_drivers("kiremt")
+    by = {m["key"]: m["rpss_map"] for m in r["methods"]}
+    assert by["pairs"] > max(by["enso"], by["iod"]) + ro.COMBINE_MARGIN
+    assert r["combined_helps"] is True and r["best_combination"] == "pairs"
+
+
+def test_drivers_endpoint():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    j = TestClient(app).get("/api/rainfall/outlook/drivers").json()
+    assert [s["season"] for s in j["seasons"]] == ["belg", "kiremt", "ond"]
+    assert {s["season"]: s["best"] for s in j["seasons"]}["kiremt"] == "enso"

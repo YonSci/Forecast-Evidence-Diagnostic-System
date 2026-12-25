@@ -29,6 +29,11 @@ leave-one-out penalises them: when past neutral seasons split evenly, the
 held-out season's own category is always the rarest of the rest, so it would
 never be "hit" -- a hit rate under the 33 % chance level for a method that
 works well in El Niño and La Niña years.
+
+compare_drivers() scores ENSO alone, the IOD alone and two ways of using
+both on the same seasons, so the page can open on the better ocean for each
+season. Neither combination has beaten the better single ocean: splitting
+about 45 seasons into ENSO x IOD pairs leaves too few per pair.
 """
 from __future__ import annotations
 
@@ -216,6 +221,119 @@ def build(season: str, driver: str = "enso") -> dict:
             f"Categories: 1991–2020 terciles. {classed_by}"
         ),
         "source": SOURCE,
+    }
+
+
+# --- Which ocean to use: ENSO, the IOD, or both -----------------------------
+# Two ways of using both oceans, fixed in advance (not tuned per season):
+# "pairs" = how often each category came in past seasons of the same ENSO
+# phase AND IOD phase, pulled towards the mean of the two single-ocean odds
+# with the weight of PAIR_PRIOR_YEARS seasons (there are 1-23 seasons per
+# pair); "blend" = BLEND x the ENSO odds + (1 - BLEND) x the IOD odds.
+PAIR_PRIOR_YEARS = 8.0
+BLEND = 0.5
+COMPARE_METHODS = ("enso", "iod", "pairs", "blend")
+# A combination must beat the better single ocean by this much RPSS (over
+# the map) to be called an improvement; smaller differences are noise.
+COMBINE_MARGIN = 0.02
+
+
+def _shrunk(counts: np.ndarray, n: np.ndarray, prior: np.ndarray | float = 1 / 3, weight: float = PRIOR_YEARS) -> np.ndarray:
+    return (counts + weight * prior) / (n + weight)
+
+
+def compare_drivers(season: str) -> dict:
+    """Leave-one-out skill of ENSO alone, the IOD alone and the two ways of
+    using both, scored on the same past seasons (those with both phases
+    known), knowing each season's phases as in build(). `best` is the single
+    ocean with the higher RPSS over the map, or None if neither beat
+    climatology; `combined_helps` whether either combination beat it by
+    COMBINE_MARGIN."""
+    if season not in SEASON_LABELS:
+        raise RainfallUnavailable(f"Unknown season '{season}'.")
+    data = _data()
+    s = data["seasons"][season]
+    classes = season_classes(season)
+    idx, ens, iod = [], [], []
+    for i, (y, d) in enumerate(zip(data["years"], s["done"])):
+        c = classes.get(int(y)) or {}
+        if d and c.get("enso") in PHASES and c.get("iod") in IOD_PHASES:
+            idx.append(i)
+            ens.append(c["enso"])
+            iod.append(c["iod"])
+    if len(idx) < 10:
+        raise RainfallUnavailable(f"Too few past {SEASON_LABELS[season]} seasons with both ENSO and IOD phases.")
+    idx_a, ens_a, iod_a = np.array(idx), np.array(ens), np.array(iod)
+    cat = s["cat"][idx_a]
+    terciles = [_tercile(float(s["eth_tot"][i]), s["eth_t1"], s["eth_t2"]) for i in idx_a]
+    eobs = np.array([np.nan if t is None else t for t in terciles], dtype=float)
+    ww = np.where(s["wet"], s["eth_w"], 0.0)
+
+    def score(obs: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+        """Summed RPS of each method and of climatology over the seasons (obs: (T, ...))."""
+        ok_all = np.isfinite(obs)
+        oh = np.stack([(obs == c) & ok_all for c in CATS]).astype(float)  # (3, T, ...)
+        sums = {m: np.zeros(obs.shape[1:]) for m in (*COMPARE_METHODS, "clim")}
+        for t in range(len(obs)):
+            ok = ok_all[t]
+
+            def cond(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+                m = mask.copy()
+                m[t] = False
+                cnt = oh[:, m].sum(axis=1)
+                return cnt, cnt.sum(axis=0)
+
+            pe = _shrunk(*cond(ens_a == ens_a[t]))
+            pi = _shrunk(*cond(iod_a == iod_a[t]))
+            pp = _shrunk(*cond((ens_a == ens_a[t]) & (iod_a == iod_a[t])), prior=(pe + pi) / 2, weight=PAIR_PRIOR_YEARS)
+            probs = {"enso": pe, "iod": pi, "pairs": pp, "blend": BLEND * pe + (1 - BLEND) * pi,
+                     "clim": np.full(pe.shape, 1 / 3)}
+            for m, p in probs.items():
+                sums[m] += np.where(ok, _rps(p, obs[t]), 0.0)
+        return sums
+
+    cells = score(cat)
+    eth = score(eobs[:, None])
+    clim_c = cells["clim"]
+    scored = s["wet"] & (clim_c > 0)
+    methods = []
+    for m in COMPARE_METHODS:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            r = np.where(scored, 1.0 - cells[m] / clim_c, np.nan)
+        good = np.isfinite(r)
+        methods.append({
+            "key": m,
+            "rpss_map": round(1.0 - float(np.sum(np.where(scored, cells[m] * ww, 0.0))) / float(np.sum(np.where(scored, clim_c * ww, 0.0))), 3),
+            "rpss_ethiopia": round(1.0 - float(eth[m][0]) / float(eth["clim"][0]), 3),
+            "area_positive_pct": round(float(np.sum(np.where(good & (r > 0), ww, 0.0)) / max(float(np.sum(np.where(good, ww, 0.0))), 1e-9) * 100)),
+        })
+    by = {m["key"]: m for m in methods}
+    single = max(("enso", "iod"), key=lambda k: by[k]["rpss_map"])
+    best = single if by[single]["rpss_map"] > 0 else None
+    combo = max(("pairs", "blend"), key=lambda k: by[k]["rpss_map"])
+    helps = by[combo]["rpss_map"] >= max(by[single]["rpss_map"], 0.0) + COMBINE_MARGIN
+    pair_n: dict[str, int] = {}
+    for e, i in zip(ens, iod):
+        pair_n[f"{PHASE_KEYS[e]}|{i.lower()}"] = pair_n.get(f"{PHASE_KEYS[e]}|{i.lower()}", 0) + 1
+    return {
+        "season": season,
+        "season_label": SEASON_LABELS[season],
+        "years": len(idx),
+        "first_year": int(data["years"][idx[0]]),
+        "last_year": int(data["years"][idx[-1]]),
+        "methods": methods,
+        "best": best,
+        "best_combination": combo,
+        "combined_helps": bool(helps),
+        "pair_seasons": pair_n,
+        "margin": COMBINE_MARGIN,
+        "method": (
+            "Each past season was forecast from all the others (leave-one-out), knowing its ENSO and IOD phases, and scored "
+            "with the RPSS against always forecasting 1/3 each, over the whole map (area-weighted) and for the Ethiopia "
+            f"average. Pairs: past seasons of the same ENSO and IOD phase, pulled towards the mean of the two single-ocean "
+            f"odds with the weight of {PAIR_PRIOR_YEARS:g} seasons. Blend: half the ENSO odds plus half the IOD odds. Only "
+            "seasons with both phases known are used, so the single-ocean scores differ a little from the outlook's own."
+        ),
     }
 
 

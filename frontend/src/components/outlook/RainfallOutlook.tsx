@@ -7,7 +7,7 @@ import { Pill } from "../ui/Pill";
 import { useMsgs } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { OutlookDriver, RainOutlook, RainSeason } from "../../api/rainfall";
+import type { DriverComparison, DriverMethod, OutlookDriver, OutlookDrivers, RainOutlook, RainSeason } from "../../api/rainfall";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import { monthLabel } from "../../api/outlook";
 import { AnomalyLeafletMap } from "../maps/AnomalyLeafletMap";
@@ -26,7 +26,11 @@ type Slot = "warm" | "neutral" | "cool";
 type Weights = Record<Slot, number>;
 const SEASON = oneOf<RainSeason>(RAIN_SEASONS.map((x) => x.key), "belg");
 const METRIC = oneOf<Metric>(["likely", "below", "above", "skill"], "likely");
-const DRIVER = oneOf<OutlookDriver>(["enso", "iod"], "enso");
+// The ocean picked by hand; absent = the one with the better record for the season.
+const DRIVER: Codec<OutlookDriver | null> = {
+  parse: (raw) => (raw === "enso" || raw === "iod" ? raw : null),
+  format: (v) => v,
+};
 // Odds set by hand: ?odds=60-30-10 (warm, neutral, cool phase, %); absent = NMME's.
 const ODDS: Codec<Weights | null> = {
   parse: (raw) => {
@@ -195,6 +199,82 @@ export function LikelyLegend() {
   );
 }
 
+const METHOD_NAMES: Record<DriverMethod, string> = {
+  enso: "ENSO alone",
+  iod: "IOD alone",
+  pairs: "Both: same ENSO & IOD phases",
+  blend: "Both: half of each",
+};
+const pct = (x: number) => `${signed(x * 100, 0)}%`;
+
+/**
+ * Which ocean drives this season's outlook, and why: the leave-one-out skill
+ * of ENSO alone, the IOD alone and two ways of using both, on the same seasons.
+ */
+function DriverChoice({ cmp, driver, chosen, onUse }: { cmp: DriverComparison; driver: OutlookDriver; chosen: boolean; onUse: (k: OutlookDriver) => void }) {
+  const by = Object.fromEntries(cmp.methods.map((m) => [m.key, m])) as Record<DriverMethod, DriverComparison["methods"][number]>;
+  const seasonShort = RAIN_SEASONS.find((x) => x.key === cmp.season)!.short;
+  const other: OutlookDriver = driver === "enso" ? "iod" : "enso";
+  const combo = by[cmp.best_combination];
+  const single = cmp.best ? by[cmp.best] : by[by.enso.rpss_map >= by.iod.rpss_map ? "enso" : "iod"];
+  const vs = (a: OutlookDriver, b: OutlookDriver) => `${pct(by[a].rpss_map)} past skill over the map, against ${pct(by[b].rpss_map)} for ${DRIVERS[b].short}`;
+  return (
+    <div className="rain-driver-choice" role="note">
+      <b>Which ocean for the {seasonShort}?</b>{" "}
+      {cmp.best == null ? (
+        <>Neither has beaten climatology in past {seasonShort} seasons (ENSO {pct(by.enso.rpss_map)}, IOD {pct(by.iod.rpss_map)} over the map), so read this map as {DRIVERS[driver].short}&apos;s pull on the rains, not a forecast.</>
+      ) : cmp.best === driver ? (
+        <>{chosen ? "" : "Showing "}{DRIVERS[driver].short}{chosen ? " has" : ", which has"} the better record: {vs(driver, other)}.</>
+      ) : (
+        <>{DRIVERS[cmp.best].short} has the better record: {vs(cmp.best, driver)}.</>
+      )}{" "}
+      {cmp.combined_helps
+        ? `Using both together did better (${pct(combo.rpss_map)}), which this outlook does not offer yet.`
+        : cmp.best == null
+          ? `Using both together did no better (at best ${pct(combo.rpss_map)}).`
+          : `Using both together did no better (at best ${pct(combo.rpss_map)}, against ${pct(single.rpss_map)} for ${DRIVERS[cmp.best].short} alone).`}
+      {cmp.best && cmp.best !== driver && (
+        <>
+          {" "}
+          <button type="button" className="link-button" onClick={() => onUse(cmp.best!)}>Switch to {DRIVERS[cmp.best].short}</button>
+        </>
+      )}
+      <details>
+        <summary>Compare all four</summary>
+        <div className="table-scroll">
+          <table className="rain-driver-table">
+            <caption className="sr-only">Past skill of each way of forecasting the {seasonShort}, {cmp.first_year}–{cmp.last_year}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Method</th>
+                <th scope="col" className="num">Past skill over the map</th>
+                <th scope="col" className="num">Ethiopia average</th>
+                <th scope="col" className="num">Area beating climatology</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cmp.methods.map((m) => (
+                <tr key={m.key} className={m.key === cmp.best ? "best" : undefined}>
+                  <th scope="row">{METHOD_NAMES[m.key]}{m.key === cmp.best && <span className="hint"> · better record</span>}</th>
+                  <td className="num">{pct(m.rpss_map)}</td>
+                  <td className="num">{pct(m.rpss_ethiopia)}</td>
+                  <td className="num">{m.area_positive_pct}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint">
+          {cmp.years} {seasonShort} seasons, {cmp.first_year}–{cmp.last_year}. {cmp.method} Past skill is the RPSS against
+          always forecasting a third each (0% = no better, 100% = perfect); as the phases were known, these are upper bounds.
+          Seasons per ENSO and IOD pair range from {Math.min(...Object.values(cmp.pair_seasons))} to{" "}
+          {Math.max(...Object.values(cmp.pair_seasons))}{cmp.combined_helps ? "." : ", too few for the pairs to learn much on their own."}
+        </p>
+      </details>
+    </div>
+  );
+}
+
 /**
  * Ocean-driver rainfall outlook: the chance of a below-, near- or above-normal
  * Belg / Kiremt / Bega at every location, from the chances of El Niño,
@@ -206,8 +286,14 @@ export function LikelyLegend() {
 export function RainfallOutlook() {
   // Kept in the address (?driver=&season=&layer=&odds=&lat=&lon=), so a
   // shared link opens this outlook with the same odds and map.
-  const [driver, setDriver] = useUrlState("driver", DRIVER);
+  const [chosen, setDriver] = useUrlState("driver", DRIVER);
   const [season, setSeason] = useUrlState("season", SEASON);
+  // Unless an ocean was picked, wait for the comparison and open on the one
+  // with the better record for this season (ENSO if it cannot be had).
+  const drivers = useFetch<OutlookDrivers>("/api/rainfall/outlook/drivers");
+  const cmp = drivers.data?.seasons.find((x) => x.season === season) ?? null;
+  const driver: OutlookDriver = chosen ?? cmp?.best ?? "enso";
+  const waiting = !chosen && drivers.loading;
   const [metric, setMetric] = useUrlState("layer", METRIC);
   const [point, setPoint] = useUrlPoint();
   const [oddsInAddress, setOddsInAddress] = useUrlState("odds", ODDS);
@@ -218,7 +304,7 @@ export function RainfallOutlook() {
     const t = window.setTimeout(() => setOddsInAddress(custom), 300);
     return () => window.clearTimeout(t);
   }, [custom, setOddsInAddress]);
-  const res = useFetch<AnyOutlook>("/api/rainfall/outlook", { season, driver });
+  const res = useFetch<AnyOutlook>(waiting ? null : "/api/rainfall/outlook", { season, driver });
   const def = DRIVERS[driver];
   const PHASES = def.phases;
   const PRESETS = presets(def.warm, def.cool);
@@ -350,6 +436,8 @@ export function RainfallOutlook() {
           </div>
         </div>
       </div>
+
+      {cmp && <DriverChoice cmp={cmp} driver={driver} chosen={!!chosen} onUse={(k) => { setDriver(k); setCustom(null); setPoint(null); }} />}
 
       {res.error ? (
         <p className="hint">The rainfall outlook is not available right now ({res.error}).</p>
@@ -547,6 +635,7 @@ export function RainfallOutlook() {
               {driver === "enso"
                 ? "It uses the ENSO phase only, not its strength or the Indian Ocean Dipole"
                 : "It uses the IOD phase only, not ENSO. The two often come together (every positive-IOD Bega since 1982 was also an El Niño year), so the two outlooks overlap and should not be added up: the Indian Ocean section above shows them side by side"}
+              {" "}(using both together has not done better in past seasons: see <i>Which ocean</i> above)
               , and there are only{" "}
               {Math.min(...PHASES.map((p) => o.conditional[p.key].n))}–{Math.max(...PHASES.map((p) => o.conditional[p.key].n))}{" "}
               past seasons per phase, so local odds are noisy (they are pulled towards a third each to damp this). It is a
