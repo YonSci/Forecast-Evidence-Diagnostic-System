@@ -141,6 +141,15 @@ DATASETS = [
         "params": {"season": "belg, kiremt (default) or ond", "region": "region pcode, or ET (default)"},
     },
     {
+        "name": "track-record-reliability",
+        "title": "Outlook track record: are the chances honest?",
+        "description": "Every chance the ENSO rainfall outlook gave since 1981 (each category, Ethiopia and every "
+                       "region, both versions), grouped by size: how many, from how many seasons, the average chance "
+                       "given and how often that category came, with a 90% range from resampling seasons.",
+        "page": "/dashboard/track-record",
+        "params": {"season": "belg, kiremt (default) or ond"},
+    },
+    {
         "name": "nmme-record",
         "title": "NMME ocean forecast record",
         "description": "Every NMME multi-model-mean 3-month forecast of the IOD (DMI) or Niño 3.4 since April 2018, "
@@ -777,6 +786,38 @@ def track_record_csv(season: Season = Query("kiremt"), region: str = Query("ET")
         page_query=f"?season={season}" + (f"&region={region}" if region != "ET" else ""),
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), f"track-record-{season}-{region}.csv")
+
+
+@router.get("/track-record-reliability.csv", response_class=Response)
+def track_record_reliability_csv(season: Season = Query("kiremt")) -> Response:
+    """The outlook's chances grouped by size, against how often the category came."""
+    o = rain_routes.outlook_track_record(season=season)
+    cols = ["version", "chance_from_pct", "chance_to_pct", "forecasts", "seasons",
+            "average_chance_pct", "came_pct", "came_low90_pct", "came_high90_pct"]
+    rows = []
+    for v in ("beforehand", "knowing"):
+        for b in o["reliability"][v]:
+            rows.append([v, b["lo"], b["hi"], b["n"], b["seasons"], b["mean_pct"], b["observed_pct"],
+                         b["observed_lo90"], b["observed_hi90"]])
+        f = o["reliability_favoured"][v]
+        rows.append([f"{v}, favoured", f["lo"], f["hi"], f["n"], f["seasons"], f["mean_pct"], f["observed_pct"],
+                     f["observed_lo90"], f["observed_hi90"]])
+    nt = o["reliability_note"]
+    notes = _notes(
+        "track-record-reliability",
+        f"{o['season_label']}, {o['first_year']}–{o['last_year']}: every chance of below, near and above normal the "
+        f"outlook gave, for Ethiopia and {nt['areas'] - 1} regions, each season scored leaving that season out.",
+        "beforehand: with only the ENSO odds known a month before the season; knowing: knowing the ENSO phase the "
+        f"season had. The favoured rows pool every chance of {o['likely_min_pct']}% or more.",
+        "came_pct: how often that category came. A well-judged outlook's came_pct is near its average_chance_pct.",
+        f"came_low90_pct, came_high90_pct: a 90% range from resampling whole seasons ({nt['draws']} times), as the "
+        f"areas in one season share its rain; widened to at least the Wilson range for that many seasons where fewer "
+        f"than {nt['few_seasons']} seasons, or all hits or all misses, are in the row.",
+        "Source: CHIRPS v2.0 seasonal rainfall; ENSO odds from NOAA's ONI history.",
+        blank=f"Blank cells: no chances of that size, or (ranges) under {nt['min_seasons']} seasons.",
+        page_query=f"?season={season}",
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"track-record-reliability-{season}.csv")
 
 
 @router.get("/nmme-record.csv", response_class=Response)

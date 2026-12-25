@@ -45,6 +45,9 @@ ENSO_THRESHOLD = 0.5
 LIKELY_MIN = 0.40
 FIRST_ENSO_YEAR = 1951
 REL_BINS = (0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 1.01)  # forecast-probability bins for the reliability table
+REL_DRAWS = 1000  # season resamples for its 90 % ranges
+REL_MIN_SEASONS = 5  # fewer seasons in a bin: no range
+REL_FEW_SEASONS = 15  # fewer: the range is at least the Wilson range for that many seasons
 VERSIONS = ("beforehand", "knowing")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _CODES = ("DJF", "JFM", "FMA", "MAM", "AMJ", "MJJ", "JJA", "JAS", "ASO", "SON", "OND", "NDJ")
@@ -190,23 +193,63 @@ def summarize(rows: list[dict], version: str) -> dict | None:
     }
 
 
-def reliability(rows: list[dict], version: str) -> list[dict]:
-    """Pooled over categories: forecasts in each probability bin, and how
-    often that category came."""
+def _wilson90(p: float, m: int) -> tuple[float, float]:
+    """Wilson 90 % range for a share p of m independent tries."""
+    z2 = 1.645 ** 2
+    mid = (p + z2 / (2 * m)) / (1 + z2 / m)
+    half = 1.645 * math.sqrt(p * (1 - p) / m + z2 / (4 * m * m)) / (1 + z2 / m)
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+def reliability(rows: list[dict], version: str, bins: tuple = REL_BINS) -> list[dict]:
+    """Pooled over categories (and areas): forecasts in each probability bin,
+    and how often that category came, with a 90 % range for that from
+    resampling whole seasons (REL_DRAWS times). Areas in one season share its
+    rain, so the season is the unit: the range is wider than the count of
+    forecasts suggests. Resampling a few seasons gives too narrow a range
+    (none at all if every forecast in the bin hit or every one missed), so
+    for bins under REL_FEW_SEASONS seasons, or all hits or all misses, it is
+    widened to at least the Wilson range for as many independent tries as
+    there are seasons. `seasons`: the seasons with a forecast in the bin; no
+    range below REL_MIN_SEASONS."""
+    years = sorted({r["year"] for r in rows})
+    at = {y: i for i, y in enumerate(years)}
+    nb = len(bins) - 1
+    n = np.zeros((len(years), nb))
+    hit = np.zeros((len(years), nb))
+    psum = np.zeros(nb)
+    for r in rows:
+        for k, c in enumerate(outlook.CATS):
+            p = float(r[version][k])
+            b = int(np.searchsorted(bins, p, side="right")) - 1
+            if 0 <= b < nb:
+                n[at[r["year"]], b] += 1
+                hit[at[r["year"]], b] += r["obs"] == c
+                psum[b] += p
+    lo90, hi90 = np.full(nb, np.nan), np.full(nb, np.nan)
+    if years:
+        draw = np.random.default_rng(0).integers(0, len(years), (REL_DRAWS, len(years)))
+        bn, bh = n[draw].sum(axis=1), hit[draw].sum(axis=1)
+        frac = np.divide(bh, bn, out=np.full(bn.shape, np.nan), where=bn > 0)
+        for b in range(nb):
+            f = frac[:, b][np.isfinite(frac[:, b])]
+            if len(f) >= 0.9 * REL_DRAWS:  # a bin most resamples fill
+                lo90[b], hi90[b] = np.percentile(f, [5, 95])
+    tot_n, tot_h = n.sum(axis=0), hit.sum(axis=0)
     out = []
-    for lo, hi in zip(REL_BINS[:-1], REL_BINS[1:]):
-        n = hit = 0
-        psum = 0.0
-        for r in rows:
-            for k, c in enumerate(outlook.CATS):
-                p = float(r[version][k])
-                if lo <= p < hi:
-                    n += 1
-                    psum += p
-                    hit += r["obs"] == c
+    for b, (lo, hi) in enumerate(zip(bins[:-1], bins[1:])):
+        k, m = int(tot_n[b]), int((n[:, b] > 0).sum())
+        if m < REL_MIN_SEASONS or not np.isfinite(lo90[b]):
+            lo90[b] = hi90[b] = np.nan
+        elif m < REL_FEW_SEASONS or tot_h[b] in (0, k):
+            w_lo, w_hi = _wilson90(tot_h[b] / k, m)
+            lo90[b], hi90[b] = min(lo90[b], w_lo), max(hi90[b], w_hi)
         out.append({
-            "lo": round(lo * 100), "hi": round(min(hi, 1.0) * 100), "n": n,
-            "mean_pct": round(psum / n * 100) if n else None, "observed_pct": round(hit / n * 100) if n else None,
+            "lo": round(lo * 100), "hi": round(min(hi, 1.0) * 100), "n": k, "seasons": m,
+            "mean_pct": round(psum[b] / k * 100) if k else None,
+            "observed_pct": round(tot_h[b] / k * 100) if k else None,
+            "observed_lo90": None if not k or not np.isfinite(lo90[b]) else round(float(lo90[b]) * 100),
+            "observed_hi90": None if not k or not np.isfinite(hi90[b]) else round(float(hi90[b]) * 100),
         })
     return out
 
@@ -334,7 +377,9 @@ def _enso_record(fc: dict[int, dict], years: set[int]) -> dict:
 
 def overview(season: str = "kiremt") -> dict:
     """Ethiopia's and every region's record for the season, RPSS maps for
-    both versions, the ENSO forecast's own record and a reliability table."""
+    both versions, the ENSO forecast's own record and a reliability table
+    (pooled over Ethiopia and the regions, with 90 % ranges by season), and
+    the same for every favoured chance (LIKELY_MIN or more) together."""
     b = _build(season)
     data = enso_rain._data()
     rows_all = [r for a in b["areas"] for r in a["rows"]]
@@ -355,6 +400,9 @@ def overview(season: str = "kiremt") -> dict:
         ],
         "enso_record": _enso_record(b["fc"], seasons),
         "reliability": {v: reliability(rows_all, v) for v in VERSIONS},
+        "reliability_favoured": {v: reliability(rows_all, v, (LIKELY_MIN - 1e-9, 1.01))[0] for v in VERSIONS},
+        "reliability_note": {"draws": REL_DRAWS, "min_seasons": REL_MIN_SEASONS, "few_seasons": REL_FEW_SEASONS,
+                             "areas": len(b["areas"])},
         "lats": [round(float(x), 3) for x in data["lat"]],
         "lons": [round(float(x), 3) for x in data["lon"]],
         "bounds": enso_rain._bounds(data["lat"], data["lon"]),

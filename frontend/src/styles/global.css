@@ -935,6 +935,11 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .onset-subhead { margin: 10px 0 0; font-size: 0.86rem; font-weight: 600; color: var(--ink-2); border-top: 1px solid var(--hairline); padding-top: 10px; }
 .plume-legend .onset-legend-rule { height: 0 !important; border-top: 2px dotted var(--muted); background: none; vertical-align: 3px !important; }
 .onset-dot { display: inline-block; width: 9px !important; height: 9px !important; border-radius: 50%; vertical-align: 0 !important; }
+.plume-legend .rel-legend-range { width: 3px !important; height: 14px !important; background: var(--accent); opacity: 0.55; border-radius: 0; vertical-align: -2px !important; }
+.rel-legend-line { vertical-align: 2px; margin-right: 5px; }
+.rel-card .plume-legend { margin-top: 4px; }
+.rel-card > .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+.rel-card .rel-lead { margin: 0 0 8px; }
 
 /* Alerts tab */
 .alerts-subscribe { display: flex; align-items: center; gap: 16px; margin: 18px 0 8px; padding: 16px 20px; }

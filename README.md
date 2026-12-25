@@ -274,9 +274,22 @@ season. NMME's archived forecasts only go back to 2018, so those odds come from 
 season's Niño-3.4 on the latest ONI and its 3-month change (every other year since 1951), with
 normal errors (how NMME's own ENSO odds compare on the seasons since 2018 is scored below). Shows the
 RPSS, how often the favoured category (40 % or more) came, how often below-normal warnings came true,
-a season-by-season strip, RPSS maps and a reliability table. For Kiremt over Ethiopia: RPSS +7 % with
+a season-by-season strip, RPSS maps and a reliability diagram. For Kiremt over Ethiopia: RPSS +7 % with
 the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
 times.
+
+The **reliability diagram** ("Are the chances honest?") pools every chance the outlook gave (each
+category, Ethiopia and the 14 regions) into groups by size and plots each group's average chance
+against how often that category came. Each point has a 90 % range from resampling whole seasons
+(1000 times, `track_record.reliability`): the areas in one season share its rain, so the season is
+the unit and the range is wider than the count of chances suggests. Where fewer than 15 seasons fill
+a group, or every chance in it hit or every one missed, the range is widened to at least the Wilson
+range for that many seasons; under 5 seasons it has none. Each group is called about right (the chance
+given is inside the range), too sure (it came nearer a third) or too timid. A sentence pools every
+favoured chance (40 % or more): with the odds a month before, for Kiremt they averaged 48 % and came
+43 % (34–52 %, about right); for Belg 44 % and 32 % (25–38 %, too sure); for Bega 46 % and 37 %
+(29–45 %, too sure). Part of the shortfall is the strict leave-one-out test. The figures are in a
+table under the chart and in `GET /api/downloads/track-record-reliability.csv?season=`.
 
 The same tab scores the outlook with **NMME's archived odds** on the seasons since 2018
 (`GET /api/rainfall/track-record/nmme?season=&region=`; `track_record.nmme_record`): for each season,

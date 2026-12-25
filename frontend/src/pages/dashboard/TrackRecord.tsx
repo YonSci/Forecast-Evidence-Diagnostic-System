@@ -13,6 +13,8 @@ import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
 import { TrackStrip } from "../../components/outlook/TrackStrip";
 import { NmmeTrack } from "../../components/outlook/NmmeTrack";
+import { ReliabilityChart } from "../../components/outlook/ReliabilityChart";
+import { VERDICT_TEXT, verdict } from "../../lib/reliability";
 import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { SKILL_SCALE } from "../../lib/rainScales";
@@ -83,6 +85,8 @@ export function TrackRecord() {
   const grid: GridResponse | null = useMemo(() => (o ? { lats: o.lats, lons: o.lons, values: o.rpss[version], unit: "%" } : null), [o, version]);
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   const sum: TrackSummary | null = d?.summary[version] ?? null;
+  const fav = o?.reliability_favoured?.[version] ?? null;
+  const favVerdict = fav ? verdict(fav) : "few";
   const other: TrackSummary | null = d?.summary[version === "beforehand" ? "knowing" : "beforehand"] ?? null;
   const rows = useMemo(
     () => [...(o?.areas.slice(1) ?? [])].sort((a, b) => Number(a.small) - Number(b.small) || (b.beforehand?.rpss ?? -9) - (a.beforehand?.rpss ?? -9)),
@@ -272,32 +276,66 @@ export function TrackRecord() {
                 Gray: no better than always forecasting a third each. Blank: sea or outside the {seasonShort} rains.
               </p>
             </div>
-            <div className="card">
-              <h3 style={{ marginBottom: 6 }}>Are the chances honest?</h3>
-              <p className="hint" style={{ marginBottom: 10 }}>
-                All the chances the outlook gave for {seasonShort} (each category, every area and season), grouped: when it said about X%,
-                did that category come about X% of the time? ({VERSION_LABEL[version]}.)
+            <div className="card rel-card">
+              <div className="card-head">
+                <h3 style={{ margin: 0 }}>Are the chances honest?</h3>
+                <DownloadCsv name="track-record-reliability" params={{ season }} label="CSV" what="the chances grouped by size, against how often each came" />
+              </div>
+              <p className="hint rel-lead">
+                Every chance the outlook gave for {seasonShort} {o.first_year}–{o.last_year} (each category, Ethiopia and {o.reliability_note.areas - 1} regions),
+                grouped by size: when it said about X%, did that category come about X% of the time? ({VERSION_LABEL[version]}.)
               </p>
-              <table className="regions-table">
-                <thead>
-                  <tr>
-                    <th>Chance given</th>
-                    <th className="num">Times</th>
-                    <th className="num">Average given</th>
-                    <th className="num">How often it came</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {o.reliability[version].filter((b) => b.n > 0).map((b) => (
-                    <tr key={b.lo}>
-                      <td>{b.lo}–{b.hi}%</td>
-                      <td className="num">{b.n}</td>
-                      <td className="num">{b.mean_pct}%</td>
-                      <td className="num"><b>{b.observed_pct}%</b>{b.n < 30 && <span className="hint"> (few)</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {fav && fav.observed_pct != null && (
+                <p className="rel-lead">
+                  When it gave a category {o.likely_min_pct}% or more (on average {fav.mean_pct}%), that category came{" "}
+                  <b>{fav.observed_pct}%</b> of the time
+                  {fav.observed_lo90 != null && <> (90% range {fav.observed_lo90}–{fav.observed_hi90}%)</>}:{" "}
+                  {favVerdict === "sure"
+                    ? <>too sure. Read its favoured chances as nearer {fav.observed_pct}%.</>
+                    : favVerdict === "timid"
+                      ? <>too timid: the favoured category came more often than it said.</>
+                      : favVerdict === "right"
+                        ? <>about right.</>
+                        : <>too few seasons to tell.</>}
+                </p>
+              )}
+              <ReliabilityChart bins={o.reliability[version]} label={`${seasonShort}, ${PHRASE[version]}`} />
+              <p className="hint" style={{ marginTop: 6 }}>
+                The ranges come from resampling whole seasons, as the areas in one season share its rain, so they are wider than the
+                count of chances suggests. Part of any shortfall is the strict test: leaving each season out of its own odds tips them
+                away from what it brought.
+              </p>
+              <details className="rel-table">
+                <summary>The figures</summary>
+                <div className="table-scroll" tabIndex={0} role="region" aria-label="The chances grouped by size">
+                  <table className="regions-table">
+                    <thead>
+                      <tr>
+                        <th>Chance given</th>
+                        <th className="num">Chances</th>
+                        <th className="num">Seasons</th>
+                        <th className="num">Average</th>
+                        <th className="num">Came</th>
+                        <th className="num">90% range</th>
+                        <th>Verdict</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {o.reliability[version].filter((b) => b.n > 0).map((b) => (
+                        <tr key={b.lo}>
+                          <td>{b.lo}–{b.hi}%</td>
+                          <td className="num">{b.n}</td>
+                          <td className="num">{b.seasons}</td>
+                          <td className="num">{b.mean_pct}%</td>
+                          <td className="num"><b>{b.observed_pct}%</b></td>
+                          <td className="num">{b.observed_lo90 == null ? "–" : `${b.observed_lo90}–${b.observed_hi90}%`}</td>
+                          <td>{VERDICT_TEXT[verdict(b)]}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
             </div>
           </div>
 

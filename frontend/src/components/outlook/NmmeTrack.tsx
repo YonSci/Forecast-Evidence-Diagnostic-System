@@ -29,7 +29,7 @@ function rpss(s: NmmeSummary | null | undefined): string {
 }
 
 function timesText(k: number): string {
-  return k === 0 ? "in none" : k === 1 ? "once" : `${k} times`;
+  return k === 0 ? "in none" : k === 1 ? "once" : k === 2 ? "twice" : `${k} times`;
 }
 
 /** "2019-08" -> "Aug 2019". */

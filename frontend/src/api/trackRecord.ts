@@ -27,6 +27,19 @@ export interface TrackArea {
   knowing: TrackSummary | null;
 }
 
+export interface ReliabilityBin {
+  lo: number;
+  hi: number;
+  /** Chances given in the group, and the seasons they came from. */
+  n: number;
+  seasons: number;
+  mean_pct: number | null;
+  observed_pct: number | null;
+  /** 90% range of observed_pct; null under reliability_note.min_seasons seasons. */
+  observed_lo90: number | null;
+  observed_hi90: number | null;
+}
+
 export interface TrackOverview {
   season: RainSeason;
   season_label: string;
@@ -35,7 +48,11 @@ export interface TrackOverview {
   issue: { issued: string; oni_season: string; months_before: number };
   areas: TrackArea[];
   enso_record: { n: number; right: number; active_n: number; active_right: number };
-  reliability: Record<TrackVersion, { lo: number; hi: number; n: number; mean_pct: number | null; observed_pct: number | null }[]>;
+  /** Pooled over Ethiopia and the regions; ranges from resampling seasons. */
+  reliability: Record<TrackVersion, ReliabilityBin[]>;
+  /** Every chance of likely_min_pct or more, together. */
+  reliability_favoured: Record<TrackVersion, ReliabilityBin>;
+  reliability_note: { draws: number; min_seasons: number; few_seasons: number; areas: number };
   lats: number[];
   lons: number[];
   bounds: [[number, number], [number, number]];

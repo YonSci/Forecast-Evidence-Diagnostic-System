@@ -39,7 +39,7 @@ def test_catalogue_lists_every_download():
     names = [d["name"] for d in body["datasets"]]
     assert names == ["ocean-indices", "spi", "regions", "season-so-far", "season-regions",
                      "onset-dekads", "onset-years", "onset-regions", "dry-spells-dekads", "dry-spells-years",
-                     "dry-spells-regions", "track-record", "nmme-record", "alerts"]
+                     "dry-spells-regions", "track-record", "track-record-reliability", "nmme-record", "alerts"]
     routes = {r.path for r in app.routes}
     for d in body["datasets"]:
         assert d["path"] in routes and d["page"].startswith("/dashboard/") and d["title"]
@@ -284,3 +284,15 @@ def test_track_record_csv_has_the_nmme_odds_from_2018():
     assert got["iod_odds_pct_above"].tolist() == pytest.approx([r["iod_nmme"]["above"] for r in j["rows"]])
     assert got["enso_nmme_odds_pct_below"].tolist() == pytest.approx([r["enso_nmme"]["below"] for r in j["rows"]])
     assert df[df["year"] < 2018]["nmme_run"].isna().all()
+
+
+def test_track_record_reliability_csv_matches_the_page():
+    o = client.get("/api/rainfall/track-record", params={"season": "belg"}).json()
+    notes, df, r = _csv("/api/downloads/track-record-reliability.csv?season=belg")
+    assert 'filename="track-record-reliability-belg.csv"' in r.headers["content-disposition"]
+    before = df[df["version"] == "beforehand"]
+    assert before["came_pct"].tolist() == pytest.approx(
+        [b["observed_pct"] for b in o["reliability"]["beforehand"]], nan_ok=True)
+    fav = df[df["version"] == "knowing, favoured"].iloc[0]
+    assert fav["forecasts"] == o["reliability_favoured"]["knowing"]["n"]
+    assert any("resampling whole seasons" in x for x in notes)

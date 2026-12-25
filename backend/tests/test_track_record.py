@@ -32,6 +32,28 @@ def test_leave_one_out_and_mixing():
     assert s["below_calls"] == 6 and s["below_hits"] == 5
     rel = tr.reliability(rows, "knowing")
     assert sum(b["n"] for b in rel) == 36
+    assert all(b["seasons"] <= 12 for b in rel)
+
+
+def test_reliability_ranges_resample_seasons():
+    # 30 seasons of 10 areas each: in each, a 0.5 chance for one category,
+    # and the whole season either hits (in 15 of them) or misses together.
+    rows = []
+    for y in range(1990, 2020):
+        for _ in range(10):
+            rows.append({"year": y, "obs": 1 if y % 2 else -1, "knowing": np.array([0.25, 0.25, 0.5])})
+    b = {x["lo"]: x for x in tr.reliability(rows, "knowing")}[50]
+    assert b["n"] == 300 and b["seasons"] == 30 and b["observed_pct"] == 50
+    # 300 independent tries would give about +-5 points; 30 seasons about +-15.
+    assert b["observed_hi90"] - b["observed_lo90"] >= 22
+    assert b["observed_lo90"] <= 50 <= b["observed_hi90"]
+    # All misses in a few seasons still get a range above zero.
+    few = [{"year": y, "obs": -1, "knowing": np.array([0.2, 0.2, 0.6])} for y in range(2000, 2008)]
+    top = {x["lo"]: x for x in tr.reliability(few, "knowing")}[60]
+    assert top["observed_pct"] == 0 and top["observed_lo90"] == 0 and top["observed_hi90"] >= 20
+    assert {x["lo"]: x for x in tr.reliability(few[:4], "knowing")}[60]["observed_hi90"] is None  # under 5 seasons
+    fav = tr.reliability(rows, "knowing", (tr.LIKELY_MIN - 1e-9, 1.01))[0]
+    assert fav["n"] == 300 and fav["mean_pct"] == 50
 
 
 @pytest.fixture(scope="module")
