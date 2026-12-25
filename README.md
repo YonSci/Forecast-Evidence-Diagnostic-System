@@ -155,7 +155,13 @@ same 44–45 seasons since 1982, leave-one-out: past seasons of the same ENSO *a
 per pair) and half of each. Neither combination beats the better single ocean in any season (over
 the map, Kiremt: ENSO +6 %, pairs +4 %; Bega: IOD +4 %, half of each +3 %; Belg: all below zero),
 so the outlook opens on the better one for the season (ENSO for the Kiremt, the IOD for the Bega,
-ENSO for the Belg, where neither has helped) unless `?driver=` picks one, and says why. NMME files from November 2018
+ENSO for the Belg, where neither has helped) unless `?driver=` picks one, and says why. The rest of the
+platform follows the same choice (`outlook.season_driver`, `?driver=auto`): the briefing's and the
+bulletin's season odds, each region's outlook on the Regions tab (`driven`, next to the ENSO
+figures), and the next-season signals and advice on the Decisions tab and in the advisories, which
+name the ocean they use. An IOD-based season is judged on its leave-one-out skill knowing the IOD
+phase, as there is no record yet of IOD odds issued beforehand. NMME reaches the Bega from runs of
+about February; until then only the Belg and Kiremt are covered, and both stay with ENSO. NMME files from November 2018
 to March 2021 leave land unmasked (absolute temperatures and fill values over Sumatra and
 Java, inside the IOD East box); `file_indices` drops any value beyond ±10 K so such a run
 cannot distort the DMI.

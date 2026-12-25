@@ -36,12 +36,21 @@ def test_messages_from_parts():
     d = {"month": "2026-10", "spi3": -1.3, "spi12": 0.2, "pct_in_drought": 63}
     assert bulletin._drought_message(d).startswith("Drought index for the 3 months to October 2026: area-average SPI-3 −1.3 (moderately dry)")
     r = {
-        "season_label": "Belg (FMAM)", "year": 2027, "enso_probs": {"el_nino": 100, "neutral": 0, "la_nina": 0},
+        "season_label": "Belg (FMAM)", "year": 2027, "driver": "enso",
+        "phase_probs": {"el_nino": 100, "neutral": 0, "la_nina": 0},
         "partial": False, "covered": "FMAM", "favoured": "below", "favoured_pct": 50, "skill": {"rpss": 0.01}, "minor": False,
     }
     text = bulletin._outlook_message(r, "Afar")
     assert text.startswith("Belg 2027: NMME gives El Niño a 100% chance; past seasons with those odds favour below normal rain in Afar (50%)")
-    assert "weak signal" in text
+    assert "weak signal" in text and "IOD" not in text
+    # A season that follows the IOD names it.
+    r = {**r, "season_label": "Bega (OND)", "driver": "iod", "phase_probs": {"positive": 62, "neutral": 35, "negative": 3},
+         "favoured": "above", "skill": {"rpss": 0.04}}
+    text = bulletin._outlook_message(r, "Somali")
+    assert text.startswith("Bega 2027: NMME gives a positive IOD a 62% chance; past seasons with those odds favour above normal rain in Somali")
+    assert text.endswith("(IOD-based: of the two oceans it has the better record for the Bega.)")
+    r["phase_probs"] = {"positive": 10, "neutral": 80, "negative": 10}
+    assert bulletin._outlook_message(r, "Somali").startswith("Bega 2027: NMME gives neutral IOD a 80% chance")
 
 
 @pytest.fixture(scope="module")
@@ -80,3 +89,38 @@ def test_spell_message():
     sp_.update(complete=False, spell_now_pct=5)
     assert bulletin._spell_message(sp_, {"enso": "Neutral"}).endswith("against 6% usually by now. 5% is in one now.")
     assert bulletin._spell_message({**sp_, "spell_pct": None}, {}) is None
+
+
+def test_outlook_rows_follow_the_better_ocean(monkeypatch):
+    # A run reaching the Bega: the Bega follows the IOD (its better record),
+    # the Belg and Kiremt stay with ENSO, for Ethiopia and for a region.
+    from app.services.ocean import nmme_outlook
+    from app.services.rainfall import outlook
+
+    real = nmme_outlook.load_outlook()
+    if not real:
+        pytest.skip("no NMME outlook")
+    bega = {"season": "ond", "label": "Bega", "months_label": "OND", "year": 2027, "covered": "OND", "partial": False,
+            "nino34": 1.0, "dmi": 0.7, "probs": {"la_nina": 0, "neutral": 30, "el_nino": 70},
+            "iod_probs": {"negative": 2, "neutral": 28, "positive": 70}}
+    fake = {**real, "ethiopia_seasons": [s for s in real["ethiopia_seasons"] if s["season"] != "ond"] + [bega]}
+    monkeypatch.setattr(nmme_outlook, "load_outlook", lambda: fake)
+    monkeypatch.setattr(bulletin, "_summary_cache", {})
+    monkeypatch.setattr(bulletin, "_outlook_cache", {})
+    assert outlook.season_driver("ond") == "iod" and outlook.season_driver("kiremt") == "enso"
+    for pcode in ("ET", "ETH.005"):
+        b = bulletin.bulletin(pcode)
+        rows = {r["season"]: r for r in b["outlook"]}
+        assert rows["ond"]["driver"] == "iod" and rows["ond"]["phase_probs"] == {"positive": 70, "neutral": 28, "negative": 2}
+        assert all(r["driver"] == "enso" for s, r in rows.items() if s != "ond")
+        p = rows["ond"]["probs"]
+        assert abs(p["below"] + p["near"] + p["above"] - 100) < 0.5
+        msg = next(m for m in b["messages"] if m.startswith("Bega 2027"))
+        assert "positive IOD a 70% chance" in msg and "IOD-based" in msg
+        assert any("Dipole Mode Index" in s for s in b["sources"])
+    # Ethiopia's Bega odds are the IOD outlook's, weighted by NMME's IOD odds.
+    cond = {k: v["ethiopia"] for k, v in outlook.build("ond", "iod")["conditional"].items()}
+    w = bega["iod_probs"]
+    want = round(sum(w[k] / 100 * cond[k]["above"] for k in w), 1)
+    eth = {r["season"]: r for r in bulletin.bulletin("ET")["outlook"]}
+    assert abs(eth["ond"]["probs"]["above"] - want) < 0.2

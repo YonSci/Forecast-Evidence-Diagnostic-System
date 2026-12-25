@@ -98,13 +98,7 @@ def enso_iod(season: Season = Query("ond")) -> dict:
 
 
 def _latest_months() -> tuple[str | None, str | None]:
-    """Latest month of the ENSO year list and of the DMI: a newly finished
-    season changes the phase of that year, everything else is fixed."""
-    from app.services.ocean import enso_events, updater
-
-    ev = enso_events.load_events() or {}
-    months = ((updater.load_indices() or {}).get("monthly") or {}).get("months") or [None]
-    return ev.get("latest_month"), months[-1]
+    return outlook.latest_months()
 
 
 @lru_cache(maxsize=16)
@@ -134,8 +128,10 @@ def rainfall_outlook_drivers() -> dict:
 @router.get("/outlook")
 def rainfall_outlook(
     season: Season = Query("belg"),
-    driver: Literal["enso", "iod"] = Query(
-        "enso", description="enso: El Niño / neutral / La Niña; iod: positive / neutral / negative Indian Ocean Dipole."
+    driver: Literal["enso", "iod", "auto"] = Query(
+        "enso",
+        description="enso: El Niño / neutral / La Niña; iod: positive / neutral / negative Indian Ocean Dipole; "
+        "auto: the one with the better record for the season (see /outlook/drivers).",
     ),
     summary: bool = Query(False, description="Ethiopia averages and skill only, without the grids."),
 ) -> dict:
@@ -146,6 +142,9 @@ def rainfall_outlook(
     hindcast skill (RPSS) of the method, and the NMME phase probabilities
     for the next such season, if NMME covers it. The page combines the
     phases with the NMME (or the user's) probabilities."""
+    auto = driver == "auto"
+    if auto:
+        driver = outlook.season_driver(season)
     try:
         out = dict(_outlook(season, driver, _latest_months()))
     except enso_rain.RainfallUnavailable as exc:
@@ -158,6 +157,7 @@ def rainfall_outlook(
         }
         out["skill"] = {k: v for k, v in out["skill"].items() if k not in ("rpss", "hit_pct")}
     out["nmme"] = outlook.nmme_phase_probs(season, driver)
+    out["driver_auto"] = auto
     return out
 
 

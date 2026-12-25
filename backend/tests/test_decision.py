@@ -24,11 +24,16 @@ def test_usefulness():
     assert decision.usefulness(0.22, 0.01)["key"] == "conditional"
     assert decision.usefulness(0.22, 0.07)["key"] == "some"
     assert not decision.usefulness(0.0, 0.0)["counts"] and decision.usefulness(0.2, 0.0)["counts"]
-    row = {"season": "belg", "year": 2027, "enso_probs": {"el_nino": 100, "neutral": 0, "la_nina": 0}}
+    row = {"season": "belg", "year": 2027, "driver": "enso", "phase_probs": {"el_nino": 100, "neutral": 0, "la_nina": 0}}
     text = decision.usefulness_message(row, decision.usefulness(-0.04, -0.01), "Ethiopia")
     assert text.startswith("El Niño is strongly indicated for Belg 2027")
-    assert "has not demonstrated reliable rainfall prediction for Belg across Ethiopia as a whole" in text
+    assert "the ENSO-only method has not demonstrated reliable rainfall prediction for Belg across Ethiopia as a whole" in text
     assert "EMI and ICPAC" in text
+    # An IOD-based season: named as such, judged on its skill knowing the phase.
+    row = {"season": "ond", "year": 2027, "driver": "iod", "phase_probs": {"positive": 55, "neutral": 40, "negative": 5}}
+    text = decision.usefulness_message(row, decision.usefulness(0.08, None), "Somali")
+    assert text.startswith("A positive IOD is favoured for Bega 2027 (55% in NMME); the IOD has the better record for the Bega.")
+    assert "The IOD-only method has shown some skill in Somali when the IOD phase was known." in text
 
 
 def _s(key, group, kind, met):

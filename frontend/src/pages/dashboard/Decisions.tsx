@@ -443,8 +443,9 @@ export function Decisions() {
             shown under it; it sorts areas for attention and is not a probability of harm. Above-normal seasonal rain is not a flood
             forecast, a rainfall deficit alone does not establish crop failure, and people living in a priority area are not all
             affected. Signals are labelled by source: observed rainfall (CHIRPS), platform model estimates (end-of-season scenarios),
-            the historical ENSO relationship (next-season odds from NMME's ENSO forecast) and official agencies (NOAA's ENSO status).
-            The ENSO-based odds are not EMI's official outlook: compare with EMI and ICPAC before acting. {d.resolution_note}
+            the historical ocean relationship (next-season odds from NMME's forecast of ENSO, or of the Indian Ocean Dipole for a season
+            where it has the better record) and official agencies (NOAA's ENSO status). These odds are not EMI's official outlook:
+            compare with EMI and ICPAC before acting. {d.resolution_note}
           </Callout>
         </div>
       )}

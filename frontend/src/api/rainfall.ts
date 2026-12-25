@@ -164,7 +164,11 @@ export interface OutlookDrivers {
 export interface RainOutlookSummary {
   season: RainSeason;
   season_label: string;
-  conditional: Record<OutlookPhaseKey, Pick<OutlookConditional, "n" | "years" | "ethiopia">>;
+  /** The driver used; with driver=auto, the one with the better record for the season. */
+  driver?: OutlookDriver;
+  driver_auto?: boolean;
+  /** Keyed by the driver's phases (el_nino / neutral / la_nina, or positive / neutral / negative). */
+  conditional: Record<string, Pick<OutlookConditional, "n" | "years" | "ethiopia">>;
   skill: Pick<RainOutlook["skill"], "ethiopia" | "area_positive_pct" | "years">;
-  nmme: RainOutlook["nmme"];
+  nmme: RainOutlook<string>["nmme"];
 }

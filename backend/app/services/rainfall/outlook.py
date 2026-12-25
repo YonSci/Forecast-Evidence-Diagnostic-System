@@ -337,6 +337,38 @@ def compare_drivers(season: str) -> dict:
     }
 
 
+def latest_months() -> tuple[str | None, str | None]:
+    """Latest month of the ENSO year list and of the DMI: a newly finished
+    season changes the phase of that year, everything else is fixed."""
+    from app.services.ocean import enso_events, updater
+
+    ev = enso_events.load_events() or {}
+    months = ((updater.load_indices() or {}).get("monthly") or {}).get("months") or [None]
+    return ev.get("latest_month"), months[-1]
+
+
+_driver_cache: dict = {}
+
+
+def season_driver(season: str) -> str:
+    """The ocean the outlooks use for this season: the one with the better
+    record in compare_drivers(), ENSO if neither has one (or it fails)."""
+    key = (season, latest_months())
+    if key not in _driver_cache:
+        try:
+            best = compare_drivers(season)["best"]
+        except RainfallUnavailable:
+            best = None
+        if len(_driver_cache) > 12:
+            _driver_cache.clear()
+        _driver_cache[key] = best or "enso"
+    return _driver_cache[key]
+
+
+DRIVER_NAMES = {"enso": "ENSO", "iod": "IOD"}
+PHASE_NAMES = {"el_nino": "El Niño", "la_nina": "La Niña", "positive": "a positive IOD", "negative": "a negative IOD"}
+
+
 def nmme_phase_probs(season: str, driver: str = "enso") -> dict | None:
     """The next NMME forecast for this Ethiopian season, if the outlook covers it."""
     from app.services.ocean import nmme_outlook

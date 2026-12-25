@@ -1,7 +1,7 @@
 // Regional bulletin: GET /api/rainfall/bulletin?region=
 // (backend/app/services/rainfall/bulletin.py).
 import type { OnsetAreaStats } from "./onset";
-import type { RainSeason } from "./rainfall";
+import type { OutlookDriver, RainSeason } from "./rainfall";
 import type { EndOutlook, ProgressOutcomes, ProgressStats } from "./seasonProgress";
 
 export interface BulletinOutlook {
@@ -11,7 +11,10 @@ export interface BulletinOutlook {
   run: string;
   partial: boolean;
   covered: string;
-  enso_probs: { el_nino: number; neutral: number; la_nina: number };
+  /** The ocean this season's odds follow: the one with the better record (GET /api/rainfall/outlook/drivers). */
+  driver: OutlookDriver;
+  /** NMME's odds of each phase of that driver (%): el_nino / neutral / la_nina, or positive / neutral / negative. */
+  phase_probs: Record<string, number>;
   probs: { below: number; near: number; above: number };
   favoured: "below" | "near" | "above" | null;
   favoured_pct: number;

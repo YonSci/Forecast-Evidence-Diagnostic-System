@@ -119,15 +119,17 @@ def _season_series(season: str) -> dict:
     return {"years": years, "done": done, "series": series, "normal": normal, "t1": t1, "t2": t2, "wet_share": wet_share}
 
 
-def _phase_stats(cats: list[int | None], phases: list[str | None]) -> tuple[dict, dict | None]:
-    """Shrunk P(category | phase) for each phase, and the leave-one-out skill."""
-    rows = [(p, c) for p, c in zip(phases, cats) if p in enso_rain.PHASES and c is not None]
+def _phase_stats(cats: list[int | None], phases: list[str | None], driver: str = "enso") -> tuple[dict, dict | None]:
+    """Shrunk P(category | phase) for each phase of the driver (ENSO or the
+    IOD), and the leave-one-out skill."""
+    drv = outlook.DRIVERS[driver]
+    rows = [(p, c) for p, c in zip(phases, cats) if p in drv["phases"] and c is not None]
     by_phase = {}
-    for ph in enso_rain.PHASES:
+    for ph in drv["phases"]:
         cs = [c for p, c in rows if p == ph]
         cnt = np.array([cs.count(c) for c in outlook.CATS], dtype=float)
         p = outlook._cond(cnt, np.array(float(len(cs))))
-        by_phase[outlook.PHASE_KEYS[ph]] = {
+        by_phase[drv["keys"][ph]] = {
             "n": len(cs),
             "below": int(cnt[0]), "near": int(cnt[1]), "above": int(cnt[2]),
             "p_below": round(float(p[0]) * 100, 1), "p_near": round(float(p[1]) * 100, 1), "p_above": round(float(p[2]) * 100, 1),
@@ -143,7 +145,7 @@ def _phase_stats(cats: list[int | None], phases: list[str | None]) -> tuple[dict
         o = np.array([float(obs)])
         r_f += float(outlook._rps(p[:, None], o)[0])
         r_c += float(outlook._rps(clim, o)[0])
-        if ph in outlook.ACTIVE_PHASES:  # see outlook.py on why neutral seasons are left out
+        if ph in drv["active"]:  # see outlook.py on why neutral seasons are left out
             hits += float(int(np.argmax(p)) - 1 == obs)
             n_hit += 1
     return by_phase, {
@@ -179,6 +181,12 @@ def summary(season: str) -> dict:
     years = [int(y) for y in ss["years"]]
     phases = [(classes.get(y) or {}).get("enso") for y in years]
     nmme = outlook.nmme_phase_probs(season)
+    # The ocean the outlooks follow for this season (outlook.season_driver):
+    # each region's odds from it, alongside the ENSO ones.
+    driver = outlook.season_driver(season)
+    d_phases = phases if driver == "enso" else [(classes.get(y) or {}).get("iod") for y in years]
+    d_nmme = nmme if driver == "enso" else outlook.nmme_phase_probs(season, driver)
+    d_keys = list(outlook.DRIVERS[driver]["keys"].values())
     last_done = max((i for i, d in enumerate(ss["done"]) if d), default=None)
 
     rows = []
@@ -197,6 +205,10 @@ def summary(season: str) -> dict:
             out_probs = {
                 c: round(sum(w[p] / 100 * by_phase[p][f"p_{c}"] for p in w), 1) for c in ("below", "near", "above")
             }
+        d_by, d_skill = (by_phase, skill) if driver == "enso" else _phase_stats(cats, d_phases, driver)
+        d_probs = None
+        if d_nmme:
+            d_probs = {c: round(sum(d_nmme[p] / 100 * d_by[p][f"p_{c}"] for p in d_keys), 1) for c in ("below", "near", "above")}
         latest = None
         if last_done is not None and np.isfinite(ser[last_done]):
             latest = {
@@ -224,6 +236,7 @@ def summary(season: str) -> dict:
                 "skill": skill,
                 "outlook": out_probs,
                 "latest": latest,
+                "driven": {"driver": driver, "outlook": d_probs, "skill": d_skill, "by_phase": d_by},
             },
         })
     return {
@@ -231,6 +244,8 @@ def summary(season: str) -> dict:
         "season_label": enso_rain.SEASON_LABELS[season],
         "drought_month": month,
         "nmme": nmme,
+        "driver": driver,
+        "driver_nmme": d_nmme,
         "regions": rows,
         "excluded": reg["excluded"],
         "base": f"{enso_rain.BASE_YEARS[0]}–{enso_rain.BASE_YEARS[1]}",

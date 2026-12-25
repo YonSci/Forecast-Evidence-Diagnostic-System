@@ -12,7 +12,7 @@ import { IodBar, IodLegend } from "../components/outlook/IodOutlook";
 import type { Changes } from "../api/changes";
 import { LangToggle } from "../components/ui/LangToggle";
 import type { RainOutlookSummary, RainSeason } from "../api/rainfall";
-import { combineEthiopia, likelyText, nmmeWeights } from "../lib/rainOutlook";
+import { combineEthiopia, likelyText } from "../lib/rainOutlook";
 import { signed } from "../lib/oceanFormat";
 import { longDate, useLang, useT } from "../i18n";
 import type { Messages } from "../i18n/en";
@@ -24,18 +24,19 @@ function headline(data: EnsoEvents | null, m: Messages): string {
   return `${m.phase(st.phase, st.strength)}${m.comma}${m.stage(st.stage_label)}`;
 }
 
-/** One season's ENSO-based rainfall odds (Ethiopia average), if NMME covers it. */
+/** One season's rainfall odds (Ethiopia average), if NMME covers it, from
+ * the ocean with the better record for that season (driver=auto). */
 function RainOdds({ season }: { season: RainSeason }) {
-  const r = useFetch<RainOutlookSummary>("/api/rainfall/outlook", { season, summary: "1" });
+  const r = useFetch<RainOutlookSummary>("/api/rainfall/outlook", { season, driver: "auto", summary: "1" });
   const o = r.data;
-  const w = o ? nmmeWeights(o) : null;
-  if (!o || !w || !o.nmme) return null;
-  const t = combineEthiopia(o.conditional, w);
+  if (!o || !o.nmme) return null;
+  const t = combineEthiopia(o.conditional, o.nmme);
   const sk = o.skill.ethiopia;
   return (
     <div className="briefing-rain-row">
       <div>
         <b>{o.season_label.split(" ")[0]} {o.nmme.year}</b>: {likelyText(t)}
+        {o.driver === "iod" && <span className="hint"> · IOD-based (the better record for this season)</span>}
         {sk && (
           <span className="hint">
             {" "}· past skill {signed(sk.rpss * 100, 0)}%{sk.rpss < 0.05 ? " (weak: close to climatology)" : ""}
@@ -174,11 +175,12 @@ export function Briefing() {
             <OutlookProbabilities data={out.data} />
             <div className="briefing-rain">
               <div className="briefing-note">
-                Chance of a below-, near- or above-normal season (Ethiopia average) from these ENSO odds and past CHIRPS
-                seasons of each phase:
+                Chance of a below-, near- or above-normal season (Ethiopia average) from NMME&apos;s odds and past CHIRPS seasons
+                of each phase, using ENSO, or the Indian Ocean Dipole for a season where it has the better record:
               </div>
               <RainOdds season="belg" />
               <RainOdds season="kiremt" />
+              <RainOdds season="ond" />
               <TercileLegend />
             </div>
           </>

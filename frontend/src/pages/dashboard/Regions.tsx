@@ -106,12 +106,13 @@ function metricValue(r: RegionRow, m: Metric, now: SeasonNow): { value: number |
       };
     }
     case "outlook": {
-      const v = likelyValue(se.outlook);
+      const o = se.driven.outlook;
+      const v = likelyValue(o);
       return {
-        value: se.outlook ? se.outlook.below : null,
-        color: se.outlook && se.normal_mm != null ? (v == null ? CLEAR_HEX : colorOf(v, OUTLOOK_SCALE)) : null,
-        text: se.outlook
-          ? `Below ${Math.round(se.outlook.below)}% · near ${Math.round(se.outlook.near)}% · above ${Math.round(se.outlook.above)}%: ${likelyText(se.outlook)}`
+        value: o ? o.below : null,
+        color: o && se.normal_mm != null ? (v == null ? CLEAR_HEX : colorOf(v, OUTLOOK_SCALE)) : null,
+        text: o
+          ? `Below ${Math.round(o.below)}% · near ${Math.round(o.near)}% · above ${Math.round(o.above)}%: ${likelyText(o)}`
           : "No NMME forecast for this season yet",
       };
     }
@@ -187,7 +188,10 @@ export function Regions() {
   }, [s, metric, sortBy, now]);
 
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
-  const target = s?.nmme ? `${seasonShort} ${s.nmme.year}` : `next ${seasonShort}`;
+  // The outlook follows the ocean with the better record for the season.
+  const dn = s?.driver_nmme ?? null;
+  const drvName = s?.driver === "iod" ? "IOD" : "ENSO";
+  const target = dn ? `${seasonShort} ${dn.year}` : `next ${seasonShort}`;
   const spiPoint: SpiPoint | null = d
     ? { scale: 3, lat: 0, lon: 0, in_ethiopia: true, months: d.spi3.months, spi: d.spi3.values, mean_monthly_mm: [] }
     : null;
@@ -263,8 +267,12 @@ export function Regions() {
           <p className="rain-summary-text">
             {metric === "drought" && <>SPI-3 for <b>{monthLabel(s.drought_month)}</b> (rainfall over the last three months against {s.base}).</>}
             {metric === "outlook" &&
-              (s.nmme ? (
-                <>Chance of a below-, near- or above-normal <b>{target}</b> for each region&apos;s average rainfall, from the NMME ENSO odds (run of {monthLabel(s.nmme.run)}) and past seasons of each phase.</>
+              (dn ? (
+                <>
+                  Chance of a below-, near- or above-normal <b>{target}</b> for each region&apos;s average rainfall, from the NMME {drvName} odds
+                  (run of {monthLabel(dn.run)}) and past seasons of each phase
+                  {s.driver === "iod" ? <>: the IOD has the better record for the {seasonShort} (<Link to={`/dashboard/enso-outlook?season=${season}`}>why</Link>)</> : null}.
+                </>
               ) : (
                 <>NMME does not reach {seasonShort} yet; pick Belg or Kiremt, or see the odds by ENSO phase in the table.</>
               ))}
@@ -341,15 +349,15 @@ export function Regions() {
                           <b>{seasonShort} in El Niño years:</b> {phaseText(row, "el_nino")}; <b>La Niña:</b> {phaseText(row, "la_nina")}
                           {row.season.minor && <span className="hint"> (a minor season here)</span>}.
                         </li>
-                        {row.season.outlook && (
+                        {row.season.driven.outlook && (
                           <li>
-                            <b>{target}:</b> {likelyText(row.season.outlook)}
-                            {row.season.skill && (
+                            <b>{target}{s.driver === "iod" ? " (IOD-based)" : ""}:</b> {likelyText(row.season.driven.outlook)}
+                            {row.season.driven.skill && (
                               <span className="hint">
-                                {" "}· past skill {signed(row.season.skill.rpss * 100, 0)}%{row.season.skill.rpss < 0.05 ? " (weak)" : ""}
+                                {" "}· past skill {signed(row.season.driven.skill.rpss * 100, 0)}%{row.season.driven.skill.rpss < 0.05 ? " (weak)" : ""}
                               </span>
                             )}
-                            <TercileBar t={row.season.outlook} compact />
+                            <TercileBar t={row.season.driven.outlook} compact />
                           </li>
                         )}
                       </>
@@ -399,8 +407,8 @@ export function Regions() {
                   <th className="num">{seasonShort} normal</th>
                   <th>{seasonShort} in El Niño years</th>
                   <th>in La Niña years</th>
-                  <th>{target}: below / near / above</th>
-                  <th className="num">Past skill</th>
+                  <th>{target}{s.driver === "iod" ? " (IOD-based)" : ""}: below / near / above</th>
+                  <th className="num">Past skill{s.driver === "iod" ? " (IOD)" : ""}</th>
                 </tr>
               </thead>
               <tbody>
@@ -430,11 +438,11 @@ export function Regions() {
                     <td>{r.season.normal_mm == null ? "–" : phaseText(r, "el_nino")}</td>
                     <td>{r.season.normal_mm == null ? "–" : phaseText(r, "la_nina")}</td>
                     <td style={{ minWidth: 170 }}>
-                      {r.season.outlook && r.season.normal_mm != null ? <TercileBar t={r.season.outlook} compact /> : <span className="hint">–</span>}
+                      {r.season.driven.outlook && r.season.normal_mm != null ? <TercileBar t={r.season.driven.outlook} compact /> : <span className="hint">–</span>}
                     </td>
                     <td className="num">
-                      {r.season.skill ? (
-                        <span className={r.season.skill.rpss < 0.05 ? "hint" : undefined}>{signed(r.season.skill.rpss * 100, 0)}%</span>
+                      {r.season.driven.skill ? (
+                        <span className={r.season.driven.skill.rpss < 0.05 ? "hint" : undefined}>{signed(r.season.driven.skill.rpss * 100, 0)}%</span>
                       ) : (
                         "–"
                       )}

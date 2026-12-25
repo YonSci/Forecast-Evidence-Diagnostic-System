@@ -179,14 +179,14 @@ def _enso_section() -> dict | None:
 _outlook_cache: dict = {}
 
 
-def _eth_outlook(season: str) -> tuple[dict, dict | None]:
-    """Ethiopia-average chances of each tercile given each ENSO phase, and the skill."""
-    from app.services.ocean import enso_events
-
-    key = (season, (enso_events.load_events() or {}).get("latest_month"))
+def _eth_outlook(season: str, driver: str = "enso") -> tuple[dict, dict | None]:
+    """Ethiopia-average chances of each tercile given each phase of the
+    driver (ENSO or the IOD), and the skill."""
+    key = (season, driver, outlook.latest_months())
     if key not in _outlook_cache:
-        b = outlook.build(season)
-        _outlook_cache.clear()
+        b = outlook.build(season, driver)
+        if len(_outlook_cache) > 6:
+            _outlook_cache.clear()
         _outlook_cache[key] = ({k: v["ethiopia"] for k, v in b["conditional"].items()}, b["skill"]["ethiopia"])
     return _outlook_cache[key]
 
@@ -194,24 +194,27 @@ def _eth_outlook(season: str) -> tuple[dict, dict | None]:
 def _outlook_section(pcode: str) -> list[dict]:
     rows = []
     for season in sp.SEASONS:
-        nmme = outlook.nmme_phase_probs(season)
+        # Each season follows the ocean with the better record (outlook.season_driver).
+        driver = outlook.season_driver(season)
+        nmme = outlook.nmme_phase_probs(season, driver)
         if not nmme:
             continue
-        w = {"el_nino": nmme["el_nino"], "neutral": nmme["neutral"], "la_nina": nmme["la_nina"]}
+        w = {k: nmme[k] for k in outlook.DRIVERS[driver]["keys"].values()}
         if pcode == "ET":
-            cond, skill = _eth_outlook(season)
+            cond, skill = _eth_outlook(season, driver)
             probs = {c: round(sum(w[p] / 100 * cond[p][c] for p in w), 1) for c in ("below", "near", "above")}
             minor = False
         else:
             row = _find(_regions_summary(season)["regions"], pcode)
-            probs, skill, minor = row["season"]["outlook"], row["season"]["skill"], row["season"]["minor"]
+            dv = row["season"]["driven"]
+            probs, skill, minor = dv["outlook"], dv["skill"], row["season"]["minor"]
         if not probs:
             continue
         fav, p = _favoured(probs)
         rows.append({
             "season": season, "season_label": sp.SEASON_LABELS[season], "year": nmme["year"],
             "run": nmme["run"], "partial": nmme["partial"], "covered": nmme["covered"],
-            "enso_probs": w, "probs": probs, "favoured": fav, "favoured_pct": round(p),
+            "driver": driver, "phase_probs": w, "probs": probs, "favoured": fav, "favoured_pct": round(p),
             "skill": skill, "minor": minor,
         })
     rows.sort(key=lambda r: (r["year"], list(sp.SEASONS).index(r["season"])))
@@ -343,12 +346,19 @@ def _enso_message(e: dict | None) -> str | None:
     return text
 
 
-def _outlook_message(r: dict, name: str) -> str:
-    w = r["enso_probs"]
+def phase_lead(r: dict) -> tuple[str, float]:
+    """The most likely phase of an outlook row's driver, named ('El Niño',
+    'neutral ENSO', 'a positive IOD'), and its chance."""
+    w = r["phase_probs"]
     phase = max(w, key=w.get)
-    pname = {"el_nino": "El Niño", "neutral": "neutral", "la_nina": "La Niña"}[phase]
+    name = f"neutral {outlook.DRIVER_NAMES[r['driver']]}" if phase == "neutral" else outlook.PHASE_NAMES[phase]
+    return name, w[phase]
+
+
+def _outlook_message(r: dict, name: str) -> str:
+    pname, pct = phase_lead(r)
     season = f"{_short(r['season_label'])} {r['year']}"
-    text = f"{season}: NMME gives {pname} a {w[phase]:.0f}% chance"
+    text = f"{season}: NMME gives {pname} a {pct:.0f}% chance"
     if r["partial"]:
         text += f" (forecast covers {r['covered']} only)"
     if r["favoured"]:
@@ -359,6 +369,8 @@ def _outlook_message(r: dict, name: str) -> str:
     if sk.get("rpss") is not None and sk["rpss"] < WEAK_SKILL:
         text += " — a weak signal: this method has done little better than climatology here"
     text += "."
+    if r["driver"] != "enso":
+        text += f" ({outlook.DRIVER_NAMES[r['driver']]}-based: of the two oceans it has the better record for the {_short(r['season_label'])}.)"
     if r["minor"]:
         text += f" ({_short(r['season_label'])} is a minor season here.)"
     return text
@@ -408,6 +420,7 @@ def bulletin(pcode: str = "ET") -> dict:
             "CHIRPS v2.0 dekadal and monthly rainfall (UCSB Climate Hazards Center), 0.25°, against 1991–2020",
             "NOAA CPC Oceanic Niño Index and ENSO discussion",
             "NMME ENSO forecasts",
+            *(["NOAA PSL Dipole Mode Index (ERSSTv5) and NMME IOD forecasts"] if any(r["driver"] == "iod" for r in outl) else []),
         ],
     }
 

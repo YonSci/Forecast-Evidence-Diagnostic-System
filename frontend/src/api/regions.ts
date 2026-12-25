@@ -1,7 +1,7 @@
 // Regional summaries: GET /api/rainfall/regions?season=, /api/rainfall/regions/{pcode}
 // (backend/app/services/rainfall/regions.py).
 import type { MonthPhase } from "./drought";
-import type { OutlookPhaseKey, RainOutlook, RainSeason } from "./rainfall";
+import type { OutlookDriver, OutlookPhaseKey, RainOutlook, RainSeason } from "./rainfall";
 
 export interface RegionPhaseStats {
   n: number;
@@ -26,6 +26,13 @@ export interface RegionRow {
     skill: { rpss: number; hit_pct: number | null; hit_n: number; n: number } | null;
     outlook: { below: number; near: number; above: number } | null;
     latest: { year: number; anom_pct: number | null; category: -1 | 0 | 1 | null; enso: MonthPhase } | null;
+    /** The outlook from the ocean with the better record for the season (same as outlook / skill for ENSO). */
+    driven: {
+      driver: OutlookDriver;
+      outlook: { below: number; near: number; above: number } | null;
+      skill: { rpss: number; hit_pct: number | null; hit_n: number; n: number } | null;
+      by_phase: Record<string, RegionPhaseStats>;
+    };
   };
 }
 
@@ -34,6 +41,9 @@ export interface RegionsSummary {
   season_label: string;
   drought_month: string;
   nmme: RainOutlook["nmme"];
+  /** The ocean the outlook follows for this season, and NMME's odds of its phases. */
+  driver: OutlookDriver;
+  driver_nmme: RainOutlook<string>["nmme"];
   regions: RegionRow[];
   excluded: { name: string; area_km2: number }[];
   base: string;

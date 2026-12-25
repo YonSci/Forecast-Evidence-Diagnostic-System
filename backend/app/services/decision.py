@@ -38,7 +38,7 @@ from pathlib import Path
 
 from app.config import OCEAN_DATA_DIR
 from app.services import exposure as expo
-from app.services.rainfall import bulletin, drought, regions, track_record
+from app.services.rainfall import bulletin, drought, outlook, regions, track_record
 from app.services.rainfall import dry_spells as spells_svc
 from app.services.rainfall import onset as onset_svc
 from app.services.rainfall import season_progress as sp
@@ -66,7 +66,7 @@ LEVELS = (  # (minimum dry-stress signals, key, label)
 SOURCE_TYPES = {
     "observed": "Observed (CHIRPS)",
     "model": "Platform model estimate",
-    "relationship": "Historical ENSO relationship",
+    "relationship": "Historical ENSO / IOD relationship",
     "official": "Official agency",
 }
 RESOLUTION_NOTE = (
@@ -75,7 +75,6 @@ RESOLUTION_NOTE = (
 )
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_PHASE = {"el_nino": "El Niño", "neutral": "neutral conditions", "la_nina": "La Niña"}
 
 
 class DecisionUnavailable(Exception):
@@ -126,33 +125,40 @@ def usefulness(knowing: float | None, beforehand: float | None) -> dict:
     return {"key": "some", "label": "Some demonstrated skill", "counts": True}
 
 
+def _drv(row: dict) -> str:
+    """'ENSO' or 'IOD': the ocean an outlook row follows."""
+    return outlook.DRIVER_NAMES[row.get("driver", "enso")]
+
+
 def usefulness_message(row: dict, use: dict, name: str) -> str:
     """The plain-language advice that goes with an outlook's usefulness."""
-    w = row["enso_probs"]
-    phase = max(w, key=w.get)
-    p = w[phase]
+    pname, p = bulletin.phase_lead(row)
+    d = _drv(row)
     season = f"{_short(row['season'])} {row['year']}"
-    if phase == "neutral":
-        lead = f"Neutral ENSO conditions are favoured for {season} ({p:.0f}%)"
+    if pname.startswith("neutral"):
+        lead = f"Neutral {d} conditions are favoured for {season} ({p:.0f}%)"
     else:
         how = "strongly indicated" if p >= 80 else "favoured" if p >= 50 else "possible"
-        lead = f"{_PHASE[phase]} is {how} for {season} ({p:.0f}% in NMME)"
+        lead = f"{pname[0].upper() + pname[1:]} is {how} for {season} ({p:.0f}% in NMME)"
+    if row.get("driver", "enso") != "enso":
+        lead += f"; the {d} has the better record for the {_short(row['season'])}"
     where = "across Ethiopia as a whole" if name == "Ethiopia" else f"in {name}"
     if use["key"] == "none":
         return (
-            f"{lead}, but the ENSO-only method has not demonstrated reliable rainfall prediction for {_short(row['season'])} "
+            f"{lead}, but the {d}-only method has not demonstrated reliable rainfall prediction for {_short(row['season'])} "
             f"{where}. Prepare using local conditions, sector vulnerability and the latest EMI and ICPAC outlooks, and revise "
             "priorities as new evidence becomes available."
         )
     if use["key"] == "conditional":
         return (
-            f"{lead}. The ENSO-only method has shown skill {where} when the ENSO phase was known, but not when ENSO itself had to "
+            f"{lead}. The {d}-only method has shown skill {where} when the {d} phase was known, but not when ENSO itself had to "
             "be forecast at issue time. Treat the odds as a planning scenario, check them against the latest EMI and ICPAC "
-            "outlooks, and firm up plans as the ENSO forecast settles."
+            f"outlooks, and firm up plans as the {d} forecast settles."
         )
     if use["key"] == "some":
         return (
-            f"{lead}. The ENSO-only method has shown some skill {where}, issued a month before the season. Use the odds for "
+            f"{lead}. The {d}-only method has shown some skill {where}"
+            + (", issued a month before the season." if d == "ENSO" else " when the IOD phase was known.") + " Use the odds for "
             "preparedness and broad planning alongside the latest EMI and ICPAC outlooks, not for choosing a single date."
         )
     return f"{lead}. How well the method has done here is not known; rely on the latest EMI and ICPAC outlooks."
@@ -315,15 +321,16 @@ def _signals(b: dict, prev: dict | None, tr: dict, today: date) -> list[dict]:
         trk = tr.get(r["season"], {})
         use = usefulness((r.get("skill") or {}).get("rpss"), trk.get("beforehand"))
         lab = f"{_short(r['season'])} {r['year']}"
-        rule = (f"ENSO odds (NMME) favour a tercile at {LIKELY_MIN}% or more, and the method has shown skill here "
-                "(RPSS of 5% or more knowing the ENSO phase).")
+        rule = (f"{_drv(r)} odds (NMME) favour a tercile at {LIKELY_MIN}% or more, and the method has shown skill here "
+                f"(RPSS of 5% or more knowing the {_drv(r)} phase).")
         val = (f"{r['probs']['below']:.0f}% below, {r['probs']['near']:.0f}% near, {r['probs']['above']:.0f}% above; {use['label'][0].lower() + use['label'][1:]}"
                + (" (minor season here)" if r["minor"] else ""))
         for kind, cat in (("dry", "below"), ("wet", "above")):
             out.append(_sig(
                 f"next_{kind}_{r['season']}", "next", kind, f"{lab} odds favour {cat} normal",
                 None if r["minor"] else (r["favoured"] == cat and use["counts"]),
-                val, rule, "relationship", _link("enso-rainfall", pcode, r["season"]),
+                val, rule, "relationship",
+                _link("enso-rainfall" if r.get("driver", "enso") == "enso" else "enso-outlook", pcode, r["season"]),
             ) | {"season": r["season"], "year": r["year"], "use": use["key"]})
     return out
 
@@ -494,7 +501,9 @@ def _triggers(sig: dict, lvl: dict, b: dict, nxt: tuple[str, int]) -> dict:
     nxt_row = next((r for r in b["outlook"] if r["season"] == nxt[0]), None)
     nxt_main = nxt_row is not None and not nxt_row["minor"]
     enso_on = bool(b["enso"] and b["enso"]["phase"] in ("El Niño", "La Niña"))
-    nxt_weak = nxt_row is not None and not nxt_row["minor"] and sig.get(nk, {}).get("use") == "none"
+    # The "outlooks" step is about weak ENSO-only odds, so it needs an ENSO-based row.
+    nxt_weak = (nxt_row is not None and not nxt_row["minor"] and nxt_row.get("driver", "enso") == "enso"
+                and sig.get(nk, {}).get("use") == "none")
     wet = m.get("wet_now") or m.get("end_wet")
     dry_season = [k for k in ("season_dry", "onset_late", "dry_spells") if m.get(k)]
     return {
@@ -595,7 +604,8 @@ def _track(pcode: str, seasons: set[str]) -> dict[str, dict]:
 
 def _area_record(pcode: str, prev: dict, today: date) -> dict:
     b = bulletin.bulletin(pcode)
-    tr = _track(pcode, {r["season"] for r in b["outlook"]})
+    # The ENSO track record (odds issued beforehand) applies to ENSO-based rows only.
+    tr = _track(pcode, {r["season"] for r in b["outlook"] if r.get("driver", "enso") == "enso"})
     signals = _signals(b, prev.get(pcode), tr, today)
     lvl = _level(signals)
     return {"bulletin": b, "signals": signals, "level": lvl, "track": tr}
@@ -961,10 +971,13 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict, exposed: bool
             "what": f"{_short(r['season'])} {r['year']} odds",
             "status": {"some": "supported", "conditional": "weak", "none": "weak", "unknown": "missing"}[use["key"]],
             "label": use["label"],
-            "text": (f"Track record, RPSS against climatology: {_pp(k)} knowing the ENSO phase" if k is not None else "No track record")
+            "text": (f"Track record, RPSS against climatology: {_pp(k)} knowing the ENSO phase" if k is not None
+                     else f"Past skill, RPSS against climatology: {_pp(r['skill']['rpss'])} knowing the {_drv(r)} phase"
+                     " (no record yet with the IOD forecast beforehand)" if r.get("skill") and r.get("driver") == "iod"
+                     else "No track record")
                     + (f", {_pp(bf)} with ENSO forecast a month before the season" if bf is not None else "")
                     + (f". NMME covers {r['covered']} only." if r["partial"] else ".")
-                    + " These are ENSO-based odds, not EMI's official outlook.",
+                    + f" These are {_drv(r)}-based odds, not EMI's official outlook.",
         })
     rows += [{
         "what": "People and assets exposed",
@@ -1203,7 +1216,10 @@ def _policy(b: dict, asm: dict, actions: list[dict], exposure: dict | None = Non
             "(WorldPop 2026 population, ESA WorldCover cropland) count where people live and crops grow, not harm."
             if exposure and exposure["status"] == "partial" else
             "Consequences are plausible, not modelled: no exposure, impact, vulnerability or cost data are used.",
-            "Next-season odds are ENSO-based (NMME's ENSO forecast and past rainfall by ENSO phase), not EMI's official outlook.",
+            ("Next-season odds follow ENSO or the IOD, whichever has the better record for the season (NMME's forecast of "
+             "it and past rainfall by its phase), not EMI's official outlook."
+             if any(r.get("driver") == "iod" for r in b.get("outlook", [])) else
+             "Next-season odds are ENSO-based (NMME's ENSO forecast and past rainfall by ENSO phase), not EMI's official outlook."),
         ],
         "sources": b.get("sources", []),
     }
