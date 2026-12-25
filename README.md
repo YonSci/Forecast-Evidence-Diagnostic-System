@@ -291,6 +291,19 @@ favoured chance (40 % or more): with the odds a month before, for Kiremt they av
 (29–45 %, too sure). Part of the shortfall is the strict leave-one-out test. The figures are in a
 table under the chart and in `GET /api/downloads/track-record-reliability.csv?season=`.
 
+**Tested and not adopted: a stronger pull towards a third.** The outlook shrinks P(category | phase)
+towards 1/3 with the weight of 3 seasons (`outlook.PRIOR_YEARS`). Weights from 3 to 45 were scored on
+the leave-one-out record, with the ENSO odds a month before, and with a nested choice (the weight
+picked on the other seasons). In Belg and Bega a heavier weight only drifts the outlook towards
+"always a third": Ethiopia's RPSS creeps from −0.7 % to +0.4 % (Belg) and 0.0 % to +1.2 % (Bega) at
+a weight of 20, the nested choice scores −0.2 % and −1.3 %, and the favoured calls left still come
+only 27–33 % (Belg) and 36–41 % (Bega) of the time. In Kiremt the current weight is best (+6.6 %
+against +4.0 % nested; knowing the phase +22 % against +12 % at a weight of 20). Favouring a category
+only where the area's own record (without that season) is skilful did no better (Belg 26 %, Bega 38 %
+came) and is biased: leaving out a season that missed raises the record, so the filter picks misses.
+The over-sure Belg and Bega chances reflect too little ENSO signal (and the leave-one-out penalty),
+not chances that are too sharp, so the weight stays at 3 and the card says so.
+
 The same tab scores the outlook with **NMME's archived odds** on the seasons since 2018
 (`GET /api/rainfall/track-record/nmme?season=&region=`; `track_record.nmme_record`): for each season,
 the odds from the latest NMME run out on the issue date (the April run for the Kiremt, out by 1 May;

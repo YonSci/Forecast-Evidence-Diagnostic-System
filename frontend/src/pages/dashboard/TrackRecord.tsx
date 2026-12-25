@@ -291,7 +291,12 @@ export function TrackRecord() {
                   <b>{fav.observed_pct}%</b> of the time
                   {fav.observed_lo90 != null && <> (90% range {fav.observed_lo90}–{fav.observed_hi90}%)</>}:{" "}
                   {favVerdict === "sure"
-                    ? <>too sure. Read its favoured chances as nearer {fav.observed_pct}%.</>
+                    ? <>
+                        too sure. Read its favoured chances as nearer {fav.observed_pct}%. Pulling the chances harder towards a third
+                        does not fix this (tested, as if 3 to 45 more ordinary seasons had been seen): there are fewer favoured calls,
+                        and they come no more often. There is too little ENSO signal in the {seasonShort} rains to make honest calls from
+                        {nm?.driver === "iod" ? <>; the live {seasonShort} outlook uses the Indian Ocean Dipole instead.</> : "."}
+                      </>
                     : favVerdict === "timid"
                       ? <>too timid: the favoured category came more often than it said.</>
                       : favVerdict === "right"
