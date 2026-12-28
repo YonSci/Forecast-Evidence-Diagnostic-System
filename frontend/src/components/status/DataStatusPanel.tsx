@@ -63,7 +63,8 @@ export function DataStatusPanel() {
           <p className="data-status-summary">{summary(d)}</p>
           <p className="sub">
             The server checks NOAA every 6 hours and the rainfall downloads every 12 (an hour after a failed one). A source
-            is late when its next release is past the date it usually appears by.
+            is late when its next release is past the date it usually appears by. The outlooks saved as issued come from a
+            scheduled job in the project&apos;s repository, not this server.
           </p>
           <ul className="data-status-list">
             {d.sources.map((s) => (
@@ -82,6 +83,22 @@ export function DataStatusPanel() {
                   {s.status !== "ok" && <span className="ds-text">{s.text}</span>}
                   {s.error && <span className="ds-error mono" title={s.error}>{s.error}</span>}
                 </div>
+                {s.key === "frozen_outlooks" ? (
+                  <dl className="ds-times">
+                    <div>
+                      <dt>Last saved</dt>
+                      <dd title={s.last_check ? localDateTime(s.last_check) : undefined}>{s.last_check ? timeAgo(s.last_check) : "none yet"}</dd>
+                    </div>
+                    <div>
+                      <dt>Next saved</dt>
+                      <dd>{s.next_label ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Due by</dt>
+                      <dd>{s.expected_label ?? "—"}</dd>
+                    </div>
+                  </dl>
+                ) : (
                 <dl className="ds-times">
                   <div>
                     <dt>Last checked</dt>
@@ -96,6 +113,7 @@ export function DataStatusPanel() {
                     <dd>{s.expected_label ? `by ${s.expected_label}` : "—"}</dd>
                   </div>
                 </dl>
+                )}
                 <div className="ds-feeds">
                   <span className="ds-label">Used in</span> {s.feeds.join(", ")}
                 </div>

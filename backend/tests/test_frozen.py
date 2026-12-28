@@ -137,3 +137,35 @@ def test_csv_has_a_row_per_area(frozen_dir):
     body = [x for x in r.content.decode("utf-8-sig").split("\r\n") if x and not x.startswith("# ")]
     assert body[0].startswith("season,year,issued") and len(body) == 1 + len(s["areas"])
     assert body[1].split(",")[9] == "ET" and body[1].split(",")[-1] != ""  # map skill on the Ethiopia row
+
+
+def _save(d, season, year, frozen_at):
+    i = fz._issue(season, year)
+    (d / f"{season}-{year}.json").write_text(json.dumps({"schema": 1, **i, "frozen_at": frozen_at, "areas": []}), encoding="utf-8")
+
+
+def test_job_status_flags_an_unsaved_or_missed_outlook(frozen_dir):
+    js = fz.job_status(date(2026, 12, 28))
+    assert js["status"] == "ok" and js["text"].startswith("None saved yet") and js["deadline"] == "2027-01-04"
+    assert fz.job_status(date(2027, 1, 4))["status"] == "ok"  # still within the grace days
+    late = fz.job_status(date(2027, 1, 5))
+    assert late["status"] == "late" and "not saved yet" in late["text"] and late["missed"] == []
+    gone = fz.job_status(date(2027, 2, 3))  # the Belg started with nothing saved
+    assert gone["status"] == "late" and gone["missed"] == ["Belg 2027"] and "never saved" in gone["text"]
+    _save(frozen_dir, "belg", 2027, "2027-01-01T06:42:10Z")
+    ok = fz.job_status(date(2027, 3, 1))
+    assert ok["status"] == "ok" and ok["last"]["label"] == "Belg 2027" and ok["next"]["season"] == "kiremt"
+    assert "saved 1 Jan 2027" in ok["text"]
+    # Kiremt missed, then Bega saved: back to ok, the miss still listed.
+    _save(frozen_dir, "ond", 2027, "2027-09-01T06:41:30Z")
+    later = fz.job_status(date(2027, 10, 5))
+    assert later["status"] == "ok" and later["missed"] == ["Kiremt 2027"] and later["last"]["label"] == "Bega 2027"
+
+
+def test_job_status_is_in_the_data_status(frozen_dir):
+    from app.services import data_status as ds
+
+    rep = ds.report(today=date(2027, 1, 6))
+    s = next(x for x in rep["sources"] if x["key"] == "frozen_outlooks")
+    assert s["status"] == "late" and "frozen_outlooks" in rep["problems"] and s["feeds"] == ["Track record"]
+    assert s["next_label"] == "Belg 2027, from 1 Jan 2027" and s["expected_label"] == "4 Jan 2027"

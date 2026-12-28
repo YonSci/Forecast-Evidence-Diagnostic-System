@@ -21,6 +21,7 @@ import { SKILL_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
+import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 
 const VERSIONS: TrackVersion[] = ["beforehand", "knowing"];
 const VERSION = oneOf(VERSIONS, "beforehand");
@@ -127,6 +128,8 @@ export function TrackRecord() {
           )}
         </div>
       </div>
+
+      {rain && <DataProblemsNote tab="Track record" />}
 
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">

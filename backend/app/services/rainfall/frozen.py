@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import math
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -287,3 +287,68 @@ def record(today: date | None = None) -> dict:
         "likely_min_pct": round(LIKELY_MIN * 100),
         "repo_url": REPO_DIR_URL,
     }
+
+
+# --------------------------------------------------------------------------
+# Is the freezing job keeping up? (for the data status)
+
+FIRST_ISSUE = ("belg", 2027)  # the first outlook the job was there to save
+GRACE_DAYS = 3  # the job runs daily; the API redeploys minutes after its commit
+
+
+def _issues_between(first: tuple[str, int], today: date) -> list[dict]:
+    """Every issue from `first` on whose issue date has come, oldest first."""
+    start = _issue(*first)["issued"]
+    every = [_issue(s, y) for y in range(first[1], today.year + 2) for s in enso_rain.SEASON_MONTHS]
+    return sorted((i for i in every if start <= i["issued"] <= today.isoformat()), key=lambda i: i["issued"])
+
+
+def job_status(today: date | None = None) -> dict:
+    """The freezing job's state: the last outlook saved, the next to be, and
+    "late" when the outlook due has gone unsaved past GRACE_DAYS, or the
+    last issue month ended with nothing saved (the scheduled Action may have
+    been turned off). Missed outlooks can't be saved afterwards; they stay
+    listed in `missed`."""
+    today = today or datetime.now(timezone.utc).date()
+    files = [f for f in load() if "_error" not in f]
+    saved = {(f["season"], f["year"]) for f in files}
+    last = max(files, key=lambda f: f.get("frozen_at") or f["issued"], default=None)
+    issues = _issues_between(FIRST_ISSUE, today)
+    ended = [i for i in issues if date.fromisoformat(i["starts"]) <= today]
+    missed = [i for i in ended if (i["season"], i["year"]) not in saved]
+    d = due(today)
+    nxt = next_issue(today, saved)
+    late_due = bool(d and (d["season"], d["year"]) not in saved
+                    and (today - date.fromisoformat(d["issued"])).days > GRACE_DAYS)
+    last_missed = bool(ended and missed and missed[-1] == ended[-1])
+    deadline = date.fromisoformat(nxt["issued"]) + timedelta(days=GRACE_DAYS)
+    label = lambda i: f"{i['season_label'].split(' ')[0]} {i['year']}"  # noqa: E731
+    if late_due:
+        text = (f"The {label(d)} outlook was due to be saved from {d['issued_label']} and is not saved yet. The "
+                "scheduled GitHub Action (Freeze rainfall outlooks) may be turned off, or the API's NMME run may be "
+                "stale; it keeps trying each day until the season starts.")
+    elif last_missed:
+        text = (f"The {label(missed[-1])} outlook was never saved: its issue month ended without it. Check that the "
+                "scheduled GitHub Action (Freeze rainfall outlooks) is turned on before "
+                f"{nxt['issued_label']}.")
+    elif last:
+        text = f"Up to date: {label(last)} saved {_day_text(last.get('frozen_at') or last['issued'])}."
+    else:
+        text = f"None saved yet: the first, {label(nxt)}, is saved from {nxt['issued_label']}."
+    return {
+        "status": "late" if late_due or last_missed else "ok",
+        "text": text,
+        "saved": len(files),
+        "last": None if not last else {"season": last["season"], "year": last["year"], "label": label(last),
+                                         "frozen_at": last.get("frozen_at")},
+        "next": nxt,
+        "deadline": deadline.isoformat(),
+        "deadline_label": _day_text(deadline.isoformat()),
+        "missed": [label(i) for i in missed],
+        "due_now": d is not None and (d["season"], d["year"]) not in saved,
+    }
+
+
+def _day_text(iso: str) -> str:
+    t = date.fromisoformat(iso[:10])
+    return f"{t.day} {t.strftime('%b %Y')}"

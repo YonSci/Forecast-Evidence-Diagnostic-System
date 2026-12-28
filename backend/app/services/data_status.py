@@ -278,6 +278,9 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         expected_what=f"The {_month_label(_next_month(run))} run" if run else None, expected=exp, today=today, auto=auto,
     ))
 
+    # Outlooks saved as issued (the repository's scheduled freeze-outlooks job)
+    out.append(_frozen_entry(today))
+
     rec = _record_status()
     worst = max((s["status"] for s in out), key=lambda s: _RANK[s])
     return {
@@ -288,6 +291,34 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
 
 
 _RANK = {"ok": 0, "off": 1, "waiting": 2, "late": 3, "error": 4}
+
+
+def _frozen_entry(today: date) -> dict:
+    """The freezing job, in the same shape as a source: its last save stands
+    in for the last check and the next issue (plus a few days' grace) for the
+    next release. It runs on GitHub, not on this server."""
+    from app.services.rainfall import frozen
+
+    try:
+        js = frozen.job_status(today)
+    except Exception as exc:  # noqa: BLE001 - reported, never breaks the report
+        js = {"status": "error", "text": f"Could not read the saved outlooks: {plain_error(str(exc))}.",
+              "last": None, "next": None, "saved": 0, "missed": [], "deadline": None, "deadline_label": None}
+    last, nxt = js["last"], js["next"]
+    detail = [f"{js['saved']} saved"] if js["saved"] else []
+    if js["missed"]:
+        detail.append(f"missed: {', '.join(js['missed'])}")
+    return {
+        "key": "frozen_outlooks", "name": "Outlooks saved as issued",
+        "provider": "This project's GitHub Action (Freeze rainfall outlooks), daily in January, May and September",
+        "feeds": ["Track record"],
+        "latest": f"{last['label']}" if last else "none yet", "latest_detail": "; ".join(detail) or None,
+        "from_seed": False, "last_check": last["frozen_at"] if last else None, "next_check": None,
+        "expected_what": f"The {nxt['season_label']} {nxt['year']} outlook" if nxt else None,
+        "expected": js["deadline"], "expected_label": js["deadline_label"],
+        "overdue": js["status"] == "late", "status": js["status"], "text": js["text"], "error": None,
+        "next_label": f"{nxt['season_label'].split(' ')[0]} {nxt['year']}, from {nxt['issued_label']}" if nxt else None,
+    }
 
 
 def _record_status() -> dict:

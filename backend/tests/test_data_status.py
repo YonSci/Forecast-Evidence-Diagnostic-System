@@ -7,7 +7,7 @@ from app.services import data_status as ds
 from app.services.rainfall import drought
 from app.services.rainfall import season_progress as sp
 
-KEYS = ["rain_dekads", "rain_months", "ocean_indices", "enso_events", "enso_diagnostics", "nmme"]
+KEYS = ["rain_dekads", "rain_months", "ocean_indices", "enso_events", "enso_diagnostics", "nmme", "frozen_outlooks"]
 
 
 @pytest.fixture(autouse=True)

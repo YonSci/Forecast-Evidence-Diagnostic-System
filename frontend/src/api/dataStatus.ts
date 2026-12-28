@@ -3,7 +3,7 @@
 export type SourceStatus = "ok" | "late" | "error" | "waiting" | "off";
 
 export interface DataSource {
-  key: "rain_dekads" | "rain_months" | "ocean_indices" | "enso_events" | "enso_diagnostics" | "nmme";
+  key: "rain_dekads" | "rain_months" | "ocean_indices" | "enso_events" | "enso_diagnostics" | "nmme" | "frozen_outlooks";
   name: string;
   provider: string;
   /** Dashboard tabs that use this source. */
@@ -23,6 +23,8 @@ export interface DataSource {
   text: string;
   /** The error as reported by the download, when status is "error". */
   error: string | null;
+  /** frozen_outlooks only: the next outlook to be saved, e.g. "Belg 2027, from 1 Jan 2027". */
+  next_label?: string | null;
 }
 
 export interface DataStatus {

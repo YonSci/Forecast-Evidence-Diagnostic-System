@@ -472,6 +472,14 @@ ENSO-diagnostics and NMME checks (`runtime_data/oceanic/source_checks.json`); th
 status. The Decisions, Season so far and Drought monitor tabs show a short warning when a source they
 use has failed or is late.
 
+The last row is the job that saves each outlook as issued (`frozen.job_status`), which runs on GitHub,
+not on the server: the last outlook saved, the next one and its date (the 1st of the issue month plus
+3 days' grace). It turns *late* when the outlook due is still unsaved after the grace days, or when an
+issue month ended with nothing saved (both usually mean the scheduled Action was turned off: GitHub
+does that after 60 days without repository activity). A missed outlook can't be saved afterwards, so
+it stays listed; the row returns to up to date once the next one is saved. The Track Record tab shows
+the same warning.
+
 **Threads, netCDF and memory** (`app/services/ncsafe.py`, `app/services/memory.py`) — the API reads
 netCDF from several threads (start-up prewarm, the update scheduler, SST-map requests and their
 background date check). netCDF-C and HDF5 are not thread-safe and netCDF4 1.7 releases the GIL, while
