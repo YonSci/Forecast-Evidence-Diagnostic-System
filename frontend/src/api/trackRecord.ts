@@ -148,3 +148,58 @@ export interface NmmeTrack {
   rows: NmmeTrackRow[];
   likely_min_pct: number;
 }
+
+/** /api/rainfall/track-record/frozen: outlooks saved as issued, scored once in. */
+export interface FrozenIssue {
+  season: RainSeason;
+  year: number;
+  season_label: string;
+  issued: string;
+  issued_label: string;
+  starts: string;
+}
+
+export interface FrozenArea {
+  pcode: string;
+  name: string;
+  small?: boolean;
+  minor?: boolean;
+  chances: { below: number; near: number; above: number };
+  /** -1 / 0 / 1, or null (none at 40% or more, or a tie). */
+  favoured: number | null;
+  obs: number | null;
+  hit: boolean | null;
+  rpss: number | null;
+}
+
+export interface FrozenOutlook {
+  file: string;
+  season: RainSeason;
+  year: number;
+  season_label: string;
+  issued: string;
+  frozen_at: string | null;
+  driver: Ocean;
+  nmme: Record<string, number | string | boolean | null>;
+  code_commit: string | null;
+  scored: boolean;
+  map_rpss: number | null;
+  areas: FrozenArea[];
+}
+
+export interface FrozenSummary {
+  n: number;
+  rpss: number | null;
+  calls: number;
+  hits: number;
+}
+
+export interface FrozenRecord {
+  outlooks: FrozenOutlook[];
+  unreadable: { file: string; error: string }[];
+  summary: { frozen: number; scored: number; ethiopia: FrozenSummary; regions: FrozenSummary };
+  next: FrozenIssue;
+  today: string;
+  likely_min_pct: number;
+  repo_url: string;
+}

@@ -1,0 +1,57 @@
+# Freezes each rainfall outlook as it is issued, so it can be scored later
+# against a record nobody could refit.
+#
+# An outlook is issued from the 1st of the month before its season (January
+# for the Belg, May for the Kiremt, September for the Bega) until the season
+# starts. Each day of those months this asks the live API for the outlook
+# due (backend/scripts/freeze_outlook.py) and, the first time it gets a
+# fresh one, commits it as backend/app/static_data/frozen_outlooks/
+# <season>-<year>.json. The script never overwrites a file, so each
+# outlook is committed once; the commit's date is when it was frozen. The
+# API serves the files and scores them on the Track Record tab once the
+# season's rain is in.
+#
+# Most days there is nothing to do: the outlook is already frozen and the
+# run ends without a commit. GitHub disables scheduled workflows after 60
+# days without repository activity; re-enable it from the Actions tab.
+name: Freeze rainfall outlooks
+
+on:
+  schedule:
+    - cron: "41 6 * 1,5,9 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: freeze-outlooks
+  cancel-in-progress: false
+
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      API: ${{ vars.FREEZE_API_URL || 'https://forecast-evidence-api.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Freeze the outlook due today
+        id: freeze
+        run: |
+          python3 backend/scripts/freeze_outlook.py --api "$API" | tee freeze.log
+          name=$(sed -n 's/^FROZEN=//p' freeze.log)
+          echo "file=$name" >> "$GITHUB_OUTPUT"
+          head -1 freeze.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the frozen outlook
+        if: steps.freeze.outputs.file != ''
+        env:
+          FILE: ${{ steps.freeze.outputs.file }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "backend/app/static_data/frozen_outlooks/$FILE"
+          git commit -m "Freeze the ${FILE%.json} rainfall outlook as issued"
+          git push

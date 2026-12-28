@@ -1241,3 +1241,11 @@ main:focus { outline: none; }
 .nmme-track-table td, .nmme-track-table th { white-space: nowrap; }
 .nmme-track-regions { margin-top: 14px; }
 .nmme-track-regions > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+/* Track record: outlooks as issued */
+.frozen-outlooks > p { margin: 6px 0 10px; }
+.frozen-outlooks > .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.frozen-actions { display: inline-flex; gap: 14px; align-items: center; font-size: 0.86rem; }
+.frozen-table td { white-space: nowrap; }
+.frozen-regions { margin: 8px 0; }
+.frozen-regions > summary { cursor: pointer; font-weight: 600; }

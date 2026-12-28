@@ -150,6 +150,15 @@ DATASETS = [
         "params": {"season": "belg, kiremt (default) or ond"},
     },
     {
+        "name": "frozen-outlooks",
+        "title": "Rainfall outlooks as issued, scored afterwards",
+        "description": "Every rainfall outlook saved as it was issued (committed to the repository, never changed): "
+                       "the ocean it followed, NMME's odds, Ethiopia's and each region's chances, and once the "
+                       "season is in, what came, whether the favoured category came and the skill.",
+        "page": "/dashboard/track-record",
+        "params": {},
+    },
+    {
         "name": "nmme-record",
         "title": "NMME ocean forecast record",
         "description": "Every NMME multi-model-mean 3-month forecast of the IOD (DMI) or Niño 3.4 since April 2018, "
@@ -818,6 +827,43 @@ def track_record_reliability_csv(season: Season = Query("kiremt")) -> Response:
         page_query=f"?season={season}",
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), f"track-record-reliability-{season}.csv")
+
+
+@router.get("/frozen-outlooks.csv", response_class=Response)
+def frozen_outlooks_csv() -> Response:
+    """Every frozen outlook, one row per area."""
+    d = rain_routes.outlook_track_record_frozen()
+    cols = ["season", "year", "issued", "frozen_at", "ocean", "nmme_run",
+            "odds_pct_el_nino_or_positive_iod", "odds_pct_neutral", "odds_pct_la_nina_or_negative_iod",
+            "pcode", "area", "pct_below", "pct_near", "pct_above", "favoured", "observed", "favoured_came", "rpss",
+            "map_rpss"]
+    rows = []
+    for o in d["outlooks"]:
+        nm = o["nmme"] or {}
+        warm, cold = ("el_nino", "la_nina") if o["driver"] == "enso" else ("positive", "negative")
+        for a in o["areas"]:
+            ch = a["chances"]
+            rows.append([o["season"], o["year"], o["issued"], o.get("frozen_at"), o["driver"].upper(), nm.get("run"),
+                         nm.get(warm), nm.get("neutral"), nm.get(cold),
+                         a["pcode"], a["name"], ch["below"], ch["near"], ch["above"],
+                         csvout.category(a["favoured"]), csvout.category(a["obs"]),
+                         None if a["hit"] is None else ("yes" if a["hit"] else "no"), a["rpss"],
+                         o["map_rpss"] if a["pcode"] == "ET" else None])
+    sm = d["summary"]
+    nxt = d["next"]
+    notes = _notes(
+        "frozen-outlooks",
+        "Each outlook as the dashboard showed it during its issue month (from the 1st of the month before the season), "
+        f"saved once and committed to the repository: {d['repo_url']}",
+        f"favoured: the single most likely category at {d['likely_min_pct']}% or more. observed: the season's category "
+        "(1991–2020 terciles of the area's seasonal total). rpss: against always a third each (one season, so noisy); "
+        "map_rpss (Ethiopia rows): the chance map's skill over every rainy-season cell, area-weighted.",
+        f"So far: {sm['frozen']} frozen, {sm['scored']} scored. Next to be frozen: {nxt['season_label']} {nxt['year']} "
+        f"on {nxt['issued']}.",
+        "Source: CHIRPS v2.0 seasonal rainfall; NMME forecasts from NOAA CPC.",
+        blank="Blank observed, favoured_came and rpss cells: the season is not in yet (or no category was favoured).",
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), "frozen-outlooks.csv")
 
 
 @router.get("/nmme-record.csv", response_class=Response)

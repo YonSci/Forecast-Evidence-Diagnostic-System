@@ -291,6 +291,24 @@ favoured chance (40 % or more): with the odds a month before, for Kiremt they av
 (29–45 %, too sure). Part of the shortfall is the strict leave-one-out test. The figures are in a
 table under the chart and in `GET /api/downloads/track-record-reliability.csv?season=`.
 
+**Outlooks as issued** (`GET /api/rainfall/track-record/frozen`; `frozen.py`). Everything else on
+the Track Record tab re-runs the method on past seasons, so it could be refitted. These are the live
+outlooks themselves. During each issue month (from the 1st of the month before the season: January
+for the Belg, May for the Kiremt, September for the Bega), the `Freeze rainfall outlooks` GitHub
+Action (`.github/workflows/freeze-outlooks.yml`) runs `backend/scripts/freeze_outlook.py` every day.
+It asks the live API for the outlook due (`GET /api/rainfall/outlook/issue`) and, the first time it
+gets one built on a fresh NMME run (no older than the month before issue), commits it as
+`backend/app/static_data/frozen_outlooks/<season>-<year>.json`: the ocean it followed, NMME's odds
+and run, Ethiopia's and each region's chances (as the Regions tab shows them), the chance at every
+cell, the method's settings and when it was frozen. The script never overwrites a file, so the
+folder's commit history shows when each outlook was saved and that it was not changed. Once the
+season's rain is in, the API scores each one: for Ethiopia (against its seasonal total's tercile) and
+each region, RPSS against always a third and whether the favoured category (the single most likely,
+40 % or more) came, and the chance map's area-weighted skill. The card shows the totals, each
+outlook and its regions; `GET /api/downloads/frozen-outlooks.csv` has one row per area. The first
+outlook saved is Belg 2027, on 1 January 2027. GitHub disables scheduled workflows after 60 days
+without repository activity; re-enable it from the Actions tab if that happens.
+
 **Tested and not adopted: a stronger pull towards a third.** The outlook shrinks P(category | phase)
 towards 1/3 with the weight of 3 seasons (`outlook.PRIOR_YEARS`). Weights from 3 to 45 were scored on
 the leave-one-out record, with the ENSO odds a month before, and with a nested choice (the weight

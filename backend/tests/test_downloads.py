@@ -39,7 +39,7 @@ def test_catalogue_lists_every_download():
     names = [d["name"] for d in body["datasets"]]
     assert names == ["ocean-indices", "spi", "regions", "season-so-far", "season-regions",
                      "onset-dekads", "onset-years", "onset-regions", "dry-spells-dekads", "dry-spells-years",
-                     "dry-spells-regions", "track-record", "track-record-reliability", "nmme-record", "alerts"]
+                     "dry-spells-regions", "track-record", "track-record-reliability", "frozen-outlooks", "nmme-record", "alerts"]
     routes = {r.path for r in app.routes}
     for d in body["datasets"]:
         assert d["path"] in routes and d["page"].startswith("/dashboard/") and d["title"]

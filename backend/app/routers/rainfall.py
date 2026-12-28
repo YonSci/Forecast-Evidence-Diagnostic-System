@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, onset, outlook, regions, season_progress, track_record
+from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, frozen, onset, outlook, regions, season_progress, track_record
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -423,6 +423,32 @@ router.add_api_route("/track-record/iod", outlook_track_record_nmme, methods=["G
 @lru_cache(maxsize=32)
 def _bulletin(region: str, data_key: tuple) -> dict:
     return bulletin.bulletin(region)
+
+
+@router.get("/outlook/issue")
+def outlook_issue() -> dict:
+    """The outlook being issued today, as the freezing job saves it: the
+    season due (from the 1st of the month before it to the day before it
+    starts), its snapshot (the ocean it follows, NMME's odds, Ethiopia's and
+    each region's chances, the chance at every cell; None if NMME doesn't
+    cover it yet) with `fresh` (NMME's run no older than the month before
+    issue), and the next outlook to be issued."""
+    try:
+        return frozen.issue_now()
+    except enso_rain.RainfallUnavailable as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/track-record/frozen")
+def outlook_track_record_frozen() -> dict:
+    """Every outlook saved as it was issued (committed to the repository,
+    never changed), scored once its season is complete: RPSS and whether
+    the favoured category came for Ethiopia and each region, and the chance
+    map's skill; with the totals and the next outlook to be frozen."""
+    try:
+        return frozen.record()
+    except enso_rain.RainfallUnavailable as exc:
+        raise _unavailable(exc) from exc
 
 
 @router.get("/bulletin")

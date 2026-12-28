@@ -4,7 +4,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { oneOf, regionCode, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { NmmeTrack as NmmeTrackData, TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
+import type { FrozenRecord, NmmeTrack as NmmeTrackData, TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
 import { VERSION_LABEL } from "../../api/trackRecord";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import type { NmmeRecord as OceanRecord, RecordIndex } from "../../api/nmmeRecord";
@@ -13,6 +13,7 @@ import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
 import { TrackStrip } from "../../components/outlook/TrackStrip";
 import { NmmeTrack } from "../../components/outlook/NmmeTrack";
+import { FrozenOutlooks } from "../../components/outlook/FrozenOutlooks";
 import { ReliabilityChart } from "../../components/outlook/ReliabilityChart";
 import { VERDICT_TEXT, verdict } from "../../lib/reliability";
 import { Callout } from "../../components/ui/Callout";
@@ -77,6 +78,7 @@ export function TrackRecord() {
   const d = det.data && det.data.season === season && det.data.pcode === region ? det.data : null;
   const nmq = useFetch<NmmeTrackData>(rain ? "/api/rainfall/track-record/nmme" : null, { season, region });
   const nm = nmq.data && nmq.data.season === season && nmq.data.pcode === region ? nmq.data : null;
+  const frq = useFetch<FrozenRecord>(rain ? "/api/rainfall/track-record/frozen" : null);
 
   const overlay: OverlayInfo | null = useMemo(
     () => (o ? { available: true, url: renderRaster(o.rpss[version], o.lats, o.lons, o.bounds, SKILL_SCALE, 10), bounds: o.bounds, unit: "%" } : null),
@@ -257,6 +259,12 @@ export function TrackRecord() {
           ) : (
             <p className="hint">Loading the record with NMME&apos;s odds…</p>
           )}
+
+          {frq.error ? (
+            <p className="hint">The outlooks as issued are not available ({frq.error}).</p>
+          ) : frq.data ? (
+            <FrozenOutlooks d={frq.data} />
+          ) : null}
 
           <div className="season-top">
             <div>
