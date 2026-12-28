@@ -940,6 +940,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .rel-card .plume-legend { margin-top: 4px; }
 .rel-card > .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
 .rel-card .rel-lead { margin: 0 0 8px; }
+.rel-card .rel-ocean { margin: 0 0 8px; }
 
 /* Alerts tab */
 .alerts-subscribe { display: flex; align-items: center; gap: 16px; margin: 18px 0 8px; padding: 16px 20px; }

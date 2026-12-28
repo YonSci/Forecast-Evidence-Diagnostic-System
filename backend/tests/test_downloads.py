@@ -296,3 +296,6 @@ def test_track_record_reliability_csv_matches_the_page():
     fav = df[df["version"] == "knowing, favoured"].iloc[0]
     assert fav["forecasts"] == o["reliability_favoured"]["knowing"]["n"]
     assert any("resampling whole seasons" in x for x in notes)
+    iod = df[df["version"] == "iod knowing, favoured"].iloc[0]
+    assert iod["forecasts"] == o["reliability_iod"]["favoured"]["n"]
+    assert len(df[df["version"] == "iod knowing"]) == len(o["reliability_iod"]["knowing"])

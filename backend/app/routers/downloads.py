@@ -143,8 +143,8 @@ DATASETS = [
     {
         "name": "track-record-reliability",
         "title": "Outlook track record: are the chances honest?",
-        "description": "Every chance the ENSO rainfall outlook gave since 1981 (each category, Ethiopia and every "
-                       "region, both versions), grouped by size: how many, from how many seasons, the average chance "
+        "description": "Every chance the rainfall outlook gave since 1981 (each category, Ethiopia and every "
+                       "region; the ENSO outlook both ways and knowing the IOD phase), grouped by size: how many, from how many seasons, the average chance "
                        "given and how often that category came, with a 90% range from resampling seasons.",
         "page": "/dashboard/track-record",
         "params": {"season": "belg, kiremt (default) or ond"},
@@ -801,6 +801,7 @@ def track_record_csv(season: Season = Query("kiremt"), region: str = Query("ET")
 def track_record_reliability_csv(season: Season = Query("kiremt")) -> Response:
     """The outlook's chances grouped by size, against how often the category came."""
     o = rain_routes.outlook_track_record(season=season)
+    ri = o["reliability_iod"]
     cols = ["version", "chance_from_pct", "chance_to_pct", "forecasts", "seasons",
             "average_chance_pct", "came_pct", "came_low90_pct", "came_high90_pct"]
     rows = []
@@ -811,13 +812,21 @@ def track_record_reliability_csv(season: Season = Query("kiremt")) -> Response:
         f = o["reliability_favoured"][v]
         rows.append([f"{v}, favoured", f["lo"], f["hi"], f["n"], f["seasons"], f["mean_pct"], f["observed_pct"],
                      f["observed_lo90"], f["observed_hi90"]])
+    for b in ri["knowing"]:
+        rows.append(["iod knowing", b["lo"], b["hi"], b["n"], b["seasons"], b["mean_pct"], b["observed_pct"],
+                     b["observed_lo90"], b["observed_hi90"]])
+    f = ri["favoured"]
+    rows.append(["iod knowing, favoured", f["lo"], f["hi"], f["n"], f["seasons"], f["mean_pct"], f["observed_pct"],
+                 f["observed_lo90"], f["observed_hi90"]])
     nt = o["reliability_note"]
     notes = _notes(
         "track-record-reliability",
         f"{o['season_label']}, {o['first_year']}–{o['last_year']}: every chance of below, near and above normal the "
         f"outlook gave, for Ethiopia and {nt['areas'] - 1} regions, each season scored leaving that season out.",
         "beforehand: with only the ENSO odds known a month before the season; knowing: knowing the ENSO phase the "
-        f"season had. The favoured rows pool every chance of {o['likely_min_pct']}% or more.",
+        f"season had; iod knowing: knowing the Indian Ocean Dipole phase ({ri['first_year']} on; no IOD odds from "
+        f"before the season exist until NMME's 2018 archive). The live {o['season_label']} outlook follows "
+        f"{'ENSO' if o['driver'] == 'enso' else 'the IOD'}. The favoured rows pool every chance of {o['likely_min_pct']}% or more.",
         "came_pct: how often that category came. A well-judged outlook's came_pct is near its average_chance_pct.",
         f"came_low90_pct, came_high90_pct: a 90% range from resampling whole seasons ({nt['draws']} times), as the "
         f"areas in one season share its rain; widened to at least the Wilson range for that many seasons where fewer "

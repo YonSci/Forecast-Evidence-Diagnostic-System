@@ -135,3 +135,25 @@ def test_nmme_record_mixes_the_odds():
     s = tr._summ(rows, "x")
     assert s["n"] == 5 and s["calls"] == 5 and s["hits"] == 5 and s["rpss"] > 0.5
     assert tr._summ(rows[:4], "x") is None
+
+
+def test_reliability_knowing_the_iod_phase():
+    try:
+        o = tr.overview("ond")
+    except Exception as exc:  # pragma: no cover - needs the committed data
+        pytest.skip(f"no data: {exc}")
+    assert o["driver"] == outlook.season_driver("ond")
+    ri = o["reliability_iod"]
+    assert ri["first_year"] == 1982  # the DMI record starts there
+    b = tr._build("ond")
+    n_rows = sum(len(a["iod_rows"]) for a in b["areas"])
+    assert sum(x["n"] for x in ri["knowing"]) == 3 * n_rows  # every category of every row, once
+    assert ri["favoured"]["lo"] == 40 and ri["favoured"]["n"] > 0
+    # Each row is the leave-one-out chance for the phase the season had.
+    a = b["areas"][0]
+    r = a["iod_rows"][0]
+    from app.services.rainfall import enso_rain
+    classes = enso_rain.season_classes("ond")
+    iph = [(classes.get(y) or {}).get("iod") for y in a["years"]]
+    t = a["years"].index(r["year"])
+    assert np.allclose(r["iod_knowing"], tr._cond_loo_by(iph, a["cats"], t, enso_rain.IOD_PHASES)[r["iod"]])

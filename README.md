@@ -291,6 +291,14 @@ favoured chance (40 % or more): with the odds a month before, for Kiremt they av
 (29–45 %, too sure). Part of the shortfall is the strict leave-one-out test. The figures are in a
 table under the chart and in `GET /api/downloads/track-record-reliability.csv?season=`.
 
+The card has an ocean toggle, opening on the one the live outlook follows: ENSO (the page's version)
+or the outlook knowing the **Indian Ocean Dipole** phase (1982 on, leave-one-out; no IOD odds from
+before the season exist until NMME's 2018 archive, so only the best case can be scored). For the
+Bega, whose live outlook follows the IOD, the favoured chances knowing the phase averaged 47 % and
+came 38 % (30–46 %, too sure). A stronger pull towards a third only lowers the Bega's IOD skill
+(Ethiopia's RPSS +2.1 % at the weight of 3 seasons, +1.2 % at 20, +0.7 % at 45). The CSV has the
+IOD rows as `iod knowing`.
+
 **Outlooks as issued** (`GET /api/rainfall/track-record/frozen`; `frozen.py`). Everything else on
 the Track Record tab re-runs the method on past seasons, so it could be refitted. These are the live
 outlooks themselves. During each issue month (from the 1st of the month before the season: January

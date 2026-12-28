@@ -335,6 +335,15 @@ def _cells(season: str, fc: dict[int, dict]) -> dict:
         return {v: np.where(s["wet"] & (n >= 10), 1 - rf[v] / rc, np.nan) for v in VERSIONS}
 
 
+def _iod_rows(a: dict, classes: dict) -> list[dict]:
+    """Knowing the season's IOD phase (1982 on), leave-one-out: the outlook
+    the Bega follows. No IOD odds from before the season exist until NMME's
+    2018 archive, so there is no 'beforehand' version here."""
+    iph = [(classes.get(y) or {}).get("iod") for y in a["years"]]
+    return [{"year": y, "obs": c, "iod": iph[t], "iod_knowing": _cond_loo_by(iph, a["cats"], t, enso_rain.IOD_PHASES)[iph[t]]}
+            for t, (y, c) in enumerate(zip(a["years"], a["cats"])) if c is not None and iph[t] in enso_rain.IOD_PHASES]
+
+
 def _build(season: str) -> dict:
     if season not in enso_rain.SEASON_LABELS:
         raise TrackUnavailable(f"Unknown season '{season}'.")
@@ -344,8 +353,10 @@ def _build(season: str) -> dict:
             return _cache[key]
     fc = enso_forecasts(season)
     areas = _areas(season)
+    classes = enso_rain.season_classes(season)
     for a in areas:
         a["rows"] = score_series(a["years"], a["phases"], a["cats"], fc)
+        a["iod_rows"] = _iod_rows(a, classes)
     out = {"fc": fc, "areas": areas, "cells": _cells(season, fc)}
     with _lock:
         if any(k[0] != key[0] for k in _cache):
@@ -379,10 +390,13 @@ def overview(season: str = "kiremt") -> dict:
     """Ethiopia's and every region's record for the season, RPSS maps for
     both versions, the ENSO forecast's own record and a reliability table
     (pooled over Ethiopia and the regions, with 90 % ranges by season), and
-    the same for every favoured chance (LIKELY_MIN or more) together."""
+    the same for every favoured chance (LIKELY_MIN or more) together; the
+    same reliability for the outlook knowing the IOD phase, and the ocean
+    the live outlook follows for the season (`driver`)."""
     b = _build(season)
     data = enso_rain._data()
     rows_all = [r for a in b["areas"] for r in a["rows"]]
+    iod_all = [r for a in b["areas"] for r in a["iod_rows"]]
     seasons = {r["year"] for r in b["areas"][0]["rows"]}
     first = b["areas"][0]["rows"][0]["year"] if b["areas"][0]["rows"] else None
     return {
@@ -401,6 +415,12 @@ def overview(season: str = "kiremt") -> dict:
         "enso_record": _enso_record(b["fc"], seasons),
         "reliability": {v: reliability(rows_all, v) for v in VERSIONS},
         "reliability_favoured": {v: reliability(rows_all, v, (LIKELY_MIN - 1e-9, 1.01))[0] for v in VERSIONS},
+        "driver": outlook.season_driver(season),
+        "reliability_iod": {
+            "knowing": reliability(iod_all, "iod_knowing"),
+            "favoured": reliability(iod_all, "iod_knowing", (LIKELY_MIN - 1e-9, 1.01))[0],
+            "first_year": min((r["year"] for r in iod_all), default=None),
+        },
         "reliability_note": {"draws": REL_DRAWS, "min_seasons": REL_MIN_SEASONS, "few_seasons": REL_FEW_SEASONS,
                              "areas": len(b["areas"])},
         "lats": [round(float(x), 3) for x in data["lat"]],

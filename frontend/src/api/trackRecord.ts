@@ -53,6 +53,10 @@ export interface TrackOverview {
   /** Every chance of likely_min_pct or more, together. */
   reliability_favoured: Record<TrackVersion, ReliabilityBin>;
   reliability_note: { draws: number; min_seasons: number; few_seasons: number; areas: number };
+  /** The ocean the live outlook follows for this season. */
+  driver: Ocean;
+  /** Knowing the IOD phase (no IOD odds from before the season exist until 2018). */
+  reliability_iod: { knowing: ReliabilityBin[]; favoured: ReliabilityBin; first_year: number | null };
   lats: number[];
   lons: number[];
   bounds: [[number, number], [number, number]];
