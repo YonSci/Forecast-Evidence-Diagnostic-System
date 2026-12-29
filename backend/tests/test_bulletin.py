@@ -136,3 +136,9 @@ def test_outlook_rows_follow_the_better_ocean(monkeypatch):
     want = round(sum(w[k] / 100 * cond[k]["above"] for k in w), 1)
     eth = {r["season"]: r for r in bulletin.bulletin("ET")["outlook"]}
     assert abs(eth["ond"]["probs"]["above"] - want) < 0.2
+
+
+def test_end_odds_name_both_categories_on_a_tie():
+    from app.services.rainfall.bulletin import end_odds
+    assert end_odds({"below": 20.0, "near": 40.0, "above": 40.0}) == "a 40% chance each of ending near or above normal"
+    assert end_odds({"below": 10.0, "near": 30.0, "above": 60.0}) == "a 60% chance of ending above normal"

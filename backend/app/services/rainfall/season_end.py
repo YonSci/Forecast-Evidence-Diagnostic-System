@@ -182,21 +182,23 @@ def get(season: str, year: int) -> dict | None:
 def _favoured(p: np.ndarray) -> np.ndarray:
     """Map value: −P(below) where below is favoured, +P(above) where above
     is, 0 where near is; NaN where no category reaches LIKELY_MIN or two tie
-    at the top."""
-    q = np.nan_to_num(p, nan=-1)
-    k = np.nanargmax(q, axis=0)
+    at the top. Judged on whole percents, the precision the API gives."""
+    q = np.round(np.nan_to_num(p, nan=-1) * 100)
+    k = np.argmax(q, axis=0)
     top = np.max(q, axis=0)
-    tie = (np.abs(q - top) < 1e-9).sum(axis=0) > 1
-    v = np.where(k == 0, -top * 100, np.where(k == 2, top * 100, 0.0))
-    return np.where(np.isfinite(p).all(axis=0) & (top >= LIKELY_MIN) & ~tie, v, np.nan)
+    tie = (q == top).sum(axis=0) > 1
+    v = np.where(k == 0, -top, np.where(k == 2, top, 0.0))
+    return np.where(np.isfinite(p).all(axis=0) & (top >= LIKELY_MIN * 100) & ~tie, v, np.nan)
 
 
 def _fav_key(p: np.ndarray) -> str | None:
-    """An area's favoured category: the single most likely, at LIKELY_MIN or more."""
-    k = int(np.argmax(p))
-    if (np.abs(p - p[k]) < 1e-9).sum() > 1:
+    """An area's favoured category, on the whole percents the API gives: the
+    single most likely, at LIKELY_MIN or more; none on a tie for the top."""
+    v = [round(float(x) * 100) for x in p]
+    top = max(v)
+    if top < LIKELY_MIN * 100 or v.count(top) > 1:
         return None
-    return CAT_KEYS[k] if p[k] >= LIKELY_MIN else None
+    return CAT_KEYS[v.index(top)]
 
 
 def area_summary(e: dict, a: int) -> dict | None:

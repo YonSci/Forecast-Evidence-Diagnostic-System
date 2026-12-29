@@ -87,3 +87,12 @@ def test_a_tie_at_the_top_is_no_favoured_category():
     assert np.isnan(v[0]) and v[1] == pytest.approx(-45) and v[2] == pytest.approx(45)
     assert se._fav_key(np.array([0.1, 0.45, 0.45])) is None
     assert se._fav_key(np.array([0.1, 0.5, 0.4])) == "near"
+
+
+def test_a_tie_on_the_whole_percents_shown_is_no_favoured_category():
+    # 45.04% and 44.96% are both published as 45%: the page shows a tie, so no call.
+    p = np.array([0.1, 0.4504, 0.4496])
+    assert se._fav_key(p) is None
+    assert np.isnan(se._favoured(p[:, None])[0])
+    # 39.6% is published as 40%, which reaches the threshold.
+    assert se._fav_key(np.array([0.396, 0.304, 0.3])) == "below"

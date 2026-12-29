@@ -269,13 +269,22 @@ def _outcome_message(s: dict) -> str | None:
     )
 
 
+def end_odds(probs: dict) -> str:
+    """"a 45% chance of ending above normal", or on a tie for the top
+    "a 40% chance each of ending near or above normal"."""
+    top = max(probs.values())
+    tied = [c for c in ("below", "near", "above") if round(float(probs[c])) == round(float(top))]
+    if len(tied) > 1:
+        return f"a {top:.0f}% chance each of ending {' or '.join(tied)} normal"
+    return f"a {top:.0f}% chance of ending {tied[0]} normal"
+
+
 def _end_message(s: dict) -> str | None:
     e = s.get("end")
     if not e:
         return None
-    k = max(e["probs"], key=e["probs"].get)
     text = (
-        f"How the season may end: a {e['probs'][k]:.0f}% chance of ending {k} normal, most likely at "
+        f"How the season may end: {end_odds(e['probs'])}, most likely at "
         f"{e['median_pct']:.0f}% of normal ({e['p10_pct']:.0f}–{e['p90_pct']:.0f}% in 8 of 10 scenarios built from the rest of past "
         f"seasons, weighted towards {s['enso'] or 'similar'} years)."
     )

@@ -40,10 +40,12 @@ function rankText(m: M, st: ProgressStats): string | null {
   return null;
 }
 
-/** "96% chance of ending above normal" for the favoured (or most likely) category. */
+/** "96% chance of ending above normal" for the most likely category; on a
+ *  tie for the top, "40% chance each of ending near or above normal". */
 function oddsText(m: M, e: EndOutlook): string {
-  const [k, v] = (Object.entries(e.probs) as [keyof EndOutlook["probs"], number][]).sort((a, b) => b[1] - a[1])[0];
-  return m.odds(k, v);
+  const keys = ["below", "near", "above"] as const;
+  const top = Math.max(...keys.map((k) => e.probs[k]));
+  return m.odds(keys.filter((k) => Math.round(e.probs[k]) === Math.round(top)), top);
 }
 
 function skillText(m: M, rpss: number | null): string {

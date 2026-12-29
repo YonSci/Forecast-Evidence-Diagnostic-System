@@ -176,7 +176,9 @@ year's. Wherever the outlook names a **favoured category** (the outlook text and
 tab, the bulletin, the briefing, the decision record, the end-of-season outlook, the track record
 and the outlooks as issued), it is the single most likely one, its chance rounding to 40 % or more;
 when two tie at the top (Somali's Belg 2027 outlook: near and above normal, 41.7 % each) none is
-favoured and the pages say which two tie. The track record's knowing-the-phase calls had 9–13 such
+favoured and the pages say which two tie. Ties are judged at the precision the API gives: 0.1 % for
+the seasonal outlook, whole percents for the end-of-season outlook, whose odds then read "a 40 %
+chance each of ending near or above normal". The track record's knowing-the-phase calls had 9–13 such
 ties per season, once counted for the first category (below before near before above); dropping
 them moved its hit rates by under a percentage point.
 The data file `backend/app/static_data/rainfall/chirps_seasonal_eth.nc` is built by

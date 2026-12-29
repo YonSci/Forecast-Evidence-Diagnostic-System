@@ -51,7 +51,8 @@ const en = {
   loadingPage: "Loading the season so far…",
   rank: (wet: boolean, n: number, of: number, complete: boolean) =>
     `the ${n === 1 ? "" : `${ord(n)}-`}${wet ? "wettest" : "driest"} ${complete ? "season" : "start"} in ${of} years`,
-  odds: (cat: string, v: number) => `${v}% chance of ending ${cat} normal`,
+  odds: (cats: string[], v: number) =>
+    cats.length > 1 ? `${v}% chance each of ending ${cats.join(" or ")} normal` : `${v}% chance of ending ${cats[0]} normal`,
   noSkill: "at this point of the season the method has done no better than climatology here",
   skill: (rpss: string) => `past skill at this point: RPSS ${rpss} (1 = perfect, 0 = no better than climatology)`,
   endHow: (median: number | null, p10: number | null, p90: number | null, odds: string): ReactNode => (
@@ -198,7 +199,10 @@ const am: Shape<typeof en> = {
   loadFailed: (err) => `ወቅቱን እስካሁን መጫን አልተቻለም (${err})።`,
   loadingPage: "ወቅቱ እስካሁን በመጫን ላይ…",
   rank: (wet, n, of, complete) => `በ${of} ዓመታት ውስጥ ${n === 1 ? "" : `${n}ኛው `}${wet ? "በጣም እርጥብ" : "በጣም ደረቅ"} ${complete ? "ወቅት" : "አጀማመር"}`,
-  odds: (cat, v) => `${CAT_AM[cat] ?? cat} የማብቃት ዕድል ${v}%`,
+  odds: (cats, v) =>
+    cats.length > 1
+      ? `${cats.map((c) => CAT_AM[c] ?? c).join(" ወይም ")} የማብቃት ዕድል፣ እያንዳንዳቸው ${v}%`
+      : `${CAT_AM[cats[0]] ?? cats[0]} የማብቃት ዕድል ${v}%`,
   noSkill: "በዚህ የወቅቱ ደረጃ ዘዴው እዚህ ከአየር ንብረት አማካይ የተሻለ ውጤት አላሳየም",
   skill: (rpss) => `በዚህ ደረጃ ያለፈ ብቃት፦ RPSS ${rpss} (1 = ፍጹም፣ 0 = ከአየር ንብረት አማካይ የተሻለ አይደለም)`,
   endHow: (median, p10, p90, odds) => (
