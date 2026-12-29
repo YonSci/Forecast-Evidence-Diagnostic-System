@@ -58,9 +58,15 @@ def _rank_text(st: dict) -> str | None:
     return None
 
 
-def _favoured(t: dict) -> tuple[str | None, float]:
+def _favoured(t: dict) -> tuple[str | None, float, list[str] | None]:
+    """The favoured category (its chance rounding to LIKELY_MIN or more), its
+    chance, and the categories tied at the top if two are (then none is
+    favoured, as on every page)."""
     k, v = max(t.items(), key=lambda kv: kv[1])
-    return (None if round(v) < LIKELY_MIN else k), v
+    if round(v) < LIKELY_MIN:
+        return None, v, None
+    tied = [c for c, x in t.items() if round(float(x), 1) == round(float(v), 1)]
+    return (None, v, tied) if len(tied) > 1 else (k, v, None)
 
 
 def _signed(v: float) -> str:
@@ -210,11 +216,12 @@ def _outlook_section(pcode: str) -> list[dict]:
             probs, skill, minor = dv["outlook"], dv["skill"], row["season"]["minor"]
         if not probs:
             continue
-        fav, p = _favoured(probs)
+        fav, p, tied = _favoured(probs)
         rows.append({
             "season": season, "season_label": sp.SEASON_LABELS[season], "year": nmme["year"],
             "run": nmme["run"], "partial": nmme["partial"], "covered": nmme["covered"],
             "driver": driver, "phase_probs": w, "probs": probs, "favoured": fav, "favoured_pct": round(p),
+            "favoured_tie": tied,
             "skill": skill, "minor": minor,
         })
     rows.sort(key=lambda r: (r["year"], list(sp.SEASONS).index(r["season"])))
@@ -363,6 +370,9 @@ def _outlook_message(r: dict, name: str) -> str:
         text += f" (forecast covers {r['covered']} only)"
     if r["favoured"]:
         text += f"; past seasons with those odds favour {r['favoured']} normal rain in {name} ({r['favoured_pct']}%)"
+    elif r.get("favoured_tie"):
+        text += (f"; past seasons with those odds give {' and '.join(r['favoured_tie'])} normal rain in {name} the same "
+                 f"chance ({r['favoured_pct']}% each), so no single category is favoured")
     else:
         text += f"; past seasons with those odds favour no category in {name}"
     sk = r.get("skill") or {}

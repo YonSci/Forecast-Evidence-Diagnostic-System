@@ -17,7 +17,7 @@ import type { BinScale } from "../../lib/sstRaster";
 import { DRY_HEX, OUTLOOK_BINS, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, PROB_ABOVE_SCALE, PROB_BELOW_SCALE, SKILL_SCALE, WET_HEX } from "../../lib/rainScales";
 import { COOL, WARM } from "../../lib/ensoStyle";
 import { signed } from "../../lib/oceanFormat";
-import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
+import { LIKELY_MIN, favouredOf, likelyText } from "../../lib/rainOutlook";
 import type { Tercile } from "../../lib/rainOutlook";
 
 type Metric = "likely" | "below" | "above" | "skill";
@@ -342,9 +342,10 @@ export function RainfallOutlook() {
         }
         const top = Math.max(b, n, a);
         h[i].push(top);
-        if (Math.round(top) < LIKELY_MIN) v[i].push(null);
-        else if (top === b) v[i].push(-b);
-        else if (top === a) v[i].push(a);
+        const f = favouredOf({ below: b, near: n, above: a });
+        if (f.key == null) v[i].push(null);
+        else if (f.key === "below") v[i].push(-b);
+        else if (f.key === "above") v[i].push(a);
         else v[i].push(0);
       });
     });

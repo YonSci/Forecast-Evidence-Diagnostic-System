@@ -53,6 +53,18 @@ def test_messages_from_parts():
     assert bulletin._outlook_message(r, "Somali").startswith("Bega 2027: NMME gives neutral IOD a 80% chance")
 
 
+
+def test_a_tie_at_the_top_favours_no_category():
+    assert bulletin._favoured({"below": 16.7, "near": 41.7, "above": 41.7}) == (None, 41.7, ["near", "above"])
+    assert bulletin._favoured({"below": 20.0, "near": 39.6, "above": 40.4})[0] == "above"
+    assert bulletin._favoured({"below": 39.4, "near": 21.2, "above": 39.4}) == (None, 39.4, None)  # under the line
+    r = {"season_label": "Belg (FMAM)", "year": 2027, "driver": "enso", "phase_probs": {"el_nino": 100, "neutral": 0, "la_nina": 0},
+         "partial": False, "covered": "FMAM", "favoured": None, "favoured_pct": 42, "favoured_tie": ["near", "above"],
+         "skill": {"rpss": 0.1}, "minor": False}
+    assert ("past seasons with those odds give near and above normal rain in Somali the same chance (42% each), "
+            "so no single category is favoured") in bulletin._outlook_message(r, "Somali")
+
+
 @pytest.fixture(scope="module")
 def eth():
     try:

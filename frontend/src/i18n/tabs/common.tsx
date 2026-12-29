@@ -61,7 +61,7 @@ const en = {
   legAbove: "Above normal (wettest third)",
   likelyBelow: "Below normal most likely (%)",
   likelyAbove: "Above normal most likely (%)",
-  likelyClear: (min: number) => `Clear: no category reaches ${min}% (equal chances), sea, or the dry season.`,
+  likelyClear: (min: number) => `Clear: no single category reaches ${min}% (equal chances, or two tie at the top), sea, or the dry season.`,
 };
 
 const am: Shape<typeof en> = {
@@ -119,7 +119,7 @@ const am: Shape<typeof en> = {
   legAbove: "ከመደበኛ በላይ (በጣም እርጥቡ ሲሶ)",
   likelyBelow: "ከመደበኛ በታች የመሆን ዕድሉ ከፍተኛ (%)",
   likelyAbove: "ከመደበኛ በላይ የመሆን ዕድሉ ከፍተኛ (%)",
-  likelyClear: (min) => `ባዶ፦ የትኛውም ምድብ ${min}% አልደረሰም (እኩል ዕድል)፣ ባሕር፣ ወይም ደረቅ ወቅት።`,
+  likelyClear: (min) => `ባዶ፦ አንድ ምድብ ብቻ ${min}% አልደረሰም (እኩል ዕድል፣ ወይም ሁለት ምድቦች ከላይ እኩል ናቸው)፣ ባሕር፣ ወይም ደረቅ ወቅት።`,
 };
 
 export const common = { en, am };

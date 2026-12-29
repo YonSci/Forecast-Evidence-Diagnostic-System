@@ -172,7 +172,14 @@ for every Belg (FMAM), Kiremt (JJAS) and Bega (OND) season, grouped by that seas
 phase (NOAA ONI) and IOD phase (season-mean DMI beyond ±0.4 °C): maps of the change from the
 1991–2020 normal and of the share of years below / above normal, any location's rainfall in
 every year with odds by ENSO × IOD, and the past years whose recent ONI path best matches this
-year's. The data file `backend/app/static_data/rainfall/chirps_seasonal_eth.nc` is built by
+year's. Wherever the outlook names a **favoured category** (the outlook text and maps, the Regions
+tab, the bulletin, the briefing, the decision record, the end-of-season outlook, the track record
+and the outlooks as issued), it is the single most likely one, its chance rounding to 40 % or more;
+when two tie at the top (Somali's Belg 2027 outlook: near and above normal, 41.7 % each) none is
+favoured and the pages say which two tie. The track record's knowing-the-phase calls had 9–13 such
+ties per season, once counted for the first category (below before near before above); dropping
+them moved its hit rates by under a percentage point.
+The data file `backend/app/static_data/rainfall/chirps_seasonal_eth.nc` is built by
 `scripts/34_build_chirps_seasonal.py` (downloads CHIRPS from the IRI Data Library, ~5 min);
 re-run it with `--refresh` after each season to add the new one, and commit the file.
 The live cache is
@@ -284,7 +291,7 @@ the skill the ENSO & Rainfall tab reports) and with only the ENSO odds known a m
 season. NMME's archived forecasts only go back to 2018, so those odds come from a stand-in: a regression of the
 season's Niño-3.4 on the latest ONI and its 3-month change (every other year since 1951), with
 normal errors (how NMME's own ENSO odds compare on the seasons since 2018 is scored below). Shows the
-RPSS, how often the favoured category (40 % or more) came, how often below-normal warnings came true,
+RPSS, how often the favoured category (the single most likely, 40 % or more; none on a tie) came, how often below-normal warnings came true,
 a season-by-season strip, RPSS maps and a reliability diagram. For Kiremt over Ethiopia: RPSS +7 % with
 the odds a month before against +22 % knowing the phase; below-normal warnings came true 9 of 17
 times.

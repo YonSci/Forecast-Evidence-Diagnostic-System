@@ -207,3 +207,9 @@ def test_favoured_calls_for_the_iod():
     except Exception as exc:  # pragma: no cover - needs the committed data
         pytest.skip(f"no data: {exc}")
     assert fc["version"] == "iod_knowing" and fc["first_year"] == 1982
+
+
+def test_track_record_calls_skip_ties():
+    assert tr._favoured(np.array([0.417, 0.417, 0.166])) is None
+    assert tr._favoured(np.array([0.5, 0.25, 0.25])) == -1
+    assert tr.favoured is tr._favoured  # one rule for the hit rates and the past calls

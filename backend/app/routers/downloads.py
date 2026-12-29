@@ -875,7 +875,8 @@ def frozen_outlooks_csv() -> Response:
         "frozen-outlooks",
         "Each outlook as the dashboard showed it during its issue month (from the 1st of the month before the season), "
         f"saved once and committed to the repository: {d['repo_url']}",
-        f"favoured: the single most likely category at {d['likely_min_pct']}% or more. observed: the season's category "
+        f"favoured: the single most likely category at {d['likely_min_pct']}% or more once rounded, as the page called it "
+        "(blank on a tie for the top). observed: the season's category "
         "(1991–2020 terciles of the area's seasonal total). rpss: against always a third each (one season, so noisy); "
         "map_rpss (Ethiopia rows): the chance map's skill over every rainy-season cell, area-weighted.",
         f"So far: {sm['frozen']} frozen, {sm['scored']} scored. Next to be frozen: {nxt['season_label']} {nxt['year']} "

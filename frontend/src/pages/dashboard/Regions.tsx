@@ -17,7 +17,7 @@ import { Callout } from "../../components/ui/Callout";
 import { binIndex } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } from "../../lib/rainScales";
-import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
+import { favouredOf, likelyText } from "../../lib/rainOutlook";
 import { CAT_NAME, FLAG_TEXT, basisText, callFlag, cameText, chanceNow } from "../../lib/favouredCalls";
 import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
@@ -89,12 +89,11 @@ function spiClass(v: number | null): string {
   return v == null ? "dry season" : SPI_CLASSES[binIndex(v, SPI_SCALE)].name.toLowerCase();
 }
 
-/** Signed "most likely" value for OUTLOOK_SCALE: −p below, +p above, 0 near, null if none >= 40 %. */
+/** Signed "most likely" value for OUTLOOK_SCALE: −p below, +p above, 0 near, null if none >= 40 % or a tie. */
 function likelyValue(o: RegionRow["season"]["outlook"]): number | null {
   if (!o) return null;
-  const top = Math.max(o.below, o.near, o.above);
-  if (Math.round(top) < LIKELY_MIN) return null;
-  return top === o.below ? -o.below : top === o.above ? o.above : 0;
+  const f = favouredOf(o);
+  return f.key == null ? null : f.key === "below" ? -o.below : f.key === "above" ? o.above : 0;
 }
 
 /** The latest season's onset and dry spells, by region pcode (null while loading or unavailable). */

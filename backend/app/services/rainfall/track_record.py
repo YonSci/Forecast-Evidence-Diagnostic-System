@@ -150,7 +150,11 @@ def _rps1(p: np.ndarray, obs: int) -> float:
 
 
 def _favoured(p: np.ndarray) -> int | None:
+    """The favoured category: the single most likely, at LIKELY_MIN or more;
+    none on a tie for the top (as on every page)."""
     k = int(np.argmax(p))
+    if sum(1 for v in p if abs(float(v) - float(p[k])) < 1e-9) > 1:
+        return None
     return k - 1 if p[k] >= LIKELY_MIN - 1e-9 else None
 
 
@@ -649,13 +653,7 @@ CALL_MIN = 5  # fewer past calls of a category: too few to judge
 _CALL_KEYS = {-1: "below", 0: "near", 1: "above"}
 
 
-def favoured(p: np.ndarray) -> int | None:
-    """The favoured category: the single most likely, at LIKELY_MIN or more
-    (none on a tie for the top)."""
-    k = int(np.argmax(p))
-    if sum(1 for v in p if abs(float(v) - float(p[k])) < 1e-9) > 1:
-        return None
-    return k - 1 if p[k] >= LIKELY_MIN - 1e-9 else None
+favoured = _favoured
 
 
 def live_favoured(t: dict | None) -> tuple[int | None, bool]:
@@ -664,7 +662,7 @@ def live_favoured(t: dict | None) -> tuple[int | None, bool]:
     top two tie there (then no single call to check: (None, True))."""
     if not t:
         return None, False
-    vals = [t["below"], t["near"], t["above"]]
+    vals = [round(float(t[c]), 1) for c in ("below", "near", "above")]  # a tie: equal as shown, to 0.1 %
     top = max(vals)
     if round(top) < round(LIKELY_MIN * 100):
         return None, False

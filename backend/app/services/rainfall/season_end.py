@@ -181,11 +181,22 @@ def get(season: str, year: int) -> dict | None:
 
 def _favoured(p: np.ndarray) -> np.ndarray:
     """Map value: −P(below) where below is favoured, +P(above) where above
-    is, 0 where near is; NaN where no category reaches LIKELY_MIN."""
-    k = np.nanargmax(np.nan_to_num(p, nan=-1), axis=0)
-    top = np.max(np.nan_to_num(p, nan=-1), axis=0)
+    is, 0 where near is; NaN where no category reaches LIKELY_MIN or two tie
+    at the top."""
+    q = np.nan_to_num(p, nan=-1)
+    k = np.nanargmax(q, axis=0)
+    top = np.max(q, axis=0)
+    tie = (np.abs(q - top) < 1e-9).sum(axis=0) > 1
     v = np.where(k == 0, -top * 100, np.where(k == 2, top * 100, 0.0))
-    return np.where(np.isfinite(p).all(axis=0) & (top >= LIKELY_MIN), v, np.nan)
+    return np.where(np.isfinite(p).all(axis=0) & (top >= LIKELY_MIN) & ~tie, v, np.nan)
+
+
+def _fav_key(p: np.ndarray) -> str | None:
+    """An area's favoured category: the single most likely, at LIKELY_MIN or more."""
+    k = int(np.argmax(p))
+    if (np.abs(p - p[k]) < 1e-9).sum() > 1:
+        return None
+    return CAT_KEYS[k] if p[k] >= LIKELY_MIN else None
 
 
 def area_summary(e: dict, a: int) -> dict | None:
@@ -196,10 +207,9 @@ def area_summary(e: dict, a: int) -> dict | None:
     if not np.isfinite(p).all() or not (np.isfinite(n) and n > 0):
         return None
     q = ar["q"][:, a]
-    k = int(np.argmax(p))
     return {
         "probs": {key: round(float(v) * 100, 0) for key, v in zip(CAT_KEYS, p)},
-        "favoured": CAT_KEYS[k] if p[k] >= LIKELY_MIN else None,
+        "favoured": _fav_key(p),
         "median_mm": sp._r(q[1], 0),
         "median_pct": sp._r(q[1] / n * 100, 0),
         "p10_pct": sp._r(q[0] / n * 100, 0),
@@ -249,7 +259,6 @@ def series_part(season: str, year: int, cell: tuple[int, int] | None, area: int 
     q = src["q"][(slice(None),) + (cell if cell is not None else (area,))]
     if not np.isfinite(p).all() or not (np.isfinite(n) and n > 0):
         return None
-    k = int(np.argmax(p))
     rp = src["rpss"][cell if cell is not None else area]
     return {
         "from": e["K"] - 1,
@@ -257,7 +266,7 @@ def series_part(season: str, year: int, cell: tuple[int, int] | None, area: int 
         "p50": [sp._r(v, 0) for v in fan[1]],
         "p90": [sp._r(v, 0) for v in fan[2]],
         "probs": {key: round(float(v) * 100, 0) for key, v in zip(CAT_KEYS, p)},
-        "favoured": CAT_KEYS[k] if p[k] >= LIKELY_MIN else None,
+        "favoured": _fav_key(p),
         "median_pct": sp._r(q[1] / n * 100, 0),
         "p10_pct": sp._r(q[0] / n * 100, 0),
         "p90_pct": sp._r(q[2] / n * 100, 0),

@@ -18,6 +18,8 @@ export interface BulletinOutlook {
   probs: { below: number; near: number; above: number };
   favoured: "below" | "near" | "above" | null;
   favoured_pct: number;
+  /** The categories tied at the top (then favoured is null), or null. */
+  favoured_tie: ("below" | "near" | "above")[] | null;
   skill: { rpss: number; hit_pct?: number | null; hit_n?: number; n: number } | null;
   minor: boolean;
 }

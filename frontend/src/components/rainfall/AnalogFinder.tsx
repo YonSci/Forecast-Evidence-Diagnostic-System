@@ -106,7 +106,7 @@ export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: num
                 the {data.analogs.length} closest past years. Dashed: ±0.5 °C.
               </p>
             </div>
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="The closest past years">
               <table className="data-table" style={{ minWidth: 0 }}>
                 <thead>
                   <tr>

@@ -49,7 +49,11 @@ function OutlookRow({ r }: { r: BulletinOutlook }) {
   return (
     <div className="briefing-rain-row">
       <div>
-        <b>{short(r.season_label)} {r.year}</b>: {r.favoured ? `${r.favoured} normal favoured (${r.favoured_pct}%)` : "no category favoured"}
+        <b>{short(r.season_label)} {r.year}</b>: {r.favoured
+          ? `${r.favoured} normal favoured (${r.favoured_pct}%)`
+          : r.favoured_tie
+            ? `${r.favoured_tie.join(" and ")} normal tie (${r.favoured_pct}% each), so no single category favoured`
+            : "no category favoured"}
         <span className="hint">
           {" "}· NMME {r.run}{r.driver === "iod" ? " (IOD, the better record for this season)" : ""}: {odds}{r.partial ? ` (covers ${r.covered} only)` : ""}
           {r.skill && ` · past skill ${signed(r.skill.rpss * 100, 0)}%${r.skill.rpss < 0.05 ? " (weak)" : ""}`}

@@ -79,3 +79,11 @@ def test_series_fan(bega_2026):
     assert len(f["p50"]) == s["n_dekads"] - s["reached"] + 1
     assert f["p50"][0] == s["this_year"][-1]  # the fan starts at the latest total
     assert all(a <= b <= c for a, b, c in zip(f["p10"], f["p50"], f["p90"]))
+
+
+def test_a_tie_at_the_top_is_no_favoured_category():
+    cells = [(0.1, 0.45, 0.45), (0.45, 0.35, 0.2), (0.2, 0.35, 0.45)]  # a tie; below; above
+    v = se._favoured(np.array(cells).T)  # categories x cells
+    assert np.isnan(v[0]) and v[1] == pytest.approx(-45) and v[2] == pytest.approx(45)
+    assert se._fav_key(np.array([0.1, 0.45, 0.45])) is None
+    assert se._fav_key(np.array([0.1, 0.5, 0.4])) == "near"
