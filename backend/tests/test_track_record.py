@@ -157,3 +157,53 @@ def test_reliability_knowing_the_iod_phase():
     iph = [(classes.get(y) or {}).get("iod") for y in a["years"]]
     t = a["years"].index(r["year"])
     assert np.allclose(r["iod_knowing"], tr._cond_loo_by(iph, a["cats"], t, enso_rain.IOD_PHASES)[r["iod"]])
+
+
+def test_favoured_needs_a_single_top_at_the_line():
+    assert tr.favoured(np.array([0.2, 0.3, 0.5])) == 1
+    assert tr.favoured(np.array([0.45, 0.3, 0.25])) == -1
+    assert tr.favoured(np.array([0.35, 0.33, 0.32])) is None  # under 40 %
+    assert tr.favoured(np.array([0.2, 0.4, 0.4])) is None  # a tie for the top
+
+
+def test_live_favoured_follows_the_shown_rule():
+    # The pages call a category favoured when its chance rounds to 40 % or more.
+    assert tr.live_favoured({"below": 33.3, "near": 27.1, "above": 39.6}) == (1, False)
+    assert tr.live_favoured({"below": 33.3, "near": 27.3, "above": 39.4}) == (None, False)
+    assert tr.live_favoured({"below": 16.7, "near": 41.7, "above": 41.7}) == (None, True)
+    assert tr.live_favoured({"below": 33.3, "near": 33.3, "above": 33.3}) == (None, False)  # a tie under the line
+    assert tr.live_favoured(None) == (None, False)
+
+
+def test_call_record_verdicts():
+    few = tr._call_record([(1, 1)] * 2 + [(1, 0)] * 2)
+    assert few["calls"] == 4 and few["hits"] == 2 and few["verdict"] == "few" and few["lo90"] is None
+    assert tr._call_record([])["pct"] is None
+    less = tr._call_record([(1, 1)] + [(1, -1)] * 20)
+    assert less["verdict"] == "less" and less["hi90"] < 34
+    more = tr._call_record([(0, 0)] * 15 + [(0, 1)] * 5)
+    assert more["verdict"] == "more" and more["lo90"] > 33
+    assert tr._call_record([(1, 1)] * 4 + [(1, 0)] * 6)["verdict"] == "chance"
+
+
+def test_favoured_calls_by_area(kiremt):
+    fc = tr.favoured_calls("kiremt", "enso")
+    assert fc["version"] == "beforehand" and fc["first_year"] == 1981
+    b = tr._build("kiremt")
+    assert set(fc["areas"]) == {a["pcode"] for a in b["areas"]}
+    for a in b["areas"]:
+        rec = fc["areas"][a["pcode"]]
+        # The categories split all the calls; each season is at most one call.
+        assert sum(rec[k]["calls"] for k in ("below", "near", "above")) == rec["all"]["calls"] <= len(a["rows"])
+        assert sum(rec[k]["hits"] for k in ("below", "near", "above")) == rec["all"]["hits"]
+    a = b["areas"][0]
+    calls = [(f, r["obs"]) for r in a["rows"] if (f := tr.favoured(r["beforehand"])) is not None]
+    assert fc["areas"][a["pcode"]]["all"]["calls"] == len(calls)
+
+
+def test_favoured_calls_for_the_iod():
+    try:
+        fc = tr.favoured_calls("ond", "iod")
+    except Exception as exc:  # pragma: no cover - needs the committed data
+        pytest.skip(f"no data: {exc}")
+    assert fc["version"] == "iod_knowing" and fc["first_year"] == 1982

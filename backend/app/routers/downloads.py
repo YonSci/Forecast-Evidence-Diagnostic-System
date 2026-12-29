@@ -311,6 +311,8 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
         "outlook_pct_below", "outlook_pct_near", "outlook_pct_above",
         "skill_rpss", "skill_hit_pct", "skill_seasons",
         "outlook_ocean", "ocean_outlook_pct_below", "ocean_outlook_pct_near", "ocean_outlook_pct_above", "ocean_skill_rpss",
+        "favoured_now", "past_calls", "past_calls_came", "past_calls_came_pct", "past_calls_lo90_pct", "past_calls_hi90_pct",
+        "past_calls_verdict",
         "here_enso_rpss", "here_iod_rpss", "here_seasons", "here_leader",
         "latest_year", "latest_anom_pct", "latest_category", "latest_enso_phase",
         "onset_year", "onset_started_pct", "onset_half_started_by", "onset_usually_half_by", "onset_dekads_late",
@@ -336,6 +338,8 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
             _get(se, "skill", "rpss"), _get(se, "skill", "hit_pct"), _get(se, "skill", "n"),
             _get(se, "driven", "driver"), _get(se, "driven", "outlook", "below"), _get(se, "driven", "outlook", "near"),
             _get(se, "driven", "outlook", "above"), _get(se, "driven", "skill", "rpss"),
+            "tie" if _get(se, "driven", "favoured_tie") else csvout.category(_get(se, "driven", "favoured")),
+            *[_get(se, "driven", "calls", "now", k) for k in ("calls", "hits", "pct", "lo90", "hi90", "verdict")],
             _get(se, "oceans", "enso"), _get(se, "oceans", "iod"), _get(se, "oceans", "n"), _get(se, "oceans", "leader"),
             _get(se, "latest", "year"), _get(se, "latest", "anom_pct"),
             csvout.category(_get(se, "latest", "category")), _get(se, "latest", "enso"),
@@ -358,6 +362,13 @@ def regions_csv(season: Season = Query("kiremt")) -> Response:
         f"outlook_ocean: the ocean the platform's outlook follows for this season ({s.get('driver', 'enso')}, the one with the "
         "better national record); ocean_outlook_pct_* and ocean_skill_rpss are that outlook and its skill (the same as "
         "outlook_pct_* and skill_rpss when it is ENSO).",
+        "favoured_now: the category the outlook (outlook_ocean's) favours, its chance rounding to 40% or more (tie: the "
+        "top two tie, no call). past_calls*: how often the region's past calls of that category came, every season "
+        + (f"since {cb['first_year']} " if (cb := s.get("calls_basis")) and cb.get("first_year") else "")
+        + ("scored leave-one-out with the ENSO odds a month before" if (s.get("calls_basis") or {}).get("version") == "beforehand"
+           else "scored leave-one-out knowing the IOD phase (a best case)")
+        + ", with a Wilson 90% range; past_calls_verdict: more / less (the whole range above / below a third), chance, "
+        f"or few (under {(s.get('calls_basis') or {}).get('min_calls', 5)} calls)." if s.get("calls_basis") else None,
         "here_*: the region's own leave-one-out RPSS for ENSO alone and the IOD alone, on the here_seasons with both phases "
         "known, and here_leader: enso, iod, close (within 0.02) or neither (both under 0.05). Shown only: the region's "
         "outlook does not switch on it"

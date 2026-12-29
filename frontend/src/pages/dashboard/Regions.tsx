@@ -18,6 +18,7 @@ import { binIndex } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } from "../../lib/rainScales";
 import { LIKELY_MIN, likelyText } from "../../lib/rainOutlook";
+import { CAT_NAME, FLAG_TEXT, basisText, callFlag, cameText, chanceNow } from "../../lib/favouredCalls";
 import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
 import type { OnsetArea, OnsetOverview } from "../../api/onset";
@@ -444,6 +445,7 @@ export function Regions() {
                             <TercileBar t={row.season.driven.outlook} compact />
                           </li>
                         )}
+                        {row.season.driven.outlook && s.calls_basis && <CallsLine dv={row.season.driven} basis={s.calls_basis} seasonShort={seasonShort} href={`/dashboard/track-record?season=${season}&region=${row.pcode}`} />}
                         {row.season.oceans && (
                           <li>
                             <b>Which ocean here:</b> {OCEAN_LABEL[row.season.oceans.leader]}{" "}
@@ -501,6 +503,7 @@ export function Regions() {
                   <th>in La Niña years</th>
                   <th>{target}{s.driver === "iod" ? " (IOD-based)" : ""}: below / near / above</th>
                   <th className="num">Past skill{s.driver === "iod" ? " (IOD)" : ""}</th>
+                  {s.calls_basis && <th className="num">Past calls like it came</th>}
                   <th>Which ocean here</th>
                 </tr>
               </thead>
@@ -540,6 +543,7 @@ export function Regions() {
                         "–"
                       )}
                     </td>
+                    {s.calls_basis && <CallsCell dv={r.season.driven} rainy={r.season.normal_mm != null} />}
                     <td style={{ whiteSpace: "nowrap" }}>
                       {r.season.oceans && r.season.normal_mm != null ? (
                         <>
@@ -572,8 +576,9 @@ export function Regions() {
             <Link to="/dashboard/drought">Drought Monitor</Link> and the <Link to="/dashboard/enso-rainfall">ENSO &amp; Rainfall</Link> maps
             (which show the region outlines) for the detail. Harari, Addis Ababa and Dire Dawa are smaller than one 0.25° grid cell,
             so their numbers mostly describe the surrounding area. The onset and dry spells are for the latest {seasonShort} (the
-            current one while it is under way), the outlook for the next one. The outlook uses the ENSO phase only, and past skill is an upper
-            bound; use it with the official outlooks.
+            current one while it is under way), the outlook for the next one. Past skill is an upper bound (it knows the phase the season
+            had); &ldquo;past calls like it&rdquo; counts how often the region&apos;s past calls of the category favoured now came, scored
+            as the live outlook is made where the record allows. Use them with the official outlooks.
           </Callout>
           <p className="hint">
             Regions: {s.boundaries} (<a href={s.boundaries_url ?? "#"} target="_blank" rel="noreferrer">HDX</a>).
@@ -583,6 +588,60 @@ export function Regions() {
         </>
       )}
     </div>
+  );
+}
+
+/** Under a region's live outlook: how often its past calls of the category favoured now came. */
+function CallsLine({ dv, basis, seasonShort, href }: { dv: RegionRow["season"]["driven"]; basis: NonNullable<RegionsSummary["calls_basis"]>; seasonShort: string; href: string }) {
+  if (dv.favoured_tie) {
+    return <li><b>Past calls here:</b> <span className="hint">the top two chances tie, so there is no single call to check.</span></li>;
+  }
+  const rec = dv.calls?.now;
+  const p = chanceNow(dv);
+  if (dv.favoured == null || !rec || p == null) return null;
+  const name = CAT_NAME[dv.favoured];
+  const flag = callFlag(rec, p);
+  const warn = flag === "less" || flag === "unsure";
+  return (
+    <li>
+      <b>Past {name} calls here:</b> the outlook gives {name} {Math.round(p)}% now; such calls {cameText(rec)}
+      {rec.calls > 0 && (
+        <>
+          {" "}–{" "}
+          {warn ? (
+            <span className="calls-flag"><span aria-hidden="true">⚠ </span>{FLAG_TEXT[flag]}</span>
+          ) : (
+            FLAG_TEXT[flag]
+          )}
+        </>
+      )}
+      . <span className="hint">({basisText(basis, seasonShort)}.)</span>{" "}
+      <Link to={href} className="fig-link">Track record</Link>
+    </li>
+  );
+}
+
+/** "7/13" (past calls of the favoured category that came), flagged when they came less often than chance or than the chance given now. */
+function CallsCell({ dv, rainy }: { dv: RegionRow["season"]["driven"]; rainy: boolean }) {
+  const rec = dv.calls?.now;
+  const p = chanceNow(dv);
+  if (!rainy || !dv.outlook) return <td className="num hint">–</td>;
+  if (dv.favoured_tie) return <td className="num hint">tie</td>;
+  if (dv.favoured == null || !rec || p == null) return <td className="num hint">no call</td>;
+  const flag = callFlag(rec, p);
+  const warn = flag === "less" || flag === "unsure";
+  const title = `Past ${CAT_NAME[dv.favoured]} calls ${cameText(rec)}${rec.calls ? `: ${FLAG_TEXT[flag]}` : ""}`;
+  return (
+    <td className="num" style={{ whiteSpace: "nowrap" }} title={title}>
+      {rec.calls ? `${rec.hits}/${rec.calls}` : "0/0"}
+      {warn ? (
+        <span className="calls-flag"> ⚠ {flag === "less" ? "below chance" : "too sure"}</span>
+      ) : flag === "few" ? (
+        <span className="hint"> few</span>
+      ) : (
+        <span className="hint"> {rec.pct}%</span>
+      )}
+    </td>
   );
 }
 

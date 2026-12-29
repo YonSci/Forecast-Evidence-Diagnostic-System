@@ -892,6 +892,8 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .region-facts { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.86rem; color: var(--ink-2); }
 .region-facts b { color: var(--ink); }
 .region-facts .prob-bar { margin-top: 6px; }
+.calls-flag { color: var(--ink); font-weight: 600; }
+.calls-flag [aria-hidden], td .calls-flag { white-space: nowrap; }
 .region-chart-title { font-size: 0.8rem; font-weight: 600; color: var(--ink-2); margin-top: 6px; }
 .region-detail .hint, .regions-table .hint { font-size: 0.78rem; color: var(--muted); }
 .region-detail .plume-legend .hint { margin-left: auto; }

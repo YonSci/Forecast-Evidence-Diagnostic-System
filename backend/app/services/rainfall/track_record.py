@@ -640,3 +640,68 @@ def nmme_record(season: str = "ond", pcode: str = "ET") -> dict:
         ],
         "likely_min_pct": round(LIKELY_MIN * 100),
     }
+
+
+# --------------------------------------------------------------------------
+# Each area's past favoured calls (for the Regions tab)
+
+CALL_MIN = 5  # fewer past calls of a category: too few to judge
+_CALL_KEYS = {-1: "below", 0: "near", 1: "above"}
+
+
+def favoured(p: np.ndarray) -> int | None:
+    """The favoured category: the single most likely, at LIKELY_MIN or more
+    (none on a tie for the top)."""
+    k = int(np.argmax(p))
+    if sum(1 for v in p if abs(float(v) - float(p[k])) < 1e-9) > 1:
+        return None
+    return k - 1 if p[k] >= LIKELY_MIN - 1e-9 else None
+
+
+def live_favoured(t: dict | None) -> tuple[int | None, bool]:
+    """The live outlook's favoured category by the rule the pages show it with
+    (the top chance, in %, rounding to LIKELY_MIN or more), and whether the
+    top two tie there (then no single call to check: (None, True))."""
+    if not t:
+        return None, False
+    vals = [t["below"], t["near"], t["above"]]
+    top = max(vals)
+    if round(top) < round(LIKELY_MIN * 100):
+        return None, False
+    if sum(1 for v in vals if abs(v - top) < 1e-9) > 1:
+        return None, True
+    return vals.index(top) - 1, False
+
+
+def _call_record(pairs: list[tuple[int, int]]) -> dict:
+    """How often favoured calls came, with a verdict against chance (a third)
+    from the Wilson 90 % range: each season is one independent call."""
+    n = len(pairs)
+    h = sum(1 for f, o in pairs if f == o)
+    out = {"calls": n, "hits": h, "pct": round(h / n * 100) if n else None, "lo90": None, "hi90": None}
+    if n < CALL_MIN:
+        out["verdict"] = "few"
+        return out
+    lo, hi = _wilson90(h / n, n)
+    out.update(lo90=round(lo * 100), hi90=round(hi * 100),
+               verdict="less" if hi < 1 / 3 else "more" if lo > 1 / 3 else "chance")
+    return out
+
+
+def favoured_calls(season: str, driver: str) -> dict:
+    """Per area (pcode): its past favoured calls in the version that matches
+    the live outlook (ENSO: the odds a month before, 1981 on; the IOD:
+    knowing the phase, 1982 on, as no earlier IOD odds exist before 2018),
+    in all and for each category."""
+    b = _build(season)
+    version = "beforehand" if driver == "enso" else "iod_knowing"
+    out = {}
+    for a in b["areas"]:
+        rows = a["rows"] if driver == "enso" else a["iod_rows"]
+        pairs = [(f, r["obs"]) for r in rows if (f := favoured(r[version])) is not None]
+        out[a["pcode"]] = {
+            "all": _call_record(pairs),
+            **{k: _call_record([(f, o) for f, o in pairs if f == c]) for c, k in _CALL_KEYS.items()},
+        }
+    first = min((r["year"] for a in b["areas"] for r in (a["rows"] if driver == "enso" else a["iod_rows"])), default=None)
+    return {"version": version, "first_year": first, "areas": out}

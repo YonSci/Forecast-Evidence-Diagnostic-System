@@ -213,7 +213,23 @@ def spi_point(
 @lru_cache(maxsize=16)
 def _regions_summary(season: str, data_key: tuple, events_month: str | None) -> dict:
     # Keyed on the monthly-data files and the ENSO list, which is all that changes.
-    return regions.summary(season)
+    out = regions.summary(season)
+    # Beside each region's live outlook: the category it favours now, and how
+    # often that region's past calls of it came (track_record.favoured_calls).
+    try:
+        fc = track_record.favoured_calls(season, out["driver"])
+    except (track_record.TrackUnavailable, enso_rain.RainfallUnavailable):
+        fc = None
+    out["calls_basis"] = None if fc is None else {"version": fc["version"], "first_year": fc["first_year"],
+                                                  "min_calls": track_record.CALL_MIN}
+    for r in out["regions"]:
+        dv = r["season"]["driven"]
+        fav, tied = track_record.live_favoured(dv.get("outlook"))
+        rec = (fc or {}).get("areas", {}).get(r["pcode"])
+        dv["favoured"] = fav
+        dv["favoured_tie"] = tied
+        dv["calls"] = None if rec is None else {"all": rec["all"], "now": None if fav is None else rec[track_record._CALL_KEYS[fav]]}
+    return out
 
 
 @router.get("/regions")

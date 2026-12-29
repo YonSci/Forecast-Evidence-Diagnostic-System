@@ -221,6 +221,17 @@ held up in 10 of 14 regions for the Kiremt (where ENSO leads everywhere it has s
 6 of 14 for the Belg and 4 of 13 for the Bega (`ocean_stability`), so a region-by-region choice
 would mostly follow noise. For the Bega the IOD leads in Somali, Gambela and South West Ethiopia
 and ENSO in Harari; neither ocean has shown skill in most other regions.
+Beside each region's live outlook, **past calls like it** (`driven.favoured`, `driven.calls`,
+`calls_basis`; `track_record.favoured_calls`) counts how often that region's past calls of the
+category favoured now came: every season since 1981 scored leave-one-out with the ENSO odds a
+month before (the track record's `beforehand`), or for the IOD-driven Bega, knowing the IOD
+phase since 1982 (a best case: no IOD odds were issued before 2018). Each season is one call,
+with a Wilson 90 % range; under 5 calls is too few to judge. A call is flagged when its whole
+range is under a third (it came less often than chance), or under the chance the outlook gives
+now (that chance looks too sure). A tie for the top chance is no call. A third to a half of a
+season's region-and-category records have fewer than 5 calls; of the rest, those that came less
+often than chance are few (Belg: 6 of 24, among them Dire Dawa's above-normal calls, 1 of 21;
+Kiremt: 1 of 22; Bega: 4 of 29, among them Benishangul-Gumuz's below-normal calls, 0 of 23).
 
 **Season so far tab** (`GET /api/rainfall/season-progress`, `/season-progress/series`;
 `app/services/rainfall/season_progress.py`) — how the current Belg, Kiremt or Bega is going,

@@ -131,3 +131,24 @@ def test_iod_record_by_region():
     assert {y["iod"] for y in d["years"] if y["year"] >= 1982} <= {"Positive", "Neutral", "Negative", None}
     y23 = next(y for y in d["years"] if y["year"] == 2023)
     assert y23["iod"] == "Positive" and y23["dmi"] > 0.4
+
+
+def test_regions_show_past_calls_beside_the_live_outlook():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.services.rainfall import track_record as tr
+
+    d = TestClient(app).get("/api/rainfall/regions", params={"season": "belg"}).json()
+    b = d["calls_basis"]
+    assert b == {"version": "beforehand", "first_year": 1981, "min_calls": tr.CALL_MIN}
+    fc = tr.favoured_calls("belg", d["driver"])
+    for r in d["regions"]:
+        dv = r["season"]["driven"]
+        assert (dv["favoured"], dv["favoured_tie"]) == tr.live_favoured(dv["outlook"])
+        rec = fc["areas"][r["pcode"]]
+        assert dv["calls"]["all"] == rec["all"]
+        if dv["favoured"] is None:
+            assert dv["calls"]["now"] is None
+        else:
+            assert dv["calls"]["now"] == rec[("below", "near", "above")[dv["favoured"] + 1]]
