@@ -29,7 +29,7 @@ import numpy as np
 
 from app.config import STATIC_DATA
 from app.services.rainfall import enso_rain, outlook, regions
-from app.services.rainfall.track_record import ISSUE_MONTHS_BEFORE, LIKELY_MIN, issue_info
+from app.services.rainfall.track_record import ISSUE_MONTHS_BEFORE, LIKELY_MIN, issue_info, live_favoured
 
 SCHEMA = 1
 FROZEN_DIR = Path(os.environ.get("FROZEN_OUTLOOKS_DIR", str(STATIC_DATA / "frozen_outlooks")))
@@ -121,6 +121,8 @@ def snapshot(season: str, year: int) -> dict:
             continue
         areas.append({"pcode": r["pcode"], "name": r["name"], "small": r["small"], "minor": r["season"]["minor"],
                       "chances": {c: _pct(dv["outlook"][c]) for c in CATS}})
+    for a in areas:  # the call as the page made it, saved with it so a later rule can't rewrite it
+        a["favoured"], a["favoured_tie"] = live_favoured(a["chances"])
     i = _issue(season, year)
     return {
         "schema": SCHEMA,
@@ -205,12 +207,10 @@ def _observed(season: str, year: int) -> dict | None:
 
 
 def _fav(ch: dict) -> int | None:
-    """The favoured category: the single most likely, at LIKELY_MIN or more
-    (none on a tie for the top)."""
-    vals = [ch[c] for c in CATS]
-    k = int(np.argmax(vals))
-    top = sum(1 for v in vals if abs(v - vals[k]) < 1e-9)
-    return k - 1 if top == 1 and vals[k] >= LIKELY_MIN * 100 - 1e-9 else None
+    """The favoured category as the page calls it: the single most likely,
+    its chance rounding to LIKELY_MIN or more (so 39.6 % is favoured, as the
+    page shows it as 40 %); none on a tie for the top."""
+    return live_favoured(ch)[0]
 
 
 def _map_skill(f: dict, obs: dict) -> float | None:
@@ -234,7 +234,7 @@ def _score(f: dict) -> dict:
     areas = []
     for a in f["areas"]:
         ch = a["chances"]
-        row = {**a, "favoured": _fav(ch), "obs": None, "rps": None, "rps_clim": None, "hit": None}
+        row = {**a, "favoured": a["favoured"] if "favoured" in a else _fav(ch), "obs": None, "rps": None, "rps_clim": None, "hit": None}
         if obs is not None and obs["cats"].get(a["pcode"]) is not None:
             o = obs["cats"][a["pcode"]]
             p = np.array([ch[c] for c in CATS], dtype=float)

@@ -169,8 +169,9 @@ export interface FrozenArea {
   small?: boolean;
   minor?: boolean;
   chances: { below: number; near: number; above: number };
-  /** -1 / 0 / 1, or null (none at 40% or more, or a tie). */
+  /** -1 / 0 / 1 as the page called it when frozen (saved with it), or null (none rounding to 40% or more, or a tie). */
   favoured: number | null;
+  favoured_tie?: boolean;
   obs: number | null;
   hit: boolean | null;
   rpss: number | null;

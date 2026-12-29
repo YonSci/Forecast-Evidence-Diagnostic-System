@@ -37,6 +37,18 @@ def test_a_tie_for_the_top_favours_nothing():
     assert fz._fav({"below": 41.7, "near": 16.6, "above": 41.7}) is None
     assert fz._fav({"below": 20.0, "near": 39.9, "above": 40.1}) == 1
     assert fz._fav({"below": 33.4, "near": 33.3, "above": 33.3}) is None  # under 40%
+    # As the page calls it: a chance rounding to 40% is favoured.
+    assert fz._fav({"below": 27.9, "near": 32.5, "above": 39.6}) == 1
+    assert fz._fav({"below": 28.1, "near": 32.5, "above": 39.4}) is None
+
+
+def test_the_saved_call_is_the_one_scored():
+    # A file keeps the call it was frozen with, even if the rule changes later.
+    f = {"season": "belg", "year": 1990, "areas": [
+        {"pcode": "ET", "name": "Ethiopia", "chances": {"below": 20.0, "near": 30.0, "above": 50.0}, "favoured": None}]}
+    assert fz._score(f)["areas"][0]["favoured"] is None
+    del f["areas"][0]["favoured"]
+    assert fz._score(f)["areas"][0]["favoured"] == 1
 
 
 def _answer(**snap):
@@ -97,6 +109,10 @@ def test_snapshot_matches_the_live_outlook():
     r = client.get("/api/rainfall/regions", params={"season": s["season"]}).json()
     tig = next(x for x in r["regions"] if x["pcode"] == s["areas"][1]["pcode"])
     assert s["areas"][1]["chances"] == tig["season"]["driven"]["outlook"]
+    # Each area saves the call the page shows for it.
+    for a in s["areas"][1:]:
+        dv = next(x for x in r["regions"] if x["pcode"] == a["pcode"])["season"]["driven"]
+        assert (a["favoured"], a["favoured_tie"]) == (dv["favoured"], dv["favoured_tie"])
 
 
 def test_a_frozen_outlook_is_scored_once_its_season_is_in(frozen_dir):

@@ -318,12 +318,13 @@ Action (`.github/workflows/freeze-outlooks.yml`) runs `backend/scripts/freeze_ou
 It asks the live API for the outlook due (`GET /api/rainfall/outlook/issue`) and, the first time it
 gets one built on a fresh NMME run (no older than the month before issue), commits it as
 `backend/app/static_data/frozen_outlooks/<season>-<year>.json`: the ocean it followed, NMME's odds
-and run, Ethiopia's and each region's chances (as the Regions tab shows them), the chance at every
-cell, the method's settings and when it was frozen. The script never overwrites a file, so the
+and run, Ethiopia's and each region's chances (as the Regions tab shows them) and the category each
+favoured, the chance at every cell, the method's settings and when it was frozen. The script never overwrites a file, so the
 folder's commit history shows when each outlook was saved and that it was not changed. Once the
 season's rain is in, the API scores each one: for Ethiopia (against its seasonal total's tercile) and
-each region, RPSS against always a third and whether the favoured category (the single most likely,
-40 % or more) came, and the chance map's area-weighted skill. The card shows the totals, each
+each region, RPSS against always a third and whether the favoured category came: the call saved with
+the outlook, made as the page makes it (the single most likely, rounding to 40 % or more: 39.6 %
+counts, as the page shows it as 40 %, and a tie for the top is no call), and the chance map's area-weighted skill. The card shows the totals, each
 outlook and its regions; `GET /api/downloads/frozen-outlooks.csv` has one row per area. The first
 outlook saved is Belg 2027, on 1 January 2027. GitHub disables scheduled workflows after 60 days
 without repository activity; re-enable it from the Actions tab if that happens.

@@ -36,19 +36,13 @@ function oddsText(o: FrozenOutlook): string {
   return PHASES[o.driver].map(([k, name]) => `${name} ${o.nmme[k] ?? "–"}%`).join(" · ");
 }
 
-/** A chance, rounded, except one just under the favoured line (39.6, not "40"). */
-function pctText(v: number, min: number): string {
-  const r = Math.round(v);
-  return v < min && r >= min ? v.toFixed(1) : String(r);
-}
-
-function Chances({ a, min }: { a: FrozenArea; min: number }) {
+function Chances({ a }: { a: FrozenArea }) {
   return (
     <>
       {CAT_KEYS.map((k, i) => (
         <span key={k}>
           {i > 0 && " / "}
-          {a.favoured === i - 1 ? <b>{pctText(a.chances[k], min)}</b> : pctText(a.chances[k], min)}
+          {a.favoured === i - 1 ? <b>{Math.round(a.chances[k])}</b> : Math.round(a.chances[k])}
         </span>
       ))}
       %
@@ -135,7 +129,7 @@ export function FrozenOutlooks({ d }: { d: FrozenRecord }) {
                         {o.driver === "enso" ? "ENSO" : "IOD"}: {oddsText(o)}
                         <span className="hint"> · {runText(o.nmme.run)} run</span>
                       </td>
-                      <td className="num"><Chances a={eth} min={d.likely_min_pct} /></td>
+                      <td className="num"><Chances a={eth} /></td>
                       <td>{o.scored ? cameText(eth) : <span className="hint">not in yet</span>}</td>
                       <td className="num">{skill(eth.rpss)}</td>
                       <td className="num">{skill(o.map_rpss)}</td>
@@ -166,7 +160,7 @@ export function FrozenOutlooks({ d }: { d: FrozenRecord }) {
                           {a.small && <span className="hint"> · small</span>}
                           {a.minor && <span className="hint"> · minor season</span>}
                         </td>
-                        <td className="num"><Chances a={a} min={d.likely_min_pct} /></td>
+                        <td className="num"><Chances a={a} /></td>
                         <td>{cameText(a)}</td>
                         <td className="num">{skill(a.rpss)}</td>
                       </tr>
@@ -177,7 +171,7 @@ export function FrozenOutlooks({ d }: { d: FrozenRecord }) {
             </details>
           ))}
           <p className="hint">
-            Bold: the favoured category ({d.likely_min_pct}% or more, alone at the top). Skill: against always a third each, so one
+            Bold: the favoured category, as the page called it ({d.likely_min_pct}% or more once rounded, alone at the top). Skill: against always a third each, so one
             season swings it widely; map skill: the chance map over every rainy-season location.
           </p>
         </>
