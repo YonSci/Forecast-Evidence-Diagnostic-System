@@ -97,11 +97,12 @@ function nmmeSlots(o: AnyOutlook, phases: PhaseDef[]): Weights | null {
   return w;
 }
 
-/** Ethiopia average: Σ P(phase) × P(category | phase) (linear, as per cell). */
-function combineEth(o: AnyOutlook, phases: PhaseDef[], w: Weights): Tercile {
+/** Σ P(phase) × P(category | phase) for Ethiopia (linear, as per cell): the chance for its average rainfall
+ * ("ethiopia"), or the expected share of the rainy area in each local category ("area_share"). */
+function combineEth(o: AnyOutlook, phases: PhaseDef[], w: Weights, field: "ethiopia" | "area_share" = "ethiopia"): Tercile {
   const t = { below: 0, near: 0, above: 0 };
   for (const p of phases) {
-    const e = o.conditional[p.key].ethiopia;
+    const e = o.conditional[p.key][field];
     t.below += (w[p.slot] / 100) * e.below;
     t.near += (w[p.slot] / 100) * e.near;
     t.above += (w[p.slot] / 100) * e.above;
@@ -317,6 +318,8 @@ export function RainfallOutlook() {
 
   const combined = useMemo(() => (o ? combine(o, DRIVERS[driver].phases, w) : null), [o, driver, w]);
   const eth = o ? combineEth(o, PHASES, w) : null;
+  // Older responses (cached offline) have no area shares.
+  const share = o && PHASES.every((p) => o.conditional[p.key].area_share) ? combineEth(o, PHASES, w, "area_share") : null;
 
   const { values, hover, scale, unit, signedHover } = useMemo(() => {
     const none = { values: null, hover: null, scale: OUTLOOK_SCALE as BinScale, unit: "%", signedHover: false };
@@ -528,6 +531,14 @@ export function RainfallOutlook() {
               </div>
               <TercileBar t={eth} />
               <TercileLegend />
+              {share && (
+                <p className="hint">
+                  That is the chance for Ethiopia&apos;s average rainfall. Locally, about <b>{share.below.toFixed(0)}%</b> of the
+                  rainy area is expected to be below normal, <b>{share.near.toFixed(0)}%</b> near and{" "}
+                  <b>{share.above.toFixed(0)}%</b> above (the map&apos;s chances averaged over the area). The two can differ when
+                  wet and dry parts cancel in the average.
+                </p>
+              )}
             </div>
             <div className="rain-stats rain-outlook-skill">
               <div className="rain-stat">

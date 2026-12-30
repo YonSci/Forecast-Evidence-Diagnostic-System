@@ -133,6 +133,17 @@ or above-normal Belg, Kiremt or Bega at every CHIRPS cell: Σ P(phase) × how of
 category came in past seasons of that phase, shrunk towards 1/3 with the weight of 3 seasons.
 The odds can be changed by hand, and a leave-one-out hindcast (RPSS, an upper bound since it
 knows the phase) shows where the method has worked: well for Kiremt, little for Belg and Bega.
+Ethiopia as a whole gets two numbers that answer different questions. `ethiopia` is the
+chance for the **national average rainfall**: the same formula applied to the area-mean
+series, classed by its own 1991–2020 terciles. It is the series the skill is scored on, and
+the bulletin, Decisions, the briefing and the frozen record all use it. `area_share` is the
+**expected share of the rainy area** in each local category (the map's chances averaged over the
+area), for spatial planning. They can disagree, because wet and dry parts cancel in the average.
+After a sure El Niño the Belg's national average ties near and above normal (9 past seasons:
+1 below, 4 near, 4 above, so 2, 5 and 5 of 12 with the shrinkage, 16.7 / 41.7 / 41.7 %), and
+no category is favoured. Yet the expected share of the area that is locally above normal is
+39.6 %. Until December 2026 the national chance was the area average, which rounded to 40 %
+and favoured a wet Belg 2027. An outside review pointed this out before the first outlook was frozen.
 The tab links to a printable one-page **ENSO & IOD briefing** (`/briefing`), which also gives the
 latest DMI, the IOD event under way and NMME's IOD odds for the coming Ethiopian seasons.
 An **Indian Ocean Dipole** section gives NMME's chance of a positive, neutral or negative IOD

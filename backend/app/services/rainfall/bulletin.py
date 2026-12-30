@@ -185,15 +185,17 @@ def _enso_section() -> dict | None:
 _outlook_cache: dict = {}
 
 
-def _eth_outlook(season: str, driver: str = "enso") -> tuple[dict, dict | None]:
-    """Ethiopia-average chances of each tercile given each phase of the
-    driver (ENSO or the IOD), and the skill."""
+def _eth_outlook(season: str, driver: str = "enso") -> tuple[dict, dict, dict | None]:
+    """Ethiopia's chances of each tercile given each phase of the driver (ENSO
+    or the IOD) for the national (area-mean) rainfall, the expected share of
+    the rainy area in each, and the skill (scored on the national rainfall)."""
     key = (season, driver, outlook.latest_months())
     if key not in _outlook_cache:
         b = outlook.build(season, driver)
         if len(_outlook_cache) > 6:
             _outlook_cache.clear()
-        _outlook_cache[key] = ({k: v["ethiopia"] for k, v in b["conditional"].items()}, b["skill"]["ethiopia"])
+        _outlook_cache[key] = ({k: v["ethiopia"] for k, v in b["conditional"].items()},
+                               {k: v["area_share"] for k, v in b["conditional"].items()}, b["skill"]["ethiopia"])
     return _outlook_cache[key]
 
 
@@ -206,9 +208,13 @@ def _outlook_section(pcode: str) -> list[dict]:
         if not nmme:
             continue
         w = {k: nmme[k] for k in outlook.DRIVERS[driver]["keys"].values()}
+        share = None
         if pcode == "ET":
-            cond, skill = _eth_outlook(season, driver)
+            cond, share_c, skill = _eth_outlook(season, driver)
+            # The chance for the national (area-mean) rainfall; the expected
+            # share of the rainy area goes alongside, labelled as such.
             probs = {c: round(sum(w[p] / 100 * cond[p][c] for p in w), 1) for c in ("below", "near", "above")}
+            share = {c: round(sum(w[p] / 100 * share_c[p][c] for p in w), 1) for c in ("below", "near", "above")}
             minor = False
         else:
             row = _find(_regions_summary(season)["regions"], pcode)
@@ -221,7 +227,7 @@ def _outlook_section(pcode: str) -> list[dict]:
             "season": season, "season_label": sp.SEASON_LABELS[season], "year": nmme["year"],
             "run": nmme["run"], "partial": nmme["partial"], "covered": nmme["covered"],
             "driver": driver, "phase_probs": w, "probs": probs, "favoured": fav, "favoured_pct": round(p),
-            "favoured_tie": tied,
+            "favoured_tie": tied, "area_share": share,
             "skill": skill, "minor": minor,
         })
     rows.sort(key=lambda r: (r["year"], list(sp.SEASONS).index(r["season"])))
@@ -388,6 +394,10 @@ def _outlook_message(r: dict, name: str) -> str:
     if sk.get("rpss") is not None and sk["rpss"] < WEAK_SKILL:
         text += " — a weak signal: this method has done little better than climatology here"
     text += "."
+    if r.get("area_share"):  # Ethiopia: the chance above is for its average rainfall; this is a different measure
+        a = {k: int(v + 0.5) for k, v in r["area_share"].items()}  # halves up, as the page rounds them
+        text += (f" That is for {name}'s average rainfall; locally, about {a['below']}% of the rainy area is expected "
+                 f"to be below normal, {a['near']}% near and {a['above']}% above.")
     if r["driver"] != "enso":
         text += f" ({outlook.DRIVER_NAMES[r['driver']]}-based: of the two oceans it has the better record for the {_short(r['season_label'])}.)"
     if r["minor"]:

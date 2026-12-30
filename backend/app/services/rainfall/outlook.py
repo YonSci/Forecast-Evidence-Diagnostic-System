@@ -13,6 +13,14 @@ there are only about 9-30 past seasons per phase:
 
     P(c | phase) = (count_c + PRIOR_YEARS / 3) / (n + PRIOR_YEARS)
 
+For Ethiopia as a whole there are two numbers. "ethiopia" is the chance
+for the national (area-mean) rainfall: the same formula applied to the
+area-mean series, classed by its own 1991-2020 terciles -- the bulletin,
+decisions, briefing, frozen record and skill all use it. "area_share" is
+the expected share of the rainy area in each local category (the
+area-weighted mean of the cell chances), for spatial planning. They can
+disagree: opposite anomalies in two halves cancel in the national mean.
+
 The phase chances come from the NMME outlook (app.services.ocean.
 nmme_outlook) or are set by the user. The endpoint sends P(category | phase)
 for each phase, so the page recombines them instantly.
@@ -115,6 +123,9 @@ def build(season: str, driver: str = "enso") -> dict:
     ph = np.array([p or "" for p in phases])
     ww = s["eth_w"]
     wsum = ww.sum()
+    # Each past season's national category: the area-mean rainfall classed
+    # by its own 1991-2020 terciles (the series the skill is scored on).
+    e_cat = [_tercile(float(s["eth_tot"][i]), s["eth_t1"], s["eth_t2"]) for i in idx]
 
     cond: dict[str, dict] = {}
     counts_by_phase: dict[str, tuple[np.ndarray, np.ndarray]] = {}
@@ -124,15 +135,24 @@ def build(season: str, driver: str = "enso") -> dict:
         n = valid[sel].sum(axis=0).astype(float)
         counts_by_phase[phase] = (counts, n)
         p = np.where(s["wet"] & (n > 0), _cond(counts, n), np.nan)
-        # Ethiopia: area-weighted mean of the cell probabilities (linear, so
-        # the page can combine phases with the same weights).
-        eth = [float(np.nansum(np.where(np.isfinite(p[k]), p[k] * ww, 0.0)) / wsum) for k in range(3)]
+        # Two national numbers that answer different questions:
+        # "ethiopia" -- the chance that Ethiopia's area-mean rainfall falls in
+        # each category, from how often it did in past seasons of this phase
+        # (shrunk as at each cell); "area_share" -- the expected share of the
+        # rainy area in each local category, the area-weighted mean of the cell
+        # chances. Half the area can be wet while the national mean is near
+        # normal, so the two can favour different categories. Both are linear
+        # in the phase chances, so the page combines phases with the same weights.
+        e_sel = [c for c, q in zip(e_cat, phases) if q == phase and c is not None]
+        nat = _cond(np.array([e_sel.count(c) for c in CATS], dtype=float), float(len(e_sel)))
+        share = [float(np.nansum(np.where(np.isfinite(p[k]), p[k] * ww, 0.0)) / wsum) for k in range(3)]
         years = [int(data["years"][i]) for i, q in zip(idx, phases) if q == phase]
         cond[drv["keys"][phase]] = {
             "n": len(years),
             "years": years,
             **{f"p_{k}": _grid(p[j] * 100, 0) for j, k in enumerate(CAT_KEYS)},
-            "ethiopia": {k: round(eth[j] * 100, 1) for j, k in enumerate(CAT_KEYS)},
+            "ethiopia": {k: round(float(nat[j]) * 100, 1) for j, k in enumerate(CAT_KEYS)},
+            "area_share": {k: round(share[j] * 100, 1) for j, k in enumerate(CAT_KEYS)},
         }
 
     # Leave-one-out hindcast with the season's actual phase.

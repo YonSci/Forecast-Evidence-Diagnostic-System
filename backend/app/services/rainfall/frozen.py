@@ -107,14 +107,18 @@ def snapshot(season: str, year: int) -> dict:
     w = {k: float(nm[k]) / 100 for k in keys}
     ob = outlook.build(season, driver)
     cond = ob["conditional"]
+    # Ethiopia: the chance for the national (area-mean) rainfall, which is
+    # what gets scored; and, kept beside it, the expected share of the rainy
+    # area in each local category (outlook.build explains the difference).
     eth = {c: _pct(sum(w[k] * cond[k]["ethiopia"][c] for k in keys)) for c in CATS}
+    eth_share = {c: _pct(sum(w[k] * cond[k]["area_share"][c] for k in keys)) for c in CATS}
     grid = {}
     for c in CATS:
         layers = [np.array(cond[k][f"p_{c}"], dtype=float) for k in keys]  # None -> nan
         mix = sum(w[k] * a for k, a in zip(keys, layers))
         grid[c] = enso_rain._grid(mix, 0)
     reg = regions.summary(season)
-    areas = [{"pcode": "ET", "name": "Ethiopia", "chances": eth}]
+    areas = [{"pcode": "ET", "name": "Ethiopia", "chances": eth, "area_share": eth_share}]
     for r in reg["regions"]:
         dv = r["season"]["driven"]
         if dv["driver"] != driver or not dv["outlook"]:

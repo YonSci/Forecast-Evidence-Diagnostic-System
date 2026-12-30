@@ -147,7 +147,7 @@ function JointTable({ outlook }: { outlook: EnsoOutlook }) {
         <p className="hint">Loading past seasons…</p>
       ) : (
         <>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Rainfall by ENSO and IOD phase">
             <table className="iod-joint">
               <caption className="sr-only">
                 Ethiopia-average {name} rainfall in past seasons of each ENSO and IOD phase, since 1982

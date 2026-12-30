@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services.rainfall import frozen as fz
+from app.services.rainfall import outlook
 from app.services.rainfall import track_record as tr
 
 client = TestClient(app)
@@ -185,3 +186,19 @@ def test_job_status_is_in_the_data_status(frozen_dir):
     s = next(x for x in rep["sources"] if x["key"] == "frozen_outlooks")
     assert s["status"] == "late" and "frozen_outlooks" in rep["problems"] and s["feeds"] == ["Track record"]
     assert s["next_label"] == "Belg 2027, from 1 Jan 2027" and s["expected_label"] == "4 Jan 2027"
+
+
+def test_ethiopia_keeps_both_national_numbers_through_the_file(frozen_dir):
+    """The saved Ethiopia chance is the one for its average rainfall (what is
+    scored); the expected share of the rainy area is saved beside it and
+    comes back unchanged."""
+    s = _live_snapshot()
+    ob = outlook.build(s["season"], s["driver"])["conditional"]
+    w = {k: s["nmme"][k] / 100 for k in outlook.DRIVERS[s["driver"]]["keys"].values()}
+    et = s["areas"][0]
+    for field, saved in (("ethiopia", et["chances"]), ("area_share", et["area_share"])):
+        for c in ("below", "near", "above"):
+            assert abs(saved[c] - sum(w[k] * ob[k][field][c] for k in w)) < 0.06
+    (frozen_dir / f"{s['season']}-{s['year']}.json").write_text(json.dumps(s), encoding="utf-8")
+    back = fz.load()[0]["areas"][0]
+    assert back["chances"] == et["chances"] and back["area_share"] == et["area_share"]

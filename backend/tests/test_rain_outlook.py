@@ -146,3 +146,51 @@ def test_drivers_endpoint():
     j = TestClient(app).get("/api/rainfall/outlook/drivers").json()
     assert [s["season"] for s in j["seasons"]] == ["belg", "kiremt", "ond"]
     assert {s["season"]: s["best"] for s in j["seasons"]}["kiremt"] == "enso"
+
+
+def test_national_chance_is_for_the_area_mean_rainfall():
+    """Ethiopia's chance comes from its own area-mean series (the one the skill
+    is scored on), not from averaging the cell chances, which is kept as the
+    expected share of the rainy area."""
+    from app.services.rainfall.enso_rain import _data, _tercile
+
+    for season in ("belg", "kiremt", "ond"):
+        drv = ro.season_driver(season)
+        o = ro.build(season, drv)
+        s = _data()["seasons"][season]
+        idx, phases = ro._phase_years(season, ro.DRIVERS[drv]["field"])
+        cats = [_tercile(float(s["eth_tot"][i]), s["eth_t1"], s["eth_t2"]) for i in idx]
+        for phase, key in ro.DRIVERS[drv]["keys"].items():
+            c = o["conditional"][key]
+            mine = [k for k, q in zip(cats, phases) if q == phase and k is not None]
+            want = [(mine.count(k) + 1) / (len(mine) + 3) * 100 for k in ro.CATS]
+            assert [c["ethiopia"][k] for k in ro.CAT_KEYS] == [round(v, 1) for v in want]
+            assert abs(sum(c["area_share"].values()) - 100) < 0.5
+    # Belg after a sure El Niño: the area mean ties near and above normal
+    # (2, 5 and 5 of 12 with the shrinkage), though 39.6 % of the area leans wet.
+    en = ro.build("belg")["conditional"]["el_nino"]
+    if en["n"] == 9:
+        assert en["ethiopia"] == {"below": 16.7, "near": 41.7, "above": 41.7}
+
+
+def test_two_zones_that_cancel_give_a_wet_half_and_a_near_normal_nation(monkeypatch):
+    """Two equal zones with opposite anomalies every year: half the area is
+    wet and half dry, but the national mean is near normal every year. The
+    two Ethiopia numbers must keep saying so."""
+    years = np.arange(1991, 2021)
+    T = len(years)
+    cat = np.empty((T, 1, 2))
+    cat[:, 0, 0], cat[:, 0, 1] = 1.0, -1.0
+    season = {
+        "cat": cat, "done": np.ones(T, bool), "wet": np.ones((1, 2), bool), "eth_w": np.ones((1, 2)),
+        "eth_tot": np.full(T, 100.0), "eth_t1": 90.0, "eth_t2": 110.0,
+    }
+    data = {"years": years, "seasons": {"belg": season}, "lat": np.array([9.0]), "lon": np.array([38.0, 38.25]),
+            "last_month": "2020-12"}
+    monkeypatch.setattr(ro, "_data", lambda: data)
+    monkeypatch.setattr(ro, "season_classes", lambda s: {int(y): {"enso": "El Niño"} for y in years})
+    c = ro.build("belg")["conditional"]["el_nino"]
+    sure, rare = round(31 / 33 * 100, 1), round(1 / 33 * 100, 1)
+    assert c["ethiopia"] == {"below": rare, "near": sure, "above": rare}
+    assert c["area_share"]["above"] == c["area_share"]["below"] == round((31 + 1) / 33 / 2 * 100, 1)
+    assert c["area_share"]["near"] == rare

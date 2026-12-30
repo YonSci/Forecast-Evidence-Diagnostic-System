@@ -142,3 +142,13 @@ def test_end_odds_name_both_categories_on_a_tie():
     from app.services.rainfall.bulletin import end_odds
     assert end_odds({"below": 20.0, "near": 40.0, "above": 40.0}) == "a 40% chance each of ending near or above normal"
     assert end_odds({"below": 10.0, "near": 30.0, "above": 60.0}) == "a 60% chance of ending above normal"
+
+
+def test_ethiopia_outlook_says_which_national_number_it_gives():
+    b = bulletin.bulletin("ET")
+    for r in b["outlook"]:
+        assert r["area_share"] and abs(sum(r["area_share"].values()) - 100) < 0.5
+        msg = next(m for m in b["messages"] if m.startswith(f"{r['season_label'].split(' ')[0]} {r['year']}"))
+        assert "average rainfall; locally, about" in msg
+    # A region's odds are already its own average rainfall's: no second number.
+    assert all(r["area_share"] is None for r in bulletin.bulletin("ETH.005")["outlook"])

@@ -102,7 +102,10 @@ export interface OutlookConditional {
   p_below: Grid;
   p_near: Grid;
   p_above: Grid;
+  /** Chance for Ethiopia's national (area-mean) rainfall: how often it fell in each category in past seasons of this phase. */
   ethiopia: { below: number; near: number; above: number };
+  /** Expected share (%) of the rainy area in each local category: the area-weighted mean of the cell chances. */
+  area_share: { below: number; near: number; above: number };
 }
 export interface RainOutlook<K extends string = OutlookPhaseKey> {
   season: RainSeason;
