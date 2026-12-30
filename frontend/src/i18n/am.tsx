@@ -208,7 +208,7 @@ export const am: Messages = {
   snapIodSub: (dmi, month) => `DMI ${dmi} °C፣ ${month}`,
   snapNext: (season) => `ቀጣይ፦ ${season}`,
   snapNextSub: (run) => `ከ${run} የNMME ትንበያ የተገኘ ዕድል`,
-  ensoOdds: (phase, pct) => `${phase} ${pct}%`,
+  ensoOdds: (phase, pct) => `${phase} ${pct}`,
   featKicker: "ውስጡ ምን አለ",
   featTitle: "ከውቅያኖሱ እስከ ወቅቱ፣ በአንድ ቦታ",
   featSub: "ስድስት የገጽ ቡድኖች፣ ሁሉም ከቀጥታ መረጃ የተገነቡና እርስ በርስ የተያያዙ፤ በፓሲፊክ የሚታይ ለውጥ እስከ ወረዳው ዝናብ ድረስ ሊከታተል ይችላል።",

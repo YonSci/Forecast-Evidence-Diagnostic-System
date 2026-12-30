@@ -32,3 +32,11 @@ export function signed(v: number | null | undefined, digits = 2): string {
   if (r === 0) return (0).toFixed(digits);
   return `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(digits)}`;
 }
+
+/** A chance for people to read: "48%", but "over 99%" (short: ">99%") rather than a rounded 100%, which reads as certain,
+ * and "under 1%" (short: "<1%") rather than 0%. */
+export function chancePct(p: number, short = false): string {
+  if (p > 99) return short ? ">99%" : "over 99%";
+  if (p < 1) return short ? "<1%" : "under 1%";
+  return `${Math.round(p)}%`;
+}

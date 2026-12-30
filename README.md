@@ -347,7 +347,13 @@ It asks the live API for the outlook due (`GET /api/rainfall/outlook/issue`) and
 gets one built on a fresh NMME run (no older than the month before issue), commits it as
 `backend/app/static_data/frozen_outlooks/<season>-<year>.json`: the ocean it followed, NMME's odds
 and run, Ethiopia's and each region's chances (as the Regions tab shows them) and the category each
-favoured, the chance at every cell, the method's settings and when it was frozen. The script never overwrites a file, so the
+favoured, the chance at every cell, the method's settings and when it was frozen, and a `provenance`
+block: the target (months, categories, what Ethiopia's and each region's chance is for), the mask (0.25°
+cells with a 1991–2020 normal of 50 mm or more, how many, the region boundaries), how much of the
+season NMME covers, and the source and latest month of every input. A correction is never written over
+the original: `freeze_outlook.py --revise "why"`, only while the outlook is still being issued, saves
+`<season>-<year>.r2.json` (then `.r3` ...) with `revision_of` and the reason; the record shows it with the
+original, which stays the outlook of record and the one scored. The script never overwrites a file, so the
 folder's commit history shows when each outlook was saved and that it was not changed. Once the
 season's rain is in, the API scores each one: for Ethiopia (against its seasonal total's tercile) and
 each region, RPSS against always a third and whether the favoured category came: the call saved with
@@ -426,8 +432,14 @@ spells, SPI-3 and SPI-12), the rest of this season (the end-of-season scenarios)
 estimate, historical ENSO relationship, official agency). The concern level counts the dry signals
 met now (watch at 1, elevated at 2–3, high at 4 or more): it sorts regions for attention and is not a
 probability of harm. Forecast usefulness comes from the track record: no demonstrated skill when even
-knowing the ENSO phase gave an RPSS under 5 %, skill only if ENSO is forecast right when the odds a
-month before did not reach it, otherwise some skill. Suggested actions (crop monitoring, input
+knowing the ENSO phase gave an RPSS under 5 %; otherwise a **scenario for review** unless every
+advance test there is reaches 5 % too: the odds with the ONI a month before the season (1981 on, ENSO
+rows) and with NMME's own archived runs at the issue month (2018 on, either ocean; too few seasons
+count as no test). Only advance skill lets an outlook count towards an action: a known-phase score
+alone, or an advance test that is weak or missing, puts it in the record's `scenario_review` list,
+shown on the page and never counted (Kiremt 2027 nationally: +22 % knowing the phase, +7 % with the
+ONI a month before, but −2 % with NMME's April runs over 9 seasons, so a scenario). Each outlook shows
+its tests beside its advice. Suggested actions (crop monitoring, input
 support, water points, contingency plans, health surveillance, drainage, outlook coordination, water
 harvesting) each carry a suggested lead institution, trigger, impact window, last useful date (season
 end, or an assumed lead time before the next season), escalation and stand-down rules; triggers and
@@ -451,9 +463,13 @@ consequences with their scale (not modelled impacts), policy options compared (t
 water-point repair, waiting for the next review, and no action), the action package (now, also
 triggered, conditional on further evidence, opportunities), resources and responsibilities, and the
 review record (validity until the next review, assumptions, confidence, sources). Costs, quantities,
-funding, the implementing agency and reviewer fields are blanks filled in on the page; they stay in
-the browser and print with the brief, which starts as a draft and shows as approved once an approval
-date is entered.
+funding and the implementing agency are blanks filled in on the page; they stay in the browser and
+print with the brief. The review record (`lib/briefReview.ts`) logs each step (prepared, reviewed,
+approved, issued, reached the field, acknowledged, closed) with who and when, against a fingerprint of
+the evidence the brief stands on (data dates, NMME run, ONI, every signal, outlook and action; not when
+the record was built). An approval covers that version only: when the evidence changes the brief is a
+draft again and shows what changed. The record downloads as a file, and a second reviewer can load
+one to see whether the evidence they see now is the one that was approved, and what differs.
 
 **Sector advisories** (`/advisory?region=&sector=`, linked from the Decisions tab;
 `GET /api/advisory?region=`; `app/services/advisory.py`) — the decision record read for four
@@ -500,6 +516,12 @@ showed. A file starts with `# ` note lines (what it holds, source and baseline, 
 blank cells mean, when it was downloaded), then a header row; UTF-8 with a byte-order mark so Excel
 opens names such as "Niño 3.4" correctly. In pandas: `pd.read_csv(url, comment="#")`. Each page has a
 download button for the season, region or scale picked there; Methodology & data lists them all.
+
+**Late inputs reach every product built on them.** `data_status.stale(feed)` lists the sources that are
+late or failed; the bulletin opens with a "Data check" message for each, the decision record carries
+them as `stale_inputs`, the Alerts feed gets a "Input late" entry (`data_late`, dated the day after it
+was due, also when a frozen outlook goes unsaved), and the Decisions, Alerts, briefing and policy brief
+pages show the warning (printed on the two printable ones).
 
 **Data status** (Methodology & data; `GET /api/data-status`; `app/services/data_status.py`) — every
 source the API downloads while it runs, with the latest period it holds, its last and next check, its

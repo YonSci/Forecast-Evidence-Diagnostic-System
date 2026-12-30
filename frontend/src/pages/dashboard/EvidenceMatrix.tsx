@@ -7,6 +7,7 @@ import type { EvidenceRow, EvidenceSummaryRow } from "../../api/types";
 import { DivergingBarChart } from "../../components/charts/DivergingBarChart";
 import type { DivergingDatum } from "../../components/charts/DivergingBarChart";
 import { Pill, directionTone } from "../../components/ui/Pill";
+import { Callout } from "../../components/ui/Callout";
 import { fmt, sign, titleCase } from "../../lib/format";
 
 type SortKey = keyof EvidenceRow;
@@ -86,6 +87,13 @@ export function EvidenceMatrix() {
         </div>
       </div>
 
+      <Callout tone="warn" title="Historical case study: Kiremt 2026, not live evidence">
+        These {matrix?.length ?? 408} rows come from the May 2026 NMME run and the June 2026 CFSv2 run for June–September 2026. They are
+        not refreshed with each new run, the weights are design choices that have not been tested against rainfall, and some
+        indicators measure the same thing, so their scores are not independent. Use it to see how evidence can be laid side by
+        side. For the current outlook, see the ENSO &amp; IOD outlook, Decisions and Track record tabs.
+      </Callout>
+
       <div className="chart-card" style={{ marginBottom: 26 }}>
         <div className="card-head">
           <h3>Weighted evidence score by period</h3>
@@ -98,7 +106,7 @@ export function EvidenceMatrix() {
         </div>
       </div>
 
-      <div className="table-scroll" style={{ marginBottom: 32 }}>
+      <div className="table-scroll" style={{ marginBottom: 32 }} tabIndex={0} role="region" aria-label="Weighted evidence score by period">
         <table className="data-table" style={{ minWidth: 900 }}>
           <thead>
             <tr>
@@ -154,7 +162,7 @@ export function EvidenceMatrix() {
         <span className="table-count">{filteredSorted.length} rows</span>
       </div>
 
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Evidence rows">
         <table className="data-table">
           <thead>
             <tr>

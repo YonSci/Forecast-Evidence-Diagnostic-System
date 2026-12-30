@@ -36,7 +36,7 @@ function oddsText(o: FrozenOutlook): string {
   return PHASES[o.driver].map(([k, name]) => `${name} ${o.nmme[k] ?? "–"}%`).join(" · ");
 }
 
-function Chances({ a }: { a: FrozenArea }) {
+function Chances({ a }: { a: Pick<FrozenArea, "chances" | "favoured"> }) {
   return (
     <>
       {CAT_KEYS.map((k, i) => (
@@ -168,6 +168,25 @@ export function FrozenOutlooks({ d }: { d: FrozenRecord }) {
                   </tbody>
                 </table>
               </div>
+              {(o.revisions ?? []).map((r) => (
+                <p key={r.file} className="hint">
+                  Corrected as revision {r.revision} ({r.file}, {r.frozen_at ? dayText(r.frozen_at) : "date not saved"}): {r.reason}.
+                  Ethiopia then: <Chances a={r.areas[0]} />. The original above stays the outlook of record and is the one scored.
+                </p>
+              ))}
+              {o.provenance && (
+                <dl className="action-dl frozen-provenance">
+                  <dt>Target</dt><dd>{o.provenance.target.months}; {o.provenance.target.categories}. Ethiopia: {o.provenance.target.ethiopia}.</dd>
+                  <dt>Area</dt><dd>{o.provenance.mask.grid}, {o.provenance.mask.cells} cells: {o.provenance.mask.rule}. Regions: {o.provenance.mask.regions ?? "—"}.</dd>
+                  <dt>Coverage</dt><dd>{o.provenance.coverage.note}</dd>
+                  <dt>Inputs</dt>
+                  <dd>
+                    {Object.entries(o.provenance.inputs).map(([k, v]) => (
+                      <span key={k}>{Object.values(v).filter(Boolean).join(", ")}. </span>
+                    ))}
+                  </dd>
+                </dl>
+              )}
             </details>
           ))}
           <p className="hint">

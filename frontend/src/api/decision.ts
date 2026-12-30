@@ -54,7 +54,13 @@ export interface Usefulness {
 
 export interface DecisionOutlook extends BulletinOutlook {
   usefulness: Usefulness;
-  track: { beforehand?: number | null; knowing?: number | null };
+  /** The tests behind its usefulness: knowing the phase (hindsight), the ONI a month before the season (ENSO rows), and
+   * NMME's own archived runs at the issue month (rpss null when there are too few seasons). */
+  track: {
+    beforehand?: number | null;
+    knowing?: number | null;
+    archived?: { rpss: number | null; n: number; run_month: string; first_year: number | null; last_year: number | null };
+  };
   message: string;
 }
 
@@ -181,6 +187,10 @@ export interface DecisionRecord {
   timelines: { key: "observed" | "current" | "next"; title: string; sub: string }[];
   signals: DecisionSignal[];
   outlooks: DecisionOutlook[];
+  /** Outlooks favouring a category without advance skill: for review, never counted towards an action. */
+  scenario_review: { season: string; year: number; kind: "dry" | "wet"; label: string; value: string; message: string | null }[];
+  /** Late or failed inputs right now. */
+  stale_inputs: { key: string; name: string; status: string; text: string }[];
   actions: DecisionAction[];
   priorities: Priority[];
   exposure: Exposure;

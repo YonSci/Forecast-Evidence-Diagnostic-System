@@ -125,7 +125,7 @@ export function EnsoYears({
 
       <details className="enso-details">
         <summary>Table: every year, both seasons</summary>
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Every year, both seasons">
           <table className="data-table" style={{ minWidth: 0 }}>
             <thead>
               <tr>
@@ -155,7 +155,7 @@ export function EnsoYears({
 
       <details className="enso-details">
         <summary>NOAA ONI episodes since {first} ({data.episodes.length})</summary>
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="NOAA ONI episodes">
           <table className="data-table" style={{ minWidth: 0 }}>
             <thead>
               <tr>

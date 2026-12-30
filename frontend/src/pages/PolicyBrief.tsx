@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { ReviewLog } from "../components/brief/ReviewLog";
+import type { ReviewEntry } from "../lib/briefReview";
+import { approvalFor, evidenceSummary, fingerprint } from "../lib/briefReview";
+import { DataProblemsNote } from "../components/status/DataProblemsNote";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import type { DecisionRecord, PolicyOption } from "../api/decision";
@@ -89,7 +93,28 @@ export function PolicyBrief() {
       ? d.priorities.filter((r) => r.level === "high" || r.level === "elevated")
       : d.priorities.filter((r) => r.pcode === d.pcode)
     : [];
-  const approved = Boolean(fields["review:approved"]);
+  // The review record (who reviewed and approved which version of the evidence): an approval covers that version only.
+  const logText = fields["review:log"];
+  const evidenceText = fields["review:evidence"];
+  const log: ReviewEntry[] = useMemo(() => {
+    try { return JSON.parse(logText ?? "[]") as ReviewEntry[]; } catch { return []; }
+  }, [logText]);
+  const approvedEvidence: Record<string, string> | null = useMemo(() => {
+    try { return evidenceText ? (JSON.parse(evidenceText) as Record<string, string>) : null; } catch { return null; }
+  }, [evidenceText]);
+  const fp = useMemo(() => (d ? fingerprint(evidenceSummary(d)) : ""), [d]);
+  const approved = Boolean(d && approvalFor(log, fp));
+  const saveReview = (next: ReviewEntry[], ev: Record<string, string> | null) => {
+    const mine: Record<string, string> = { ...fields, "review:log": JSON.stringify(next) };
+    if (ev) mine["review:evidence"] = JSON.stringify(ev);
+    const all2 = { ...all, [recKey]: mine };
+    setAll(all2);
+    try {
+      localStorage.setItem(FIELDS_KEY, JSON.stringify(all2));
+    } catch {
+      /* storage full or blocked: the record still holds for this visit */
+    }
+  };
   const exposed = d?.exposure.status === "partial";
   const hasPeople = focus.some((r) => r.people_dry != null);
   const resourceRows = p ? [...p.package.now, ...p.package.also_met] : [];
@@ -118,6 +143,7 @@ export function PolicyBrief() {
       ) : (
         <>
           <FreshnessNote freshness={d.freshness} />
+          <DataProblemsNote tab="Policy brief" print />
           <header className="briefing-head">
             <div className="briefing-kicker">
               Policy brief · {d.name} · {asm.season_label.split(" ")[0]} {asm.year}{" "}
@@ -187,7 +213,7 @@ export function PolicyBrief() {
           <section className="briefing-section">
             <h2>3. Priority locations and groups</h2>
             {focus.length ? (
-              <div className="brief-scroll">
+              <div className="brief-scroll" tabIndex={0} role="region" aria-label="Priority locations and groups">
                 <table className="regions-table brief-table">
                   <thead>
                     <tr>
@@ -257,7 +283,7 @@ export function PolicyBrief() {
             {p.options.length ? p.options.map((o) => (
               <div key={o.key} className="brief-options">
                 <h3 className="brief-sub">{o.title}</h3>
-                <div className="brief-scroll">
+                <div className="brief-scroll" tabIndex={0} role="region" aria-label={o.title}>
                   <table className="regions-table brief-table">
                     <thead><tr><th>Option</th><th>Lead time</th><th>Expected benefit</th><th>Trade-offs and residual risk</th><th>Cost</th></tr></thead>
                     <tbody>
@@ -331,7 +357,7 @@ export function PolicyBrief() {
           <section className="briefing-section">
             <h2>7. Resources and responsibilities</h2>
             {resourceRows.length ? (
-              <div className="brief-scroll">
+              <div className="brief-scroll" tabIndex={0} role="region" aria-label="Resources and responsibilities">
                 <table className="regions-table brief-table">
                   <thead><tr><th>Action</th><th>Implementing agency</th><th>Quantity</th><th>Funding source</th><th>Funding gap</th></tr></thead>
                   <tbody>
@@ -374,11 +400,7 @@ export function PolicyBrief() {
                   {d.confidence.map((c) => <li key={c.what}><b>{c.what}</b>: {c.label}</li>)}
                 </ul>
                 <h3 className="brief-sub">Review</h3>
-                <dl className="action-dl brief-review">
-                  <dt>Prepared by</dt><dd>{blank("review:prepared", "Prepared by", undefined, true)}</dd>
-                  <dt>Reviewed by</dt><dd>{blank("review:reviewer", "Reviewed by", "technical and sector staff", true)}</dd>
-                  <dt>Approved on</dt><dd>{blank("review:approved", "Approved on", "date of approval", true)}</dd>
-                </dl>
+                <ReviewLog d={d} log={log} approvedEvidence={approvedEvidence} onChange={saveReview} />
               </div>
             </div>
             <p className="brief-evidence no-print">

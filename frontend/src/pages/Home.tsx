@@ -5,7 +5,7 @@ import { WhatChanged } from "../components/changes/WhatChanged";
 import type { EnsoEvents, OceanIndices } from "../api/drivers";
 import type { EnsoOutlook } from "../api/outlook";
 import { monthLabel } from "../api/outlook";
-import { signed } from "../lib/oceanFormat";
+import { chancePct, signed } from "../lib/oceanFormat";
 import { LangToggle } from "../components/ui/LangToggle";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { longDate, months, useLang, useT } from "../i18n";
@@ -78,7 +78,7 @@ function Snapshot() {
   let odds: ReactNode = wait(out.error);
   if (next) {
     const [key, name] = [...ENSO_KEYS].sort((a, b) => next.probs[b[0]] - next.probs[a[0]])[0];
-    odds = m.ensoOdds(phaseName(m, name, null), Math.round(next.probs[key]));
+    odds = m.ensoOdds(phaseName(m, name, null), chancePct(next.probs[key], true));
   }
   return (
     <div className="hero-snapshot" role="group" aria-label={m.snapLabel}>

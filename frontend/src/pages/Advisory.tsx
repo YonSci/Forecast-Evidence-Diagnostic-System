@@ -44,7 +44,7 @@ function Where({ s }: { s: SectorAdvisory }) {
           share of the region
         </button>
       </div>
-      <div className="brief-scroll">
+      <div className="brief-scroll" tabIndex={0} role="region" aria-label="Advisory by region">
         <table className="regions-table brief-table">
           <thead>
             <tr>

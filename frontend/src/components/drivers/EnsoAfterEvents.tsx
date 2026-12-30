@@ -107,7 +107,7 @@ export function EnsoAfterEvents({ data }: { data: EnsoEvents }) {
         <>
           <OutcomeBar title="The next Belg (FMAM)" cases={belg} />
           <OutcomeBar title="The next Kiremt (JJAS)" cases={kiremt} />
-          <div className="table-scroll" style={{ marginTop: 14 }}>
+          <div className="table-scroll" style={{ marginTop: 14 }} tabIndex={0} role="region" aria-label="Seasons after each event">
             <table className="data-table" style={{ minWidth: 0 }}>
               <thead>
                 <tr>

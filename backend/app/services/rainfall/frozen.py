@@ -141,8 +141,53 @@ def snapshot(season: str, year: int) -> dict:
         "method": {"prior_years": outlook.PRIOR_YEARS, "likely_min_pct": round(LIKELY_MIN * 100),
                    "issue_months_before": ISSUE_MONTHS_BEFORE, "base": ob["base"], "text": ob["method"]},
         "data": {"rain_last_month": ob["last_month"], "nmme_run": nm.get("run")},
+        "provenance": _provenance(season, year, driver, nm, ob, reg),
         "code_commit": os.environ.get("RENDER_GIT_COMMIT"),
         "made_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+_MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _provenance(season: str, year: int, driver: str, nm: dict, ob: dict, reg: dict) -> dict:
+    """What the outlook was made from and for, saved with it so a reader of
+    the file needs nothing else: the target, the area it covers, the months
+    the ocean forecast reached and the version of every input."""
+    from app.services.ocean import enso_events, nmme_outlook
+
+    s = enso_rain._data()["seasons"][season]
+    months = enso_rain.SEASON_MONTHS[season]
+    nmme = nmme_outlook.load_outlook() or {}
+    ev = enso_events.load_events() or {}
+    return {
+        "target": {
+            "season": season, "year": year,
+            "months": f"{_MONTH_ABBR[months[0] - 1]}–{_MONTH_ABBR[months[-1] - 1]} {year}",
+            "categories": f"below / near / above normal: terciles of {ob['base']} seasonal totals",
+            "ethiopia": "Ethiopia's area-mean seasonal rainfall over the mask, classed by its own terciles",
+            "regions": "each region's area-mean seasonal rainfall over the mask, classed by its own terciles",
+            "cells": "each 0.25° cell's seasonal total, classed by that cell's terciles",
+        },
+        "mask": {
+            "grid": "CHIRPS 0.25°",
+            "rule": f"cells in Ethiopia with a {ob['base']} seasonal normal of at least {enso_rain.MIN_CLIM_MM:g} mm, weighted by cell area",
+            "cells": int(np.count_nonzero(s["eth_w"] > 0)),
+            "regions": reg.get("boundaries"),
+            "regions_url": reg.get("boundaries_url"),
+        },
+        "coverage": {
+            "nmme_months": nm.get("covered"),
+            "partial": bool(nm.get("partial")),
+            "note": (f"NMME reaches only {nm.get('covered')} of the season; the phase odds are for those months."
+                     if nm.get("partial") else "NMME covers the whole season."),
+        },
+        "inputs": {
+            "rainfall": {"source": enso_rain.SOURCE, "last_month": ob["last_month"]},
+            "ocean_driver": {"driver": driver, "classified_by": ob["method"].rsplit(". ", 1)[-1]},
+            "enso_list": {"source": ev.get("source"), "last_month": ev.get("latest_month")},
+            "nmme": {"source": nmme.get("source"), "run": nm.get("run")},
+        },
     }
 
 
@@ -262,15 +307,30 @@ def record(today: date | None = None) -> dict:
     """Every frozen outlook with its score (or pending), and the totals."""
     today = today or datetime.now(timezone.utc).date()
     items, bad = [], []
-    for f in load():
+    files = load()
+    # Corrections are linked revisions (scripts/freeze_outlook.py --revise):
+    # shown with the original, which stays the outlook of record and scored.
+    revs: dict[str, list[dict]] = {}
+    for f in files:
+        if "_error" not in f and f.get("revision_of"):
+            sc = _score(f)
+            revs.setdefault(f["revision_of"], []).append({
+                "file": f["_file"], "revision": f.get("revision"), "reason": f.get("reason"), "frozen_at": f.get("frozen_at"),
+                "nmme": f.get("nmme"), "areas": [{k: a[k] for k in ("pcode", "name", "chances", "favoured", "obs", "hit")}
+                                                 for a in sc["areas"]],
+            })
+    for f in files:
         if "_error" in f:
             bad.append({"file": f["_file"], "error": f["_error"]})
+            continue
+        if f.get("revision_of"):
             continue
         sc = _score(f)
         items.append({
             "file": f["_file"], "season": f["season"], "year": f["year"], "season_label": f["season_label"],
             "issued": f["issued"], "frozen_at": f.get("frozen_at"), "driver": f["driver"], "nmme": f["nmme"],
-            "code_commit": f.get("code_commit"), "method": f.get("method"),
+            "code_commit": f.get("code_commit"), "method": f.get("method"), "provenance": f.get("provenance"),
+            "revisions": sorted(revs.get(f["_file"], []), key=lambda r: r["revision"] or 0),
             "scored": sc["scored"], "map_rpss": sc["map_rpss"],
             "areas": [{k: v for k, v in a.items() if k not in ("rps", "rps_clim")} |
                       {"rpss": None if a["rps"] is None or not a["rps_clim"] else round(1 - a["rps"] / a["rps_clim"], 2)}
@@ -314,7 +374,7 @@ def job_status(today: date | None = None) -> dict:
     been turned off). Missed outlooks can't be saved afterwards; they stay
     listed in `missed`."""
     today = today or datetime.now(timezone.utc).date()
-    files = [f for f in load() if "_error" not in f]
+    files = [f for f in load() if "_error" not in f and not f.get("revision_of")]
     saved = {(f["season"], f["year"]) for f in files}
     last = max(files, key=lambda f: f.get("frozen_at") or f["issued"], default=None)
     issues = _issues_between(FIRST_ISSUE, today)

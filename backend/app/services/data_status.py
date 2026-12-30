@@ -190,7 +190,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         from_seed = True
     out.append(_entry(
         "rain_dekads", "Rainfall by dekad", "CHIRPS v2.0 (UCSB Climate Hazards Center): final via IRI Data Library, preliminary via CHC",
-        ["Decisions", "Season so far", "Season onset", "Dry spells", "Regions", "Alerts"],
+        ["Decisions", "Season so far", "Season onset", "Dry spells", "Regions", "Alerts", "Bulletin", "Policy brief"],
         latest=latest, latest_detail=detail, from_seed=from_seed, last_check=st.get("last_check"),
         next_check=st.get("next_check"), error=st.get("error") if st.get("status") == "error" else None,
         expected_what=what, expected=exp, today=today, auto=auto,
@@ -208,7 +208,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         from_seed = True
     out.append(_entry(
         "rain_months", "Rainfall by month (drought index)", "CHIRPS v2.0 final monthly, via IRI Data Library",
-        ["Drought monitor", "Regions", "Decisions"],
+        ["Drought monitor", "Regions", "Decisions", "Bulletin", "Policy brief"],
         latest=latest, from_seed=from_seed, last_check=st.get("last_check"), next_check=st.get("next_check"),
         error=st.get("error") if st.get("status") == "error" else None,
         expected_what=what, expected=exp, today=today, auto=auto,
@@ -221,7 +221,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
     prov = (ind.get("provisional") or {}).get("through")
     out.append(_entry(
         "ocean_indices", "Ocean indices (Niño 3.4, IOD)", "NOAA ERSSTv5 monthly and OISST v2.1 daily (PSL / CPC)",
-        ["Oceanic drivers", "ENSO & rainfall", "Decisions"],
+        ["Oceanic drivers", "ENSO & rainfall", "Decisions", "Briefing", "Policy brief"],
         latest=_month_label(ym) if ym else None,
         latest_detail=f"daily OISST to {_day(date.fromisoformat(prov))}" if prov else None,
         from_seed=bool(ind.get("from_seed")), last_check=st.get("last_checked"), next_check=scheduler_next,
@@ -238,7 +238,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
     oni = ev.get("latest_oni") or {}
     out.append(_entry(
         "enso_events", "ONI and NOAA's ENSO alert", "NOAA Climate Prediction Center",
-        ["ENSO outlook", "ENSO & rainfall", "Decisions", "Alerts"],
+        ["ENSO outlook", "ENSO & rainfall", "Decisions", "Alerts", "Bulletin", "Briefing", "Policy brief"],
         latest=(f"ONI {oni['season']}" if oni.get("season") else None),
         latest_detail=(f"{alert.get('status')}, issued {_day(date.fromisoformat(alert['issued']))}" if alert.get("issued") else None),
         from_seed=bool(ev.get("from_seed")), last_check=ck.get("checked_at"), next_check=scheduler_next,
@@ -272,7 +272,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         exp = None
     out.append(_entry(
         "nmme", "Seasonal forecast (NMME)", "North American Multi-Model Ensemble, via NOAA CPC",
-        ["ENSO outlook", "Decisions", "Alerts"],
+        ["ENSO outlook", "Decisions", "Alerts", "Bulletin", "Briefing", "Policy brief"],
         latest=f"{_month_label(run)} run" if run else None, from_seed=bool(nm.get("from_seed")),
         last_check=ck.get("checked_at"), next_check=scheduler_next, error=ck.get("error"),
         expected_what=f"The {_month_label(_next_month(run))} run" if run else None, expected=exp, today=today, auto=auto,
@@ -291,6 +291,22 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
 
 
 _RANK = {"ok": 0, "off": 1, "waiting": 2, "late": 3, "error": 4}
+
+
+def stale(feed: str | None = None, today: date | None = None) -> list[dict]:
+    """The sources that are late or failed (optionally only those feeding
+    `feed`, a page name as in each source's feeds), so every product built
+    on them can say so and be held for review. Never raises."""
+    try:
+        rep = report(today)
+    except Exception as exc:  # noqa: BLE001 - a status that can't be read is not a reason to fail the page
+        return [{"key": "data_status", "name": "Data status", "status": "error", "feeds": [], "latest": None,
+                 "expected": None, "expected_label": None,
+                 "text": f"The data status could not be read ({plain_error(str(exc))}); check the inputs before acting."}]
+    # Without the "Next check ..." time, which would go stale in a saved product.
+    return [{**{k: s.get(k) for k in ("key", "name", "status", "feeds", "latest", "expected", "expected_label")},
+             "text": re.sub(r"\s*Next check [^.]*\.", "", s["text"]).strip()}
+            for s in rep["sources"] if s["status"] in ("late", "error") and (feed is None or feed in s["feeds"])]
 
 
 def _frozen_entry(today: date) -> dict:

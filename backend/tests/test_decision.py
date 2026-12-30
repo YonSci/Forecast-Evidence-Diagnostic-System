@@ -23,7 +23,15 @@ def test_usefulness():
     assert decision.usefulness(-0.04, 0.10)["key"] == "none"  # no skill even knowing ENSO
     assert decision.usefulness(0.22, 0.01)["key"] == "conditional"
     assert decision.usefulness(0.22, 0.07)["key"] == "some"
-    assert not decision.usefulness(0.0, 0.0)["counts"] and decision.usefulness(0.2, 0.0)["counts"]
+    # Only advance skill counts: a known-phase score alone is a scenario for review.
+    assert not decision.usefulness(0.0, 0.0)["counts"] and not decision.usefulness(0.2, 0.0)["counts"]
+    assert not decision.usefulness(0.22, 0.01)["counts"] and decision.usefulness(0.22, 0.07)["counts"]
+    # NMME's archived runs at the issue month are a second advance test: both must pass.
+    assert decision.usefulness(0.22, 0.07, -0.02)["key"] == "conditional"
+    assert decision.usefulness(0.22, 0.07, 0.06)["key"] == "some"
+    # No advance test at all (an IOD row with too short an archive) is missing skill, not skill.
+    assert decision.usefulness(0.10, None, None)["key"] == "conditional"
+    assert decision.usefulness(0.10, None, 0.17)["key"] == "some"
     row = {"season": "belg", "year": 2027, "driver": "enso", "phase_probs": {"el_nino": 100, "neutral": 0, "la_nina": 0}}
     text = decision.usefulness_message(row, decision.usefulness(-0.04, -0.01), "Ethiopia")
     assert text.startswith("El Niño is strongly indicated for Belg 2027")
@@ -31,7 +39,7 @@ def test_usefulness():
     assert "EMI and ICPAC" in text
     # An IOD-based season: named as such, judged on its skill knowing the phase.
     row = {"season": "ond", "year": 2027, "driver": "iod", "phase_probs": {"positive": 55, "neutral": 40, "negative": 5}}
-    text = decision.usefulness_message(row, decision.usefulness(0.08, None), "Somali")
+    text = decision.usefulness_message(row, decision.usefulness(0.08, None, 0.17), "Somali")
     assert text.startswith("A positive IOD is favoured for Bega 2027 (55% in NMME); the IOD has the better record for the Bega.")
     assert "The IOD-only method has shown some skill in Somali when the IOD phase was known." in text
 
@@ -274,3 +282,39 @@ def test_exposure_map_matches_record():
     assert m["as_of"]["rain_to"] and m["freshness"]["updating"] is False
     with pytest.raises(decision.DecisionUnavailable):
         decision.exposure_map("ETH.999", today)
+
+
+def test_a_favoured_outlook_without_advance_skill_goes_to_scenario_review(monkeypatch):
+    """The review's rule: weak or missing advance skill cannot alone promote a
+    forecast to action. Such odds are marked for scenario review instead."""
+    b = {"pcode": "ET", "name": "Ethiopia", "outlook": [{
+        "season": "kiremt", "year": 2027, "driver": "enso", "minor": False, "partial": False, "covered": "JJAS",
+        "phase_probs": {"el_nino": 80, "neutral": 15, "la_nina": 5}, "favoured": "below",
+        "probs": {"below": 60.0, "near": 25.0, "above": 15.0}, "skill": {"rpss": 0.22},
+    }]}
+    rows = b["outlook"]
+    tr = {"kiremt": {"knowing": 0.22, "beforehand": 0.07, "archived": {"rpss": -0.02, "n": 9, "run_month": "Apr",
+                                                                         "first_year": 2018, "last_year": 2026}}}
+    use = decision._use(rows[0], tr["kiremt"])
+    assert use["key"] == "conditional" and not use["counts"]
+    assert "scenario for review" in decision.usefulness_message(rows[0], use, "Ethiopia")
+    txt = decision._archived_text(tr["kiremt"]["archived"], rows[0])
+    assert "−2% with NMME's archived Apr runs as issued (9 seasons, 2018–2026" in txt
+    assert "too few" in decision._archived_text({"rpss": None, "n": 3}, rows[0])
+    assert "no archived" in decision._archived_text(None, rows[0])
+
+
+def test_the_record_lists_scenarios_and_late_inputs():
+    try:
+        r = decision.decision("ET")
+    except NO_DATA:  # pragma: no cover
+        pytest.skip("no data")
+    assert isinstance(r["scenario_review"], list) and isinstance(r["stale_inputs"], list)
+    for x in r["scenario_review"]:
+        sig = next(s for s in r["signals"] if s.get("season") == x["season"] and s["kind"] == x["kind"] and s["group"] == "next")
+        assert sig["scenario"] and not sig["met"]  # shown, never counted
+    for o in r["outlooks"]:
+        assert "archived" in o["track"] or o["usefulness"]["key"] in ("none", "unknown")
+        if o["usefulness"]["counts"]:
+            adv = [v for v in (o["track"].get("beforehand"), (o["track"].get("archived") or {}).get("rpss")) if v is not None]
+            assert adv and min(adv) >= decision.WEAK

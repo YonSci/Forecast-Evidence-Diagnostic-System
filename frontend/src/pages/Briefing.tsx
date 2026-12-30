@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { DataProblemsNote } from "../components/status/DataProblemsNote";
 import { useFetch } from "../hooks/useFetch";
 import type { EnsoEvents } from "../api/drivers";
 import type { EnsoDiagnostics, EnsoOutlook } from "../api/outlook";
@@ -119,6 +120,7 @@ export function Briefing() {
         </div>
       </div>
 
+      <DataProblemsNote tab="Briefing" print />
       <header className="briefing-head">
         <div className="briefing-kicker">{m.briefKicker}</div>
         <h1>{headline(ev.data, m)}</h1>

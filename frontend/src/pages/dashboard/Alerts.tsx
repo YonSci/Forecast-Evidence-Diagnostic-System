@@ -8,6 +8,7 @@ import { Callout } from "../../components/ui/Callout";
 import { Pill } from "../../components/ui/Pill";
 import type { PillTone } from "../../components/ui/Pill";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
+import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 
 const TONE: Record<AlertKind, PillTone> = {
   enso_start: "outline",
@@ -22,6 +23,7 @@ const TONE: Record<AlertKind, PillTone> = {
   season_ended_dry: "dry",
   onset_late: "dry",
   dry_spell: "dry",
+  data_late: "neutral",
 };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -48,7 +50,9 @@ function EntryLink({ e }: { e: AlertEntry }) {
     ? "Season onset"
     : e.link.startsWith("/dashboard/dry-spells")
       ? "Dry spells"
-      : e.link.startsWith("/dashboard/season")
+      : e.link.startsWith("/dashboard/methodology")
+        ? "Data status"
+        : e.link.startsWith("/dashboard/season")
         ? "Season so far"
         : e.link.startsWith("/dashboard/enso-rainfall") ? "ENSO & Rainfall" : "ENSO & IOD outlook";
   return <Link to={e.link}>Open in {tab} →</Link>;
@@ -110,6 +114,7 @@ export function Alerts() {
           </p>
         </div>
       </div>
+      <DataProblemsNote tab="Alerts" />
 
       <div className="control-bar sst-controls">
         <div className="control-field sst-control-narrow">

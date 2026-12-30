@@ -18,6 +18,11 @@ log = logging.getLogger(__name__)
 
 LIKELY_MIN = 40  # % a category needs to be called favoured (as on the ENSO & Rainfall tab)
 WEAK_SKILL = 0.05  # RPSS below this: close to climatology
+THRESHOLD_NOTE = (
+    "NMME's chances are threshold chances: that the season's mean Niño 3.4 is beyond ±0.5 °C (the Dipole Mode Index "
+    "beyond ±0.4 °C), from its forecast and its usual error at that lead. NOAA's definition of an event also needs five "
+    "overlapping seasons in a row, so the two are not the same thing."
+)
 SPI_CLASS = ((-2.0, "extremely dry"), (-1.5, "severely dry"), (-1.0, "moderately dry"), (1.0, "near normal"),
              (1.5, "moderately wet"), (2.0, "very wet"))
 TERCILE = {-1: "below normal", 0: "near normal", 1: "above normal"}
@@ -67,6 +72,22 @@ def _favoured(t: dict) -> tuple[str | None, float, list[str] | None]:
         return None, v, None
     tied = [c for c, x in t.items() if round(float(x), 1) == round(float(v), 1)]
     return (None, v, tied) if len(tied) > 1 else (k, v, None)
+
+
+def chance_text(p: float) -> str:
+    """A chance for people to read: '48%', but 'over 99%' rather than a
+    rounded 100% (and 'under 1%' rather than 0%), which would read as certain."""
+    if p > 99:
+        return "over 99%"
+    if p < 1:
+        return "under 1%"
+    return f"{p:.0f}%"
+
+
+def a_or_an(text: str) -> str:
+    """'a' or 'an' before a chance as said aloud: an 8%, an 11%, an 18%, an 80-89%, an over 99%."""
+    lead = text.split("%")[0]
+    return "an" if text[:1] in "8ou" or lead in ("11", "18") else "a"
 
 
 def _signed(v: float) -> str:
@@ -172,10 +193,20 @@ def _enso_section() -> dict | None:
     if not ev:
         return None
     st = ev.get("stage") or {}
+    roni = None
+    try:  # NOAA's official ENSO index since February 2026; the ONI is kept for the record
+        from app.services.ocean import enso_diagnostics
+
+        r = (enso_diagnostics.load_diagnostics() or {}).get("roni") or {}
+        if r.get("latest") is not None:
+            roni = {"value": r["latest"], "season": r.get("latest_season")}
+    except Exception as exc:  # noqa: BLE001 - the bulletin stands without it
+        log.warning("Bulletin RONI failed: %s", exc)
     return {
         "phase": st.get("phase"),
         "strength": st.get("strength"),
         "oni": st.get("oni"),
+        "roni": roni,
         "monthly": st.get("monthly"),
         "weekly": st.get("weekly"),
         "alert": ev.get("alert"),
@@ -280,9 +311,10 @@ def end_odds(probs: dict) -> str:
     "a 40% chance each of ending near or above normal"."""
     top = max(probs.values())
     tied = [c for c in ("below", "near", "above") if round(float(probs[c])) == round(float(top))]
+    c = chance_text(float(top))
     if len(tied) > 1:
-        return f"a {top:.0f}% chance each of ending {' or '.join(tied)} normal"
-    return f"a {top:.0f}% chance of ending {tied[0]} normal"
+        return f"{a_or_an(c)} {c} chance each of ending {' or '.join(tied)} normal"
+    return f"{a_or_an(c)} {c} chance of ending {tied[0]} normal"
 
 
 def _end_message(s: dict) -> str | None:
@@ -357,7 +389,10 @@ def _enso_message(e: dict | None) -> str | None:
         text = "ENSO is neutral"
     else:
         text = f"A {e['strength']} {e['phase']} is under way" if e.get("strength") else f"{e['phase']} conditions"
-    if e.get("oni"):
+    if e.get("roni") and e.get("oni"):
+        text += (f" (RONI {_signed(e['roni']['value'])} °C in {e['roni']['season']}, NOAA's official index since February 2026; "
+                 f"traditional ONI {_signed(e['oni']['value'])} °C in {e['oni']['season']}, which the past seasons here are classed by)")
+    elif e.get("oni"):
         text += f" (ONI {_signed(e['oni']['value'])} °C in {e['oni']['season']})"
     text += "."
     alert = e.get("alert") or {}
@@ -380,7 +415,8 @@ def phase_lead(r: dict) -> tuple[str, float]:
 def _outlook_message(r: dict, name: str) -> str:
     pname, pct = phase_lead(r)
     season = f"{_short(r['season_label'])} {r['year']}"
-    text = f"{season}: NMME gives {pname} a {pct:.0f}% chance"
+    c = chance_text(pct)
+    text = f"{season}: NMME gives {pname} {a_or_an(c)} {c} chance"
     if r["partial"]:
         text += f" (forecast covers {r['covered']} only)"
     if r["favoured"]:
@@ -430,12 +466,19 @@ def bulletin(pcode: str = "ET") -> dict:
     messages = [m for m in (
         _season_message(s), _end_message(s), _outcome_message(s), _onset_message(o, s), _spell_message(spl, s), _drought_message(d), _enso_message(e),
         *(_outlook_message(r, s["name"]) for r in outl),
+        THRESHOLD_NOTE if outl else None,
     ) if m]
+    # Late or failed inputs come first, so no one acts on the rest unawares.
+    from app.services import data_status
+
+    stale = data_status.stale("Bulletin")
+    messages = [f"Data check: {x['name']}: {x['text']} Review the figures that use it before acting." for x in stale] + messages
     return {
         "pcode": pcode,
         "name": s["name"],
         "headline": _headline(s, o),
         "messages": messages,
+        "stale_inputs": stale,
         "season": s,
         "onset": o,
         "dry_spells": spl,

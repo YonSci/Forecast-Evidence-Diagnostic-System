@@ -190,6 +190,17 @@ export interface FrozenOutlook {
   scored: boolean;
   map_rpss: number | null;
   areas: FrozenArea[];
+  /** What it was made from and for (outlooks frozen from 1 Jan 2027 on). */
+  provenance?: FrozenProvenance | null;
+  /** Corrections, saved beside it as linked revisions; the original stays the one scored. */
+  revisions?: { file: string; revision: number; reason: string; frozen_at: string | null; areas: Pick<FrozenArea, "pcode" | "name" | "chances" | "favoured" | "obs" | "hit">[] }[];
+}
+
+export interface FrozenProvenance {
+  target: { months: string; categories: string; ethiopia: string; regions: string; cells: string };
+  mask: { grid: string; rule: string; cells: number; regions: string | null; regions_url: string | null };
+  coverage: { nmme_months: string | null; partial: boolean; note: string };
+  inputs: Record<string, Record<string, string | null>>;
 }
 
 export interface FrozenSummary {

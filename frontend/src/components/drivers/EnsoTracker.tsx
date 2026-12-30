@@ -1,5 +1,7 @@
 import type { EnsoAlert, EnsoEvents, EnsoPhase, EnsoStage, EnsoStageKey, EnsoStrength, EnsoWeekly } from "../../api/drivers";
 import { dayLabel, monthLabel, signed } from "../../lib/oceanFormat";
+import type { EnsoDiagnostics } from "../../api/outlook";
+import { useFetch } from "../../hooks/useFetch";
 import { COOL, WARM, phaseFill, phaseName } from "../../lib/ensoStyle";
 
 // --- Gauge -----------------------------------------------------------------
@@ -142,7 +144,7 @@ export function EnsoGauge({ stage, weekly }: { stage: EnsoStage; weekly: EnsoWee
         </span>
         {wk && (
           <span>
-            <span className="enso-key-week" aria-hidden="true" /> Latest week ({dayLabel(wk.week)}): <b>{signed(wk.value, 1)} °C</b>
+            <span className="enso-key-week" aria-hidden="true" /> Latest week ({dayLabel(wk.week)}, fixed 1991–2020 base): <b>{signed(wk.value, 1)} °C</b>
           </span>
         )}
         <span>
@@ -181,6 +183,7 @@ const STAGE_TEXT: Record<EnsoStageKey, string> = {
 };
 
 function AlertBox({ alert }: { alert: EnsoAlert }) {
+  const roni = useFetch<EnsoDiagnostics>("/api/drivers/enso-diagnostics").data?.roni;
   const s = alert.status.toLowerCase();
   const tone = s.includes("niño") || s.includes("nino") ? "warm" : s.includes("niña") || s.includes("nina") ? "cool" : "neutral";
   return (
@@ -190,6 +193,13 @@ function AlertBox({ alert }: { alert: EnsoAlert }) {
         <span className="enso-alert-status">{alert.status}</span>
       </div>
       {alert.synopsis && <p>{alert.synopsis}</p>}
+      {roni?.latest != null && (
+        <p className="enso-alert-roni">
+          <b>RONI {signed(roni.latest, 1)} °C</b> ({roni.latest_season}): the relative ONI, NOAA&apos;s official ENSO index since
+          February 2026. The ONI ({signed(roni.latest_oni ?? 0, 1)} °C) is kept here because the past seasons on this site are
+          classed by it.
+        </p>
+      )}
       <p className="hint">
         {alert.issued && <>CPC ENSO discussion of {dayLabel(alert.issued)}</>}
         {alert.next_update && <> · next update {dayLabel(alert.next_update)}</>} ·{" "}

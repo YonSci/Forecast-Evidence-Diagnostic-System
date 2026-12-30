@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFetch } from "../../hooks/useFetch";
-import type { ActionStage, ConfidenceRow, DecisionAction, DecisionRecord, DecisionSignal, Priority } from "../../api/decision";
+import type { ActionStage, ConfidenceRow, DecisionAction, DecisionOutlook, DecisionRecord, DecisionSignal, Priority } from "../../api/decision";
 import { ACTION_STAGES, LEVEL_NAME } from "../../api/decision";
 import { LevelMap } from "../../components/decision/LevelMap";
 import { Callout } from "../../components/ui/Callout";
@@ -163,6 +163,32 @@ function PriorityTable({ rows, pcode, onPick }: { rows: Priority[]; pcode: strin
  * (people and cropland under each condition; what is still missing) and
  * what has changed.
  */
+/** The tests behind an outlook's usefulness, in words. */
+function testsText(o: DecisionOutlook): string {
+  const pp = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v * 100))}%`;
+  const t = o.track ?? {};
+  const parts: string[] = [];
+  const known = t.knowing ?? o.skill?.rpss ?? null;
+  parts.push(known != null ? `${pp(known)} knowing the phase (hindsight)` : "no known-phase score");
+  if (t.beforehand != null) parts.push(`${pp(t.beforehand)} with the ONI a month before the season`);
+  const a = t.archived;
+  if (!a) parts.push("no archived NMME runs to test the forecast as issued");
+  else if (a.rpss == null) parts.push(`too few archived NMME seasons (${a.n}) to test the forecast as issued`);
+  else parts.push(`${pp(a.rpss)} with NMME's archived ${a.run_month} runs as issued (${a.n} seasons, ${a.first_year}–${a.last_year})`);
+  return parts.join("; ") + ". RPSS against climatology; 0% = no better.";
+}
+
+const HOME_KEY = "decisions-home-region";
+
+function readHome(): string | null {
+  try {
+    const v = localStorage.getItem(HOME_KEY);
+    return v && (v === "ET" || /^ETH\.\d{3}$/.test(v)) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Decisions() {
   const [params, setParams] = useSearchParams();
   const regionParam = params.get("region");
@@ -178,6 +204,23 @@ export function Decisions() {
     else next.set("region", code);
     setParams(next, { replace: true });
   }, [params, setParams]);
+
+  // A saved home area: the page opens on it when the link names none.
+  const [home, setHome] = useState<string | null>(readHome);
+  useEffect(() => {
+    if (!regionParam && home && home !== "ET") pick(home);
+    // only on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggleHome = (on: boolean) => {
+    try {
+      if (on) localStorage.setItem(HOME_KEY, region);
+      else localStorage.removeItem(HOME_KEY);
+    } catch {
+      /* private mode: nothing saved */
+    }
+    setHome(on ? region : null);
+  };
 
   const stageKey = (a: DecisionAction) => (d ? `${d.pcode}:${d.assessment.season}${d.assessment.year}:${a.key}` : a.key);
   const setStage = (a: DecisionAction, s: ActionStage) => {
@@ -245,6 +288,9 @@ export function Decisions() {
             ))}
           </select>
         </div>
+        <label className="control-check">
+          <input type="checkbox" checked={home === region} onChange={(e) => toggleHome(e.target.checked)} /> Open on this area next time
+        </label>
       </div>
 
       {res.error ? (
@@ -334,8 +380,20 @@ export function Decisions() {
                       </Pill>
                     </div>
                     <p>{o.message}</p>
+                    <p className="hint">Tests: {testsText(o)}</p>
                   </div>
                 ))}
+                {t.key === "next" && (d.scenario_review ?? []).length > 0 && (
+                  <Callout tone="info" title="For scenario review, not counted">
+                    {(d.scenario_review ?? []).map((x) => (
+                      <span key={x.season + x.kind}>
+                        <b>{x.label}</b> ({x.value}).{" "}
+                      </span>
+                    ))}
+                    These odds favour a category, but the method has not shown skill when the forecast had to be made in advance, so
+                    they do not count towards any action on their own. Corroborate with the latest EMI and ICPAC outlooks first.
+                  </Callout>
+                )}
               </section>
             ))}
           </div>

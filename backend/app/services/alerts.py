@@ -38,12 +38,13 @@ import math
 import os
 import threading
 import warnings
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from xml.etree import ElementTree as ET
 
 import numpy as np
 
 from app.services.rainfall import dry_spells, enso_rain, onset, regions, stats
+from app.services.rainfall.bulletin import a_or_an, chance_text
 from app.services.rainfall import season_progress as sp
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ KINDS = {
     "season_ended_dry": "Driest third",
     "onset_late": "Late onset",
     "dry_spell": "Dry spell",
+    "data_late": "Input late",
 }
 _ORDER = list(KINDS)
 _PHASE_NAMES = {"el_nino": "El Niño", "neutral": "neutral", "la_nina": "La Niña"}
@@ -404,7 +406,8 @@ def iod_outlook_entries(nm: dict) -> list[dict]:
         phase = k.capitalize()
         label = f"{s['label']} {s['year']}"
         text = (
-            f"The NMME run of {_month_name(run)} gives a {k} Indian Ocean Dipole a {p[k]}% chance during {label} "
+            f"The NMME run of {_month_name(run)} gives a {k} Indian Ocean Dipole {a_or_an(chance_text(float(p[k])))} "
+            f"{chance_text(float(p[k]))} chance during {label} "
             f"({s['months_label']}; NMME-mean DMI {_dmi(s['dmi'] or 0)} °C, {s['lead']:.0f} months ahead)."
         )
         try:
@@ -458,7 +461,8 @@ def outlook_entry(nm: dict, pcode: str) -> dict | None:
             p = s.get("probs") or {}
             w = {k: p.get(k, 0) for k in ("el_nino", "neutral", "la_nina")}
             k = max(w, key=w.get)
-            lines.append(f"{s['label']} {s['year']}: NMME gives {_PHASE_NAMES[k]} a {w[k]:.0f}% chance.")
+            c = chance_text(float(w[k]))
+            lines.append(f"{s['label']} {s['year']}: NMME gives {_PHASE_NAMES[k]} {a_or_an(c)} {c} chance.")
     y, m = (int(x) for x in run.split("-"))
     title = f"New NMME outlook: {_MONTH_ABBR[m - 1]} {y} run"
     if pcode != "ET":
@@ -659,6 +663,27 @@ _lock = threading.Lock()
 _cache: dict = {}
 
 
+def data_entries(today: date | None = None) -> list[dict]:
+    """A late or failed input that the alerts, decisions and bulletins rely
+    on, or a frozen outlook that was not saved: one entry each, dated when it
+    fell due, so whoever follows the feed knows to hold and check."""
+    from app.services import data_status
+
+    out = []
+    for s in data_status.stale(None, today):
+        if not ({"Alerts", "Decisions", "Bulletin"} & set(s["feeds"]) or s["key"] in ("frozen_outlooks", "data_status")):
+            continue
+        when = date.fromisoformat(s["expected"]) + timedelta(days=1) if s.get("expected") else (today or date.today())
+        title = (f"{s['name']}: late" if s["status"] == "late" else f"{s['name']}: update failed")
+        uses = ", ".join(f for f in s["feeds"] if f != "Alerts")
+        out.append(_entry(
+            "data_late", f"{s['key']}/{s.get('expected') or when.isoformat()}", when, title,
+            s["text"] + (f" Hold and check what uses it ({uses}) until it is in." if uses else ""),
+            "/dashboard/methodology#data-status", source=s["key"], status=s["status"],
+        ))
+    return out
+
+
 def data_key() -> tuple:
     """The bulletin's data, plus the DMI's latest month (the IOD entries)."""
     from app.services.ocean import updater
@@ -812,6 +837,7 @@ def alerts(region: str | None = None, kinds: list[str] | None = None, limit: int
         entries += iod_outlook_entries(nm)
     except Exception as exc:
         log.warning("Alerts: IOD outlook entries failed: %s", exc)
+    entries += data_entries()
     if kinds:
         entries = [e for e in entries if e["kind"] in kinds]
     entries.sort(key=lambda e: (e["date"], -_ORDER.index(e["kind"]), e["id"]), reverse=True)

@@ -41,7 +41,7 @@ def test_messages_from_parts():
         "partial": False, "covered": "FMAM", "favoured": "below", "favoured_pct": 50, "skill": {"rpss": 0.01}, "minor": False,
     }
     text = bulletin._outlook_message(r, "Afar")
-    assert text.startswith("Belg 2027: NMME gives El Niño a 100% chance; past seasons with those odds favour below normal rain in Afar (50%)")
+    assert text.startswith("Belg 2027: NMME gives El Niño an over 99% chance; past seasons with those odds favour below normal rain in Afar (50%)")
     assert "weak signal" in text and "IOD" not in text
     # A season that follows the IOD names it.
     r = {**r, "season_label": "Bega (OND)", "driver": "iod", "phase_probs": {"positive": 62, "neutral": 35, "negative": 3},
@@ -50,7 +50,7 @@ def test_messages_from_parts():
     assert text.startswith("Bega 2027: NMME gives a positive IOD a 62% chance; past seasons with those odds favour above normal rain in Somali")
     assert text.endswith("(IOD-based: of the two oceans it has the better record for the Bega.)")
     r["phase_probs"] = {"positive": 10, "neutral": 80, "negative": 10}
-    assert bulletin._outlook_message(r, "Somali").startswith("Bega 2027: NMME gives neutral IOD a 80% chance")
+    assert bulletin._outlook_message(r, "Somali").startswith("Bega 2027: NMME gives neutral IOD an 80% chance")
 
 
 
@@ -152,3 +152,22 @@ def test_ethiopia_outlook_says_which_national_number_it_gives():
         assert "average rainfall; locally, about" in msg
     # A region's odds are already its own average rainfall's: no second number.
     assert all(r["area_share"] is None for r in bulletin.bulletin("ETH.005")["outlook"])
+
+
+def test_chances_read_as_said():
+    from app.services.rainfall.bulletin import a_or_an, chance_text, end_odds
+    assert [chance_text(v) for v in (99.6, 100.0, 48.0, 0.4)] == ["over 99%", "over 99%", "48%", "under 1%"]
+    assert [a_or_an(chance_text(v)) for v in (86, 8, 11, 18, 100, 48, 1.4, 0.2)] == ["an", "an", "an", "an", "an", "a", "a", "an"]
+    assert end_odds({"below": 4.0, "near": 10.0, "above": 86.0}) == "an 86% chance of ending above normal"
+    assert end_odds({"below": 0.0, "near": 0.2, "above": 99.8}) == "an over 99% chance of ending above normal"
+
+
+def test_the_bulletin_names_the_official_index_and_what_nmme_chances_are():
+    b = bulletin.bulletin("ET")
+    if b["outlook"]:
+        assert bulletin.THRESHOLD_NOTE in b["messages"]
+        assert not any("a 100% chance" in m or "an 100%" in m for m in b["messages"])
+    e = b["enso"]
+    if e and e.get("roni") and e.get("oni") and e["phase"]:
+        msg = next(m for m in b["messages"] if "official index" in m)
+        assert "RONI" in msg and "traditional ONI" in msg

@@ -3,7 +3,7 @@ import type { CategoryProbs, EnsoOutlook, OutlookEthiopiaSeason } from "../../ap
 import type { RainComposite } from "../../api/rainfall";
 import { useFetch } from "../../hooks/useFetch";
 import { COOL, WARM } from "../../lib/ensoStyle";
-import { signed } from "../../lib/oceanFormat";
+import { signed, chancePct } from "../../lib/oceanFormat";
 
 const CATS: { key: "la_nina" | "neutral" | "el_nino"; name: string; fill: string; ink: string }[] = [
   { key: "la_nina", name: "La Niña", fill: COOL, ink: "#ffffff" },
@@ -15,12 +15,12 @@ const CATS: { key: "la_nina" | "neutral" | "el_nino"; name: string; fill: string
 export function ProbBar({ probs, compact = false }: { probs: CategoryProbs; compact?: boolean }) {
   return (
     <div className={`prob-bar${compact ? " compact" : ""}`} role="img"
-      aria-label={CATS.map((c) => `${c.name} ${probs[c.key]}%`).join(", ")}>
+      aria-label={CATS.map((c) => `${c.name} ${chancePct(probs[c.key])}`).join(", ")}>
       {CATS.map((c) =>
         probs[c.key] > 0 ? (
           <div key={c.key} className="prob-seg" style={{ flexGrow: probs[c.key], background: c.fill, color: c.ink }}
-            title={`${c.name}: ${probs[c.key]}%`}>
-            {probs[c.key] >= (compact ? 12 : 9) ? `${probs[c.key]}%` : ""}
+            title={`${c.name}: ${chancePct(probs[c.key])}`}>
+            {probs[c.key] >= (compact ? 12 : 9) ? chancePct(probs[c.key], true) : ""}
           </div>
         ) : null,
       )}
@@ -65,7 +65,7 @@ function SeasonCard({ s }: { s: OutlookEthiopiaSeason }) {
       <div className="outlook-season-call">
         {phase ? (
           <>
-            <b>{phase}</b> most likely ({s.probs[phase === "El Niño" ? "el_nino" : phase === "La Niña" ? "la_nina" : "neutral"]}%)
+            <b>{phase}</b> most likely ({chancePct(s.probs[phase === "El Niño" ? "el_nino" : phase === "La Niña" ? "la_nina" : "neutral"])})
           </>
         ) : (
           <b>No clear signal</b>
@@ -127,7 +127,10 @@ export function OutlookProbabilities({ data }: { data: EnsoOutlook }) {
         </div>
         <p className="hint" style={{ marginTop: 10 }}>
           {data.method} Values next to each season: the NMME-mean Niño 3.4 for those three months. These are objective model
-          probabilities; NOAA&apos;s official outlook (on the Oceanic Drivers tab) also weighs forecaster judgement.
+          probabilities; NOAA&apos;s official outlook (on the Oceanic Drivers tab) also weighs forecaster judgement. They are{" "}
+          <b>threshold chances</b>: that one season&apos;s mean Niño 3.4 is beyond ±0.5 °C, not that an El Niño or La Niña event
+          is declared, which by NOAA&apos;s definition needs five overlapping seasons in a row. A chance that rounds to 100% is
+          shown as over 99%.
         </p>
       </div>
     </>

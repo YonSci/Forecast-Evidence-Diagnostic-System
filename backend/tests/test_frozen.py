@@ -202,3 +202,43 @@ def test_ethiopia_keeps_both_national_numbers_through_the_file(frozen_dir):
     (frozen_dir / f"{s['season']}-{s['year']}.json").write_text(json.dumps(s), encoding="utf-8")
     back = fz.load()[0]["areas"][0]
     assert back["chances"] == et["chances"] and back["area_share"] == et["area_share"]
+
+
+def test_a_correction_is_a_linked_revision_never_an_overwrite(tmp_path):
+    msg, path = freeze_outlook.revise(_answer(), tmp_path, "test", "a fix")
+    assert path is None and "not frozen yet" in msg
+    original, _ = freeze_outlook.freeze(_answer(), tmp_path, "test")
+    first = (tmp_path / "belg-2027.json").read_bytes()
+    with pytest.raises(SystemExit):
+        freeze_outlook.revise(_answer(), tmp_path, "test", "  ")
+    fixed = _answer(areas=[{"pcode": "ET", "name": "Ethiopia", "chances": {"below": 20.0, "near": 40.0, "above": 40.0}}])
+    _, r2 = freeze_outlook.revise(fixed, tmp_path, "test", "national chance from the area-mean series")
+    _, r3 = freeze_outlook.revise(fixed, tmp_path, "test", "again")
+    assert (r2.name, r3.name) == ("belg-2027.r2.json", "belg-2027.r3.json")
+    assert (tmp_path / "belg-2027.json").read_bytes() == first
+    rec = json.loads(r2.read_text(encoding="utf-8"))
+    assert rec["revision_of"] == "belg-2027.json" and rec["revision"] == 2 and rec["reason"].startswith("national")
+    assert freeze_outlook.revise({"due": None}, tmp_path, "test", "late")[1] is None
+
+
+def test_the_record_shows_revisions_with_their_original(frozen_dir):
+    s = _live_snapshot()
+    past = {**s, "season": "belg", "year": 2026, "season_label": "Belg (FMAM)", "frozen_at": "2026-01-01T06:41:00Z"}
+    (frozen_dir / "belg-2026.json").write_text(json.dumps(past), encoding="utf-8")
+    rev = {**past, "revision_of": "belg-2026.json", "revision": 2, "reason": "a fix", "frozen_at": "2026-01-03T06:41:00Z"}
+    (frozen_dir / "belg-2026.r2.json").write_text(json.dumps(rev), encoding="utf-8")
+    d = fz.record(date(2026, 12, 28))
+    assert len(d["outlooks"]) == 1 and d["summary"]["frozen"] == 1  # the revision is not a second outlook
+    o = d["outlooks"][0]
+    assert [r["file"] for r in o["revisions"]] == ["belg-2026.r2.json"] and o["revisions"][0]["reason"] == "a fix"
+    assert o["revisions"][0]["areas"][0]["obs"] == o["areas"][0]["obs"]
+
+
+def test_a_snapshot_says_what_it_was_made_from_and_for():
+    s = _live_snapshot()
+    p = s["provenance"]
+    assert p["target"]["year"] == s["year"] and p["target"]["months"].endswith(str(s["year"]))
+    assert p["mask"]["cells"] > 500 and "50 mm" in p["mask"]["rule"] and p["mask"]["regions"]
+    assert p["coverage"]["nmme_months"] == s["nmme"].get("covered") and p["coverage"]["note"]
+    assert p["inputs"]["nmme"]["run"] == s["nmme"]["run"] and "CHIRPS" in p["inputs"]["rainfall"]["source"]
+    assert p["inputs"]["enso_list"]["last_month"] and p["inputs"]["rainfall"]["last_month"]

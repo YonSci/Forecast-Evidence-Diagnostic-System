@@ -107,6 +107,7 @@ html:has(.tabs) { scroll-padding-top: 170px; }
 }
 .callout svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }
 .callout b { font-weight: 700; }
+.callout > div { min-width: 0; }
 .callout.warn { background: var(--dry-soft); }
 .callout.warn svg { color: var(--dry); }
 
@@ -139,6 +140,8 @@ html:has(.tabs) { scroll-padding-top: 170px; }
 }
 .control-field { display: flex; flex-direction: column; gap: 7px; min-width: 180px; flex: 1 1 200px; }
 .control-field label { font-family: var(--mono); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.control-check { display: inline-flex; align-items: center; gap: 8px; align-self: flex-end; padding-bottom: 8px; font-size: 0.86rem; color: var(--ink-2, var(--muted)); cursor: pointer; }
+.control-check input { width: 16px; height: 16px; accent-color: var(--accent); }
 
 .scope-toggle { display: inline-flex; border: 1px solid var(--hairline); border-radius: 999px; padding: 2px; gap: 2px; }
 .scope-toggle button {
@@ -845,7 +848,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .brief-field.wide { min-width: 12em; }
 .brief-field::placeholder { color: var(--muted); font-style: italic; }
 .brief-field:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-bottom-color: transparent; }
-@media (max-width: 760px) { .brief-package { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .brief-package { grid-template-columns: minmax(0, 1fr); } }
 @media print {
   /* Several sheets are fine for a brief, so it prints larger than the one-page bulletin. */
   .briefing.policy-brief { zoom: 0.72; }
@@ -1252,3 +1255,9 @@ main:focus { outline: none; }
 .frozen-table td { white-space: nowrap; }
 .frozen-regions { margin: 8px 0; }
 .frozen-regions > summary { cursor: pointer; font-weight: 600; }
+
+/* Policy brief review record */
+.brief-review-log { display: flex; flex-direction: column; gap: 10px; }
+.brief-review-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.brief-review-form .brief-field { min-width: 160px; }
+.brief-review-form .brief-field.wide { flex: 1 1 220px; }

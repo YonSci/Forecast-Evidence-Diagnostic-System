@@ -201,7 +201,7 @@ function LatestTable({ data }: { data: OceanIndices }) {
   const prov = data.provisional;
   const byKey = Object.fromEntries(data.indices.map((i) => [i.key, i]));
   return (
-    <div className="table-scroll" style={{ marginBottom: 8 }}>
+    <div className="table-scroll" style={{ marginBottom: 8 }} tabIndex={0} role="region" aria-label="Latest index values">
       <table className="data-table">
         <thead>
           <tr>
@@ -260,7 +260,7 @@ function MonthlyGrid({ data }: { data: OceanIndices }) {
   const names = Object.fromEntries(data.indices.map((i) => [i.key, i.name]));
   const prov = data.provisional;
   return (
-    <div className="table-scroll heat-scroll">
+    <div className="table-scroll heat-scroll" tabIndex={0} role="region" aria-label="Monthly index values">
       <table className="heat-table">
         <thead>
           <tr>
@@ -570,7 +570,7 @@ export function OceanicDrivers() {
         rainfall in southern and south-eastern Ethiopia.
       </Callout>
 
-      <p className="hint">
+      <p className="hint" style={{ overflowWrap: "anywhere" }}>
         Sources: NOAA CPC monthly Niño indices (ERSSTv5); IOD West/East and DMI computed here from NOAA ERSSTv5 (area-weighted
         box means, {data.baseline} calendar-month baseline); provisional month-to-date from NOAA OISST v2.1. ENSO state is
         ONI-style (3-month running mean of Niño 3.4) but on the fixed {data.baseline} baseline, not CPC&apos;s re-centred one.

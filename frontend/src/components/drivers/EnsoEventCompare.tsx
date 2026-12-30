@@ -241,7 +241,7 @@ export function EnsoEventCompare({ data }: Props) {
         <input id="enso-cursor" type="range" min={x0} max={x1} step={1} value={cur} onChange={(e) => setCursor(Number(e.target.value))} />
         <span className="enso-slider-value">{xLabel(cur, align)}</span>
       </div>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Events compared month by month">
         <table className="data-table enso-readout" style={{ minWidth: 0 }}>
           <thead>
             <tr>

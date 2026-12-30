@@ -191,3 +191,36 @@ def test_group_dry_spells():
     assert g[0]["title"] == "Kiremt 2026 dry spell — Afar and South Ethiopia"
     assert g[0]["summary"] == "In Afar (40% in a dry spell), South Ethiopia (56% in a dry spell)."
     assert g[0]["link"] == "/dashboard/dry-spells?season=kiremt&year=2026"
+
+
+def test_a_late_input_is_an_alert(monkeypatch):
+    from app.services import data_status
+
+    late = [{"key": "rain_dekads", "name": "Rainfall by dekad", "status": "late", "feeds": ["Decisions", "Alerts"],
+             "latest": "1–10 Dec 2026", "expected": "2026-12-25", "expected_label": "25 Dec 2026",
+             "text": "Rainfall for 11–20 Dec 2026 was expected by 25 Dec 2026 and is not in yet. Using 1–10 Dec 2026."},
+            {"key": "frozen_outlooks", "name": "Outlooks saved as issued", "status": "late", "feeds": ["Track record"],
+             "latest": None, "expected": "2027-01-04", "expected_label": "4 Jan 2027", "text": "The Belg 2027 outlook is not saved."},
+            {"key": "enso_diagnostics", "name": "ENSO diagnostics", "status": "error", "feeds": ["Oceanic drivers"],
+             "latest": None, "expected": None, "expected_label": None, "text": "x"}]
+    monkeypatch.setattr(data_status, "stale", lambda feed=None, today=None: late)
+    es = alerts.data_entries(date(2026, 12, 30))
+    assert [e["source"] for e in es] == ["rain_dekads", "frozen_outlooks"]  # diagnostics feed no product here
+    assert es[0]["kind"] == "data_late" and es[0]["date"] == "2026-12-26T00:00:00Z" and "Hold and check" in es[0]["summary"]
+    assert es[0]["link"] == "/dashboard/methodology#data-status" and es[1]["title"].endswith("late")
+
+
+def test_stale_never_raises_and_drops_the_next_check_time(monkeypatch):
+    from app.services import data_status
+
+    src = {"key": "rain_dekads", "name": "Rainfall by dekad", "status": "late", "feeds": ["Bulletin"], "latest": "x",
+           "expected": "2026-12-25", "expected_label": "25 Dec 2026", "text": "Not in yet. Using x. Next check 31 Dec 00:19 UTC."}
+    monkeypatch.setattr(data_status, "report", lambda today=None: {"sources": [src, {**src, "key": "ok", "status": "ok"}]})
+    assert data_status.stale("Bulletin") == [{**{k: src[k] for k in ("key", "name", "status", "feeds", "latest", "expected",
+                                                                        "expected_label")}, "text": "Not in yet. Using x."}]
+    assert data_status.stale("Regions") == []
+
+    def boom(today=None):
+        raise RuntimeError("disk")
+    monkeypatch.setattr(data_status, "report", boom)
+    assert data_status.stale("Bulletin")[0]["status"] == "error"

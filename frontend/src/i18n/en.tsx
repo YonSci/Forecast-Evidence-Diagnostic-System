@@ -83,7 +83,7 @@ export const en = {
   snapIodSub: (dmi: string, month: string) => `DMI ${dmi} °C, ${month}`,
   snapNext: (season: string) => `Next: ${season}`,
   snapNextSub: (run: string) => `odds from the NMME run of ${run}`,
-  ensoOdds: (phase: string, pct: number) => `${phase} ${pct}%`,
+  ensoOdds: (phase: string, pct: string) => `${phase} ${pct}`,
   featKicker: "What's inside",
   featTitle: "From the ocean to the season, in one place",
   featSub: "Six groups of pages, all from live data and all linked, so a change in the Pacific can be followed through to the rain at a woreda's doorstep.",

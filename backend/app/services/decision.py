@@ -37,6 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from app.config import OCEAN_DATA_DIR
+from app.services import data_status
 from app.services import exposure as expo
 from app.services.rainfall import bulletin, drought, outlook, regions, track_record
 from app.services.rainfall import dry_spells as spells_svc
@@ -111,17 +112,22 @@ def _short(season: str) -> str:
 # Forecast usefulness
 
 
-def usefulness(knowing: float | None, beforehand: float | None) -> dict:
-    """How much the ENSO-based odds for a season have earned trust here, from
-    the track record: 'knowing' scores the odds given the season's actual
-    ENSO phase, 'beforehand' the whole process with ENSO forecast as it
-    could have been at issue time."""
+def usefulness(knowing: float | None, beforehand: float | None, archived: float | None = None) -> dict:
+    """How much the ocean-based odds for a season have earned trust here.
+    'knowing' scores the odds given the season's actual phase (hindsight);
+    the advance tests score them as they could have been issued: 'beforehand'
+    with the phase from the ONI a month before the season (1981 on, ENSO
+    rows only), 'archived' with NMME's own archived runs at the issue month
+    (2018 on). Only advance skill can let an outlook count towards an action:
+    a known-phase score alone, or an advance test that is weak or missing,
+    makes the odds a scenario for review."""
     if knowing is None:
         return {"key": "unknown", "label": "Skill not known", "counts": False}
     if knowing < WEAK:
         return {"key": "none", "label": "No demonstrated skill", "counts": False}
-    if beforehand is not None and beforehand < WEAK:
-        return {"key": "conditional", "label": "Skill only if ENSO is forecast right", "counts": True}
+    advance = [v for v in (beforehand, archived) if v is not None]
+    if not advance or min(advance) < WEAK:
+        return {"key": "conditional", "label": "Scenario only: weak or missing advance skill", "counts": False}
     return {"key": "some", "label": "Some demonstrated skill", "counts": True}
 
 
@@ -136,10 +142,10 @@ def usefulness_message(row: dict, use: dict, name: str) -> str:
     d = _drv(row)
     season = f"{_short(row['season'])} {row['year']}"
     if pname.startswith("neutral"):
-        lead = f"Neutral {d} conditions are favoured for {season} ({p:.0f}%)"
+        lead = f"Neutral {d} conditions are favoured for {season} ({bulletin.chance_text(p)})"
     else:
         how = "strongly indicated" if p >= 80 else "favoured" if p >= 50 else "possible"
-        lead = f"{pname[0].upper() + pname[1:]} is {how} for {season} ({p:.0f}% in NMME)"
+        lead = f"{pname[0].upper() + pname[1:]} is {how} for {season} ({bulletin.chance_text(p)} in NMME)"
     if row.get("driver", "enso") != "enso":
         lead += f"; the {d} has the better record for the {_short(row['season'])}"
     where = "across Ethiopia as a whole" if name == "Ethiopia" else f"in {name}"
@@ -151,9 +157,9 @@ def usefulness_message(row: dict, use: dict, name: str) -> str:
         )
     if use["key"] == "conditional":
         return (
-            f"{lead}. The {d}-only method has shown skill {where} when the {d} phase was known, but not when ENSO itself had to "
-            "be forecast at issue time. Treat the odds as a planning scenario, check them against the latest EMI and ICPAC "
-            f"outlooks, and firm up plans as the {d} forecast settles."
+            f"{lead}. The {d}-only method has shown skill {where} when the {d} phase was known, but not, or not yet, when the "
+            "forecast had to be made in advance. Treat the odds as a scenario for review: on their own they do not count towards "
+            f"an action. Check them against the latest EMI and ICPAC outlooks, and firm up plans as the {d} forecast settles."
         )
     if use["key"] == "some":
         return (
@@ -319,10 +325,11 @@ def _signals(b: dict, prev: dict | None, tr: dict, today: date) -> list[dict]:
     # The next seasons --------------------------------------------------------
     for r in b["outlook"]:
         trk = tr.get(r["season"], {})
-        use = usefulness((r.get("skill") or {}).get("rpss"), trk.get("beforehand"))
+        use = _use(r, trk)
         lab = f"{_short(r['season'])} {r['year']}"
-        rule = (f"{_drv(r)} odds (NMME) favour a tercile at {LIKELY_MIN}% or more, and the method has shown skill here "
-                f"(RPSS of 5% or more knowing the {_drv(r)} phase).")
+        rule = (f"{_drv(r)} odds (NMME) favour a tercile at {LIKELY_MIN}% or more, and the method has shown skill here both "
+                f"knowing the {_drv(r)} phase and issued in advance (RPSS of 5% or more in every advance test there is). "
+                "Odds that pass only with the phase known are a scenario for review and do not count.")
         val = (f"{r['probs']['below']:.0f}% below, {r['probs']['near']:.0f}% near, {r['probs']['above']:.0f}% above; {use['label'][0].lower() + use['label'][1:]}"
                + (" (minor season here)" if r["minor"] else ""))
         for kind, cat in (("dry", "below"), ("wet", "above")):
@@ -331,7 +338,9 @@ def _signals(b: dict, prev: dict | None, tr: dict, today: date) -> list[dict]:
                 None if r["minor"] else (r["favoured"] == cat and use["counts"]),
                 val, rule, "relationship",
                 _link("enso-rainfall" if r.get("driver", "enso") == "enso" else "enso-outlook", pcode, r["season"]),
-            ) | {"season": r["season"], "year": r["year"], "use": use["key"]})
+            ) | {"season": r["season"], "year": r["year"], "use": use["key"],
+                 # favoured, but without advance skill: for scenario review, not counted
+                 "scenario": bool(not r["minor"] and r["favoured"] == cat and use["key"] == "conditional")})
     return out
 
 
@@ -414,7 +423,7 @@ ACTIONS = (
         "title": "Plan for {next} with local conditions and the latest EMI and ICPAC outlooks",
         "timing": "next", "lead_weeks": 2,
         "owner": ("sector bureaus", "the Ethiopian Meteorology Institute"),
-        "when": "an ENSO event is under way but the ENSO-only odds for {next} have not shown skill here",
+        "when": "an ENSO event is under way but the ocean-based odds for {next} have not shown advance skill here (a scenario for review)",
         "escalate": "EMI or ICPAC outlooks favouring below normal for {next}.",
         "stand_down": "None: this is a standing step at each new outlook.",
     },
@@ -501,9 +510,10 @@ def _triggers(sig: dict, lvl: dict, b: dict, nxt: tuple[str, int]) -> dict:
     nxt_row = next((r for r in b["outlook"] if r["season"] == nxt[0]), None)
     nxt_main = nxt_row is not None and not nxt_row["minor"]
     enso_on = bool(b["enso"] and b["enso"]["phase"] in ("El Niño", "La Niña"))
-    # The "outlooks" step is about weak ENSO-only odds, so it needs an ENSO-based row.
-    nxt_weak = (nxt_row is not None and not nxt_row["minor"] and nxt_row.get("driver", "enso") == "enso"
-                and sig.get(nk, {}).get("use") == "none")
+    # The "outlooks" step: an ENSO event is under way but the odds for the next
+    # season have no advance skill here, so they go to scenario review.
+    nxt_weak = (nxt_row is not None and not nxt_row["minor"]
+                and sig.get(nk, {}).get("use") in ("none", "conditional"))
     wet = m.get("wet_now") or m.get("end_wet")
     dry_season = [k for k in ("season_dry", "onset_late", "dry_spells") if m.get(k)]
     return {
@@ -517,7 +527,11 @@ def _triggers(sig: dict, lvl: dict, b: dict, nxt: tuple[str, int]) -> dict:
         "health": (m.get("spi3") or wet,
                    [sig[k]["label"] for k in ("spi3", "wet_now", "end_wet") if m.get(k)]),
         "drainage": (wet, [sig[k]["label"] for k in ("wet_now", "end_wet") if m.get(k)]),
-        "outlooks": (enso_on and nxt_weak, [f"{b['enso']['phase']} under way; {_short(nxt[0])} odds without demonstrated skill"]
+        "outlooks": (enso_on and nxt_weak,
+                     [f"{b['enso']['phase']} under way; {_short(nxt[0])} odds "
+                      + ("a scenario for review (no advance skill shown)" if sig.get(nk, {}).get("use") == "conditional"
+                         else "without demonstrated skill")
+                      + ("; they favour below normal" if sig.get(nk, {}).get("scenario") else "")]
                      if enso_on and nxt_weak else []),
         "harvest_water": (wet, [sig[k]["label"] for k in ("wet_now", "end_wet") if m.get(k)]),
     }
@@ -589,23 +603,54 @@ def _prev_areas(season: str, year: int) -> dict[str, dict]:
     return {k: {"stats": v["stats"], "minor": v["minor"], "season": ps, "year": py} for k, v in out.items()}
 
 
-def _track(pcode: str, seasons: set[str]) -> dict[str, dict]:
-    out = {}
-    for s in seasons:
+def _track(pcode: str, rows: list[dict]) -> dict[str, dict]:
+    """Each outlook row's tests: the long ENSO track record (ENSO rows only)
+    and NMME's archived runs at the issue month (either ocean), the test that
+    matches the forecast actually issued."""
+    out: dict[str, dict] = {}
+    for r in rows:
+        s, drv = r["season"], r.get("driver", "enso")
+        t: dict = {}
+        if drv == "enso":
+            try:
+                a = next((x for x in track_record.overview(s)["areas"] if x["pcode"] == pcode), None)
+            except Exception as exc:  # the record still stands without it
+                log.warning("Decision track record failed for %s: %s", s, exc)
+                a = None
+            if a:
+                t = {"beforehand": (a["beforehand"] or {}).get("rpss"), "knowing": (a["knowing"] or {}).get("rpss")}
         try:
-            a = next((x for x in track_record.overview(s)["areas"] if x["pcode"] == pcode), None)
-        except Exception as exc:  # the record still stands without it
-            log.warning("Decision track record failed for %s: %s", s, exc)
-            a = None
-        if a:
-            out[s] = {"beforehand": (a["beforehand"] or {}).get("rpss"), "knowing": (a["knowing"] or {}).get("rpss")}
+            nr = track_record.nmme_record(s, pcode)
+            sm = nr["summary"][f"{drv}_nmme"]
+            enough = sm.get("n", 0) >= track_record.NMME_MIN_SEASONS and sm.get("rpss") is not None
+            t["archived"] = {"rpss": sm.get("rpss") if enough else None, "n": sm.get("n", 0), "run_month": nr["run_month"],
+                             "first_year": nr["first_year"], "last_year": nr["last_year"]}
+        except Exception as exc:  # noqa: BLE001 - no archive: the test is missing, not passed
+            log.warning("Decision NMME archive failed for %s: %s", s, exc)
+        if t:
+            out[s] = t
     return out
+
+
+def _archived_text(a: dict | None, r: dict) -> str:
+    """The test that matches the forecast actually issued: NMME's archived runs."""
+    if not a:
+        return ", no archived NMME runs to test the forecast as issued"
+    if a.get("rpss") is None:
+        return (f", too few archived NMME seasons to test the forecast as issued ({a.get('n', 0)} of the "
+                f"{track_record.NMME_MIN_SEASONS} needed)")
+    return (f", {_pp(a['rpss'])} with NMME's archived {a['run_month']} runs as issued "
+            f"({a['n']} seasons, {a['first_year']}–{a['last_year']}; few, so read it as a check, not a verdict)")
+
+
+def _use(r: dict, t: dict) -> dict:
+    """The usefulness of one outlook row, from its known-phase skill and its advance tests."""
+    return usefulness((r.get("skill") or {}).get("rpss"), t.get("beforehand"), (t.get("archived") or {}).get("rpss"))
 
 
 def _area_record(pcode: str, prev: dict, today: date) -> dict:
     b = bulletin.bulletin(pcode)
-    # The ENSO track record (odds issued beforehand) applies to ENSO-based rows only.
-    tr = _track(pcode, {r["season"] for r in b["outlook"] if r.get("driver", "enso") == "enso"})
+    tr = _track(pcode, b["outlook"])
     signals = _signals(b, prev.get(pcode), tr, today)
     lvl = _level(signals)
     return {"bulletin": b, "signals": signals, "level": lvl, "track": tr}
@@ -964,7 +1009,7 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict, exposed: bool
         })
     for r in b["outlook"]:
         t = tr.get(r["season"], {})
-        use = usefulness((r.get("skill") or {}).get("rpss"), t.get("beforehand"))
+        use = _use(r, t)
         k = t.get("knowing")
         bf = t.get("beforehand")
         rows.append({
@@ -976,6 +1021,7 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict, exposed: bool
                      " (no record yet with the IOD forecast beforehand)" if r.get("skill") and r.get("driver") == "iod"
                      else "No track record")
                     + (f", {_pp(bf)} with ENSO forecast a month before the season" if bf is not None else "")
+                    + _archived_text(t.get("archived"), r)
                     + (f". NMME covers {r['covered']} only." if r["partial"] else ".")
                     + f" These are {_drv(r)}-based odds, not EMI's official outlook.",
         })
@@ -1264,7 +1310,7 @@ def decision(pcode: str = "ET", today: date | None = None, stale_ok: bool = Fals
     outlooks = []
     for r in b["outlook"]:
         t = tr.get(r["season"], {})
-        use = usefulness((r.get("skill") or {}).get("rpss"), t.get("beforehand"))
+        use = _use(r, t)
         outlooks.append({
             **r, "usefulness": use, "track": t,
             "message": usefulness_message(r, use, b["name"]),
@@ -1299,6 +1345,15 @@ def decision(pcode: str = "ET", today: date | None = None, stale_ok: bool = Fals
         "timelines": timelines,
         "signals": signals,
         "outlooks": outlooks,
+        # Outlooks that favour a category without advance skill: shown for
+        # review, never counted towards an action on their own.
+        "scenario_review": [
+            {"season": x["season"], "year": x["year"], "kind": x["kind"], "label": x["label"], "value": x["value"],
+             "message": next((o["message"] for o in outlooks if o["season"] == x["season"]), None)}
+            for x in signals if x.get("scenario")
+        ],
+        # Late or failed inputs right now: the record is held for review until they are in.
+        "stale_inputs": data_status.stale("Decisions", today),
         "actions": actions,
         "priorities": pri,
         "exposure": exposure,
