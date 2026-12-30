@@ -3,6 +3,9 @@
 import type { ReactNode } from "react";
 import { months } from "../format";
 import type { Shape } from "../index";
+import type { Verdict } from "../../lib/reliability";
+import { REL_CHART_EN } from "../../lib/reliabilityText";
+import type { RelChartText } from "../../lib/reliabilityText";
 
 const ord = (n: number) => {
   const s = ["th", "st", "nd", "rd"];
@@ -63,7 +66,7 @@ const en = {
   endScenarios: (n: number, season: string, nSame: number, enso: string | null, skill: string) =>
     `Scenarios: the rain so far plus the rest of each of the ${n} past ${season} seasons, weighted towards the ${nSame} ${enso ?? "same-phase"} seasons; ${skill}.`,
   endCellNoSkill: " · no skill",
-  endCell: (cat: string, v: number) => `${cat} ${v}%`,
+  endCell: (cats: string[], v: number) => `${cats.join(" / ")} ${v}%`,
   summary: (a: SummaryArgs): ReactNode => (
     <>
       <b>
@@ -180,6 +183,33 @@ const en = {
   thPctNow: "% of normal by now",
   thAtEnd: "at the end",
   thEnded: "ended",
+  // Are the end-of-season chances honest? (EndReliabilityCard)
+  relTitle: "Are the end-of-season chances honest?",
+  relStage: { early: "Early", middle: "Middle", late: "Late" } as Record<"early" | "middle" | "late", string>,
+  relStageGroup: "Point in the season",
+  relAfter: (k0: number, k1: number, L: number) => `after ${k0 === k1 ? k0 : `${k0}–${k1}`} of ${L} dekads`,
+  relNow: "now",
+  relLead: (season: string, first: number, last: number, regions: number, after: string) =>
+    `Every chance the end-of-season outlook gave in past ${season} seasons, ${first}–${last} (each category, Ethiopia and ${regions} regions, ${after}), each season left out of its own odds, grouped by size: when it said about X%, did that category come about X% of the time?`,
+  relFav: (min: number, mean: number, came: number, lo: number | null, hi: number | null, v: Verdict): ReactNode => (
+    <>
+      When it gave a category {min}% or more (on average {mean}%), that category came <b>{came}%</b> of the time
+      {lo != null && <> (90% range {lo}–{hi}%)</>}:{" "}
+      {v === "sure" ? <>too sure; read those chances as nearer {came}%.</> : v === "timid" ? <>too timid: the category came more often than it said.</> : v === "right" ? <>about right.</> : <>too few seasons to tell.</>}
+    </>
+  ),
+  relRanges:
+    "The ranges come from resampling whole seasons, as Ethiopia, the regions and the dekads of one season share its rain, so they are wider than the count of chances suggests.",
+  relFigures: "The figures",
+  relFiguresLabel: "The end-of-season chances grouped by size",
+  relTh: { given: "Chance given", n: "Chances", seasons: "Seasons", mean: "Average", came: "Came", range: "90% range", verdict: "Verdict" },
+  relVerdict: { right: "about right", sure: "too sure", timid: "too timid", few: "too few seasons to tell" } as Record<Verdict, string>,
+  relCsvWhat: "the end-of-season chances grouped by size, against how often each came",
+  relLoading: "Loading the past seasons…",
+  relFailed: (err: string) => `Could not load the past seasons (${err}).`,
+  relChart: { ...REL_CHART_EN, summary: (label, points) => `Reliability of the end-of-season chances, ${label}: ${points.join("; ")}.` } as RelChartText,
+  endHonest: (after: string, min: number, mean: number, came: number, v: string) =>
+    `In past seasons ${after}, its chances of ${min}% or more (on average ${mean}%) came true ${came}% of the time: ${v}.`,
   date: (t: string) => t,
 };
 
@@ -213,7 +243,7 @@ const am: Shape<typeof en> = {
   endScenarios: (n, season, nSame, enso, skill) =>
     `ሁኔታዎቹ፦ እስካሁን የዘነበው ዝናብ ከእያንዳንዱ ያለፉ ${n} የ${season} ወቅቶች ቀሪ ክፍል ጋር ተደምሮ፣ ወደ ${nSame} ${enso ? `የ${enso}` : "ተመሳሳይ ደረጃ ያላቸው"} ወቅቶች ክብደት ተሰጥቶ፤ ${skill}።`,
   endCellNoSkill: " · ብቃት የለውም",
-  endCell: (cat, v) => `${CAT_AM[cat] ?? cat} ${v}%`,
+  endCell: (cats, v) => `${cats.map((c) => CAT_AM[c] ?? c).join(" / ")} ${v}%`,
   summary: (a) => (
     <>
       <b>
@@ -328,6 +358,46 @@ const am: Shape<typeof en> = {
   thPctNow: "እስካሁን ከመደበኛው %",
   thAtEnd: "በመጨረሻ",
   thEnded: "ያበቃው",
+  relTitle: "የወቅት መጨረሻ ዕድሎቹ ትክክል ናቸው?",
+  relStage: { early: "መጀመሪያ", middle: "አጋማሽ", late: "መጨረሻ" },
+  relStageGroup: "የወቅቱ ደረጃ",
+  relAfter: (k0, k1, L) => `ከ${L} አሥር ቀናት ${k0 === k1 ? k0 : `${k0}–${k1}`} በኋላ`,
+  relNow: "አሁን",
+  relLead: (season, first, last, regions, after) =>
+    `የወቅት መጨረሻ ትንበያው ባለፉት የ${season} ወቅቶች (${first}–${last}፤ እያንዳንዱ ምድብ፣ ኢትዮጵያና ${regions} ክልሎች፣ ${after}) የሰጣቸው ዕድሎች በሙሉ፣ እያንዳንዱ ወቅት ከራሱ ዕድል ተገልሎ፣ በመጠናቸው ተመድበዋል፦ X% ገደማ ሲል፣ ያ ምድብ X% ገደማ ጊዜ ተከስቷል?`,
+  relFav: (min, mean, came, lo, hi, v) => (
+    <>
+      ለአንድ ምድብ {min}% ወይም ከዚያ በላይ ዕድል ሲሰጥ (በአማካይ {mean}%)፣ ያ ምድብ <b>{came}%</b> ጊዜ ተከስቷል
+      {lo != null && <> (90% ክልል {lo}–{hi}%)</>}፦{" "}
+      {v === "sure" ? <>ከልክ በላይ እርግጠኛ፤ እነዚህን ዕድሎች ወደ {came}% የቀረቡ አድርገው ያንብቡ።</> : v === "timid" ? <>ከልክ በላይ ጠንቃቃ፦ ምድቡ ከተናገረው በላይ ተከስቷል።</> : v === "right" ? <>ትክክል ገደማ።</> : <>ለመወሰን በቂ ወቅቶች የሉም።</>}
+    </>
+  ),
+  relRanges:
+    "ክልሎቹ የተገኙት ሙሉ ወቅቶችን ደግሞ ደጋግሞ በመምረጥ ነው፤ ኢትዮጵያ፣ ክልሎቹና የአንድ ወቅት አሥር ቀናት ያንኑ ዝናብ ስለሚጋሩ፣ ከዕድሎቹ ብዛት ከሚጠበቀው በላይ ሰፊ ናቸው።",
+  relFigures: "አሃዞቹ",
+  relFiguresLabel: "የወቅት መጨረሻ ዕድሎች በመጠን ተመድበው",
+  relTh: { given: "የተሰጠ ዕድል", n: "ዕድሎች", seasons: "ወቅቶች", mean: "አማካይ", came: "ተከስቷል", range: "90% ክልል", verdict: "ፍርድ" },
+  relVerdict: { right: "ትክክል ገደማ", sure: "ከልክ በላይ እርግጠኛ", timid: "ከልክ በላይ ጠንቃቃ", few: "ለመወሰን በቂ ወቅቶች የሉም" },
+  relCsvWhat: "የወቅት መጨረሻ ዕድሎች በመጠን ተመድበው፣ እያንዳንዳቸው ምን ያህል ጊዜ እንደተከሰቱ",
+  relLoading: "ያለፉት ወቅቶች በመጫን ላይ…",
+  relFailed: (err) => `ያለፉትን ወቅቶች መጫን አልተቻለም (${err})።`,
+  relChart: {
+    summary: (label, points) => `የወቅት መጨረሻ ዕድሎች አስተማማኝነት፣ ${label}፦ ${points.join("፤ ")}።`,
+    point: (given, came, range, v) => `${given}% ገደማ ሲሰጥ ${came}% ተከስቷል${range == null ? "" : ` (90% ክልል ${range})፣ ${v}`}`,
+    xLabel: "የተሰጠው ዕድል (የቡድኑ አማካይ)",
+    tipTitle: (lo, hi) => `የ${lo}–${hi}% ዕድሎች`,
+    tipGiven: (n, seasons, mean) => `${n} ተሰጥተዋል፣ በ${seasons} ወቅቶች · አማካይ ${mean}%`,
+    tipCame: (came, range) => (
+      <>ያ ምድብ <strong>{came}%</strong> ጊዜ ተከስቷል{range != null && <> (90% ክልል {range})</>}</>
+    ),
+    verdicts: { right: "ትክክል ገደማ", sure: "ከልክ በላይ እርግጠኛ", timid: "ከልክ በላይ ጠንቃቃ", few: "ለመወሰን በቂ ወቅቶች የሉም" },
+    legGroup: "የዕድሎች ቡድን",
+    legFew: "ከ5 ያነሱ ወቅቶች",
+    legRange: "የተከሰተበት ድግግሞሽ 90% ክልል",
+    legDiagonal: "ዕድሎቹ ያሉትን ማለታቸው",
+    legThird: "ሲሶ (መረጃ የለውም)",
+  },
+  endHonest: (after, min, mean, came, v) => `ባለፉት ወቅቶች ${after}፣ የ${min}% ወይም ከዚያ በላይ ዕድሎቹ (በአማካይ ${mean}%) ${came}% ጊዜ ተከስተዋል፦ ${v}።`,
   date: (t) => am_(t),
 };
 

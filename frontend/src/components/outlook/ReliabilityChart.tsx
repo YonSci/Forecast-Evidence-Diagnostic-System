@@ -1,7 +1,9 @@
 import { CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartFrame } from "../charts/ChartFrame";
 import type { ReliabilityBin } from "../../api/trackRecord";
-import { THIRD, VERDICT_TEXT, verdict } from "../../lib/reliability";
+import { THIRD, verdict } from "../../lib/reliability";
+import { REL_CHART_EN } from "../../lib/reliabilityText";
+import type { RelChartText } from "../../lib/reliabilityText";
 
 const AXIS = { fontSize: 11, fill: "var(--muted)" };
 const TICKS = [0, 20, 40, 60, 80, 100];
@@ -24,14 +26,11 @@ function rangeText(b: ReliabilityBin): string {
  * seasons. On the diagonal the chances meant what they said; at the
  * dotted third they carried no information.
  */
-export function ReliabilityChart({ bins, label }: { bins: ReliabilityBin[]; label: string }) {
+export function ReliabilityChart({ bins, label, t = REL_CHART_EN }: { bins: ReliabilityBin[]; label: string; t?: RelChartText }) {
   const pts = bins
     .filter((b) => b.n > 0 && b.mean_pct != null && b.observed_pct != null)
     .map((b) => ({ ...b, x: b.mean_pct as number, y: b.observed_pct as number, v: verdict(b) }));
-  const summary =
-    `Reliability of the outlook's chances, ${label}: ` +
-    pts.map((p) => `given about ${p.x}%, came ${p.y}%${p.v === "few" ? "" : ` (90% range ${rangeText(p)}), ${VERDICT_TEXT[p.v]}`}`).join("; ") +
-    ".";
+  const summary = t.summary(label, pts.map((p) => t.point(p.x, p.y, p.v === "few" ? null : rangeText(p), t.verdicts[p.v])));
 
   return (
     <div>
@@ -47,7 +46,7 @@ export function ReliabilityChart({ bins, label }: { bins: ReliabilityBin[]; labe
               tick={AXIS}
               stroke="var(--hairline)"
               tickFormatter={(v: number) => `${v}%`}
-              label={{ value: "Chance given (average in the group)", position: "insideBottom", offset: -14, fontSize: 11, fill: "var(--muted)" }}
+              label={{ value: t.xLabel, position: "insideBottom", offset: -14, fontSize: 11, fill: "var(--muted)" }}
             />
             <YAxis
               type="number"
@@ -93,10 +92,10 @@ export function ReliabilityChart({ bins, label }: { bins: ReliabilityBin[]; labe
                 if (!p) return null;
                 return (
                   <div className="chart-tooltip">
-                    <b>Chances of {p.lo}–{p.hi}%</b>
-                    <div>{p.n} given, in {p.seasons} seasons · average {p.x}%</div>
-                    <div>That category came <strong>{p.y}%</strong> of the time{p.v !== "few" && <> (90% range {rangeText(p)})</>}</div>
-                    <div className="hint">{VERDICT_TEXT[p.v]}</div>
+                    <b>{t.tipTitle(p.lo, p.hi)}</b>
+                    <div>{t.tipGiven(p.n, p.seasons, p.x)}</div>
+                    <div>{t.tipCame(p.y, p.v === "few" ? null : rangeText(p))}</div>
+                    <div className="hint">{t.verdicts[p.v]}</div>
                   </div>
                 );
               }}
@@ -105,11 +104,11 @@ export function ReliabilityChart({ bins, label }: { bins: ReliabilityBin[]; labe
         </ResponsiveContainer>
       </ChartFrame>
       <div className="plume-legend">
-        <span><i className="onset-dot" style={{ background: "var(--accent)" }} /> A group of chances</span>
-        <span><i className="onset-dot" style={{ background: "var(--surface)", border: "2px solid var(--accent)" }} /> Fewer than 5 seasons</span>
-        <span><i className="rel-legend-range" /> 90% range of how often it came</span>
-        <span><LineSwatch dash="5 4" /> Chances meant what they said</span>
-        <span><LineSwatch dash="1 3" /> A third (no information)</span>
+        <span><i className="onset-dot" style={{ background: "var(--accent)" }} /> {t.legGroup}</span>
+        <span><i className="onset-dot" style={{ background: "var(--surface)", border: "2px solid var(--accent)" }} /> {t.legFew}</span>
+        <span><i className="rel-legend-range" /> {t.legRange}</span>
+        <span><LineSwatch dash="5 4" /> {t.legDiagonal}</span>
+        <span><LineSwatch dash="1 3" /> {t.legThird}</span>
       </div>
     </div>
   );

@@ -96,3 +96,27 @@ def test_a_tie_on_the_whole_percents_shown_is_no_favoured_category():
     assert np.isnan(se._favoured(p[:, None])[0])
     # 39.6% is published as 40%, which reaches the threshold.
     assert se._fav_key(np.array([0.396, 0.304, 0.3])) == "below"
+
+
+def test_stages_split_the_season_in_thirds():
+    assert se.stage_dekads(12) == {"early": (1, 4), "middle": (5, 8), "late": (9, 11)}
+    assert se.stage_dekads(9) == {"early": (1, 3), "middle": (4, 6), "late": (7, 8)}
+    assert se.stage_of(5, 12) == "middle" and se.stage_of(8, 9) == "late"
+    assert se.stage_of(12, 12) is None  # the season is over
+
+
+def test_reliability_record_pools_every_chance_left_out():
+    r = se.reliability_record("ond")
+    assert [s["key"] for s in r["stages"]] == list(se.STAGES)
+    assert r["n_seasons"] >= 40 and r["first_year"] == 1981
+    for s in r["stages"]:
+        dekads = s["to_dekad"] - s["from_dekad"] + 1
+        # Each chance of each category, area, dekad and season lands in one bin.
+        assert sum(b["n"] for b in s["bins"]) == 3 * r["areas"] * r["n_seasons"] * dekads
+        assert [b["lo"] for b in s["bins"]] == [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]
+        f = s["favoured"]
+        assert f["lo"] == 40 and f["n"] == sum(b["n"] for b in s["bins"][4:])
+    # More rain in, surer chances.
+    means = [s["favoured"]["mean_pct"] for s in r["stages"]]
+    assert means == sorted(means)
+    assert se.reliability_record("ond") is r  # cached

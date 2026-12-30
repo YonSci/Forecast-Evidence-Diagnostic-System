@@ -273,6 +273,14 @@ Kiremt skill from RPSS +0.04 to about +0.25 and barely changes Belg or Bega). Sh
 ending below, near or above normal (season-end terciles of 1991–2020, shrunk towards 1/3 like the
 ENSO outlook), the likely final total (median and 10th–90th percentile), the fan on the running
 total chart, a "Likely end" map layer and the method's hindcast skill at this point of the season.
+Whether its chances are honest (`GET /api/rainfall/season-end/reliability?season=`, CSV
+`season-end-reliability`): every chance the same leave-one-out hindcast gave (each category,
+Ethiopia and the regions, after each dekad), grouped by tenths for the early, middle and late third
+of the season, against how often that category came, with 90 % ranges from resampling whole
+seasons; the card opens on the third the season is in. On the record to 2025/26, chances of 40 % or
+more came about as often as they said through most of each season (late Bega: 89 % given, 92 %
+came), a little more often than said in mid-Kiremt (62 %, 66 %), and too seldom only early in Belg,
+after 1–4 of 12 dekads (48 % given, 38 % came, 90 % range 32–44 %).
 
 **Season onset tab** (`GET /api/rainfall/onset`, `/onset/series`; `app/services/rainfall/onset.py`)
 — when the rains started, from the same dekads, with the FEWS NET start-of-season rule: the first

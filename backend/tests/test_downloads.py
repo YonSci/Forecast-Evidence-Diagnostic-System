@@ -39,7 +39,7 @@ def test_catalogue_lists_every_download():
     names = [d["name"] for d in body["datasets"]]
     assert names == ["ocean-indices", "spi", "regions", "season-so-far", "season-regions",
                      "onset-dekads", "onset-years", "onset-regions", "dry-spells-dekads", "dry-spells-years",
-                     "dry-spells-regions", "track-record", "track-record-reliability", "frozen-outlooks", "nmme-record", "alerts"]
+                     "dry-spells-regions", "track-record", "track-record-reliability", "season-end-reliability", "frozen-outlooks", "nmme-record", "alerts"]
     routes = {r.path for r in app.routes}
     for d in body["datasets"]:
         assert d["path"] in routes and d["page"].startswith("/dashboard/") and d["title"]
@@ -299,3 +299,15 @@ def test_track_record_reliability_csv_matches_the_page():
     iod = df[df["version"] == "iod knowing, favoured"].iloc[0]
     assert iod["forecasts"] == o["reliability_iod"]["favoured"]["n"]
     assert len(df[df["version"] == "iod knowing"]) == len(o["reliability_iod"]["knowing"])
+
+
+def test_season_end_reliability_csv_matches_the_api():
+    o = client.get("/api/rainfall/season-end/reliability", params={"season": "ond"}).json()
+    notes, df, r = _csv("/api/downloads/season-end-reliability.csv?season=ond")
+    assert 'filename="season-end-reliability-ond.csv"' in r.headers["content-disposition"]
+    for st in o["stages"]:
+        got = df[df["stage"] == st["key"]]
+        assert got["came_pct"].tolist() == pytest.approx([b["observed_pct"] for b in st["bins"]], nan_ok=True)
+        fav = df[df["stage"] == f"{st['key']}, favoured"].iloc[0]
+        assert fav["forecasts"] == st["favoured"]["n"] and fav["after_dekads_from"] == st["from_dekad"]
+    assert any("left out of its own odds" in x for x in notes)

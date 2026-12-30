@@ -6,8 +6,10 @@ import { useFetch } from "../../hooks/useFetch";
 import { SEASON_OR_NULL, YEAR_OR_NULL } from "../../hooks/useSeasonParams";
 import { oneOf, useUrlPlace, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { EndOutlook, ProgressArea, ProgressSeries, ProgressStats, SeasonProgress as Progress } from "../../api/seasonProgress";
-import { dekadText } from "../../api/seasonProgress";
+import type { EndOutlook, ProgressArea, ProgressSeries, ProgressStats, SeasonEndReliability, SeasonProgress as Progress } from "../../api/seasonProgress";
+import { dekadText, stageAt } from "../../api/seasonProgress";
+import { EndReliabilityCard } from "../../components/season/EndReliabilityCard";
+import { verdict } from "../../lib/reliability";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import { AnomalyLeafletMap } from "../../components/maps/AnomalyLeafletMap";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
@@ -40,12 +42,29 @@ function rankText(m: M, st: ProgressStats): string | null {
   return null;
 }
 
+const CATS = ["below", "near", "above"] as const;
+
+/** The categories with the top chance (more than one on a tie), and that chance. */
+function topOf(e: EndOutlook): { cats: (typeof CATS)[number][]; v: number } {
+  const v = Math.max(...CATS.map((k) => e.probs[k]));
+  return { cats: CATS.filter((k) => Math.round(e.probs[k]) === Math.round(v)), v };
+}
+
 /** "96% chance of ending above normal" for the most likely category; on a
  *  tie for the top, "40% chance each of ending near or above normal". */
 function oddsText(m: M, e: EndOutlook): string {
-  const keys = ["below", "near", "above"] as const;
-  const top = Math.max(...keys.map((k) => e.probs[k]));
-  return m.odds(keys.filter((k) => Math.round(e.probs[k]) === Math.round(top)), top);
+  const t = topOf(e);
+  return m.odds([...t.cats], t.v);
+}
+
+/** "In past seasons after 7–8 of 9 dekads, its chances of 40% or more … came true 92% of the time: about right." */
+function honestText(m: M, r: SeasonEndReliability | null, reached: number): string | null {
+  const st = r ? stageAt(r, reached) : null;
+  const f = st?.favoured;
+  if (!r || !st || !f || f.mean_pct == null || f.observed_pct == null) return null;
+  const v = verdict(f);
+  if (v === "few") return null;
+  return m.endHonest(m.relAfter(st.from_dekad, st.to_dekad, r.n_dekads), r.likely_min_pct, f.mean_pct, f.observed_pct, m.relVerdict[v]);
 }
 
 function skillText(m: M, rpss: number | null): string {
@@ -55,7 +74,7 @@ function skillText(m: M, rpss: number | null): string {
 }
 
 /** The end-of-season odds for one place: bar, likely range and skill. */
-function EndBox({ e, n, nSame, enso, seasonShort }: { e: EndOutlook; n: number; nSame: number; enso: string | null; seasonShort: string }) {
+function EndBox({ e, n, nSame, enso, seasonShort, honest }: { e: EndOutlook; n: number; nSame: number; enso: string | null; seasonShort: string; honest: string | null }) {
   const m = useMsgs(msgs);
   const c = useMsgs(common);
   return (
@@ -63,6 +82,7 @@ function EndBox({ e, n, nSame, enso, seasonShort }: { e: EndOutlook; n: number; 
       <p>{m.endHow(e.median_pct, e.p10_pct, e.p90_pct, oddsText(m, e))}</p>
       <TercileBar t={e.probs} />
       <p className="hint">{m.endScenarios(n, seasonShort, nSame, enso ? c.enso(enso) : null, skillText(m, e.rpss))}</p>
+      {honest && <p className="hint">{honest}</p>}
     </div>
   );
 }
@@ -81,11 +101,12 @@ function Tile({ value, label, hex }: { value: string; label: string; hex?: strin
 
 function EndCell({ o }: { o: EndOutlook }) {
   const m = useMsgs(msgs);
-  const [k, v] = (Object.entries(o.probs) as [keyof EndOutlook["probs"], number][]).sort((a, b) => b[1] - a[1])[0];
-  const hex = k === "below" ? DRY_HEX : k === "above" ? WET_HEX : OUTLOOK_NEAR_HEX;
+  const { cats, v } = topOf(o);
+  const k = cats.length === 1 ? cats[0] : null; // no single colour on a tie
+  const hex = k === "below" ? DRY_HEX : k === "above" ? WET_HEX : k === "near" ? OUTLOOK_NEAR_HEX : null;
   return (
     <>
-      <i className="season-cat-dot" style={{ background: hex }} /> {m.endCell(k, v)}
+      {hex && <i className="season-cat-dot" style={{ background: hex }} />} {m.endCell([...cats], v)}
       {o.rpss != null && o.rpss < 0.05 && <span className="hint">{m.endCellNoSkill}</span>}
     </>
   );
@@ -120,6 +141,10 @@ export function SeasonProgress() {
 
   const ov = useFetch<Progress>("/api/rainfall/season-progress", { season: season ?? undefined, year: year == null ? undefined : String(year) });
   const p = ov.data;
+  // How honest the end-of-season chances were in past seasons (only while one is under way).
+  const relF = useFetch<SeasonEndReliability>(p?.end ? "/api/rainfall/season-end/reliability" : null, p?.end ? { season: p.season } : undefined);
+  const rel = relF.data && p && relF.data.season === p.season ? relF.data : null;
+  const honest = p ? honestText(m, rel, p.reached) : null;
   // "Likely end" only exists while a season is under way.
   const layer: Layer = layerPick === "end" && !p?.end ? "pct" : layerPick;
   const ser = useFetch<ProgressSeries>(p ? "/api/rainfall/season-progress/series" : null, p
@@ -350,7 +375,7 @@ export function SeasonProgress() {
                     </p>
                   )}
                   <SeasonProgressChart s={s} />
-                  {s.end && <EndBox e={s.end} n={s.end.n_past} nSame={s.end.n_same_phase} enso={s.end.enso} seasonShort={seasonShort} />}
+                  {s.end && <EndBox e={s.end} n={s.end.n_past} nSame={s.end.n_same_phase} enso={s.end.enso} seasonShort={seasonShort} honest={honest} />}
                   {s.outcomes && <SeasonOutcomes o={s.outcomes} seasonShort={seasonShort} through={s.through} />}
                   {s.stats?.complete && <p className="hint">{m.seasonOver}</p>}
                 </>
@@ -402,6 +427,14 @@ export function SeasonProgress() {
               </tbody>
             </table>
           </div>
+
+          {p.end && (rel ? (
+            <EndReliabilityCard r={rel} reached={p.reached} seasonShort={seasonShort} />
+          ) : relF.error ? (
+            <p className="hint">{m.relFailed(relF.error)}</p>
+          ) : (
+            <p className="hint">{m.relLoading}</p>
+          ))}
 
           <Callout title={m.readingTitle}>
             {m.reading(<Link to="/dashboard/drought">{m.droughtLink}</Link>, <Link to="/dashboard/enso-outlook">{m.ensoLink}</Link>)}

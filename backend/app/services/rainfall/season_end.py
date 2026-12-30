@@ -14,7 +14,10 @@ on the full record. The likely range is the weighted 10th-90th percentile.
 How far to trust it at this point of the season comes from a leave-one-out
 hindcast: every past season is forecast in the same way from the others at
 the same dekad, and scored with the ranked probability skill score against
-always saying 1/3 each (RPSS > 0: better than climatology).
+always saying 1/3 each (RPSS > 0: better than climatology). Whether its
+chances are honest (does a 70% chance come about 70% of the time?) comes
+from the same hindcast, pooled over Ethiopia, the regions and the dekads in
+each third of the season (reliability_record).
 """
 from __future__ import annotations
 
@@ -35,6 +38,11 @@ ENSO_PRIOR = 5.0
 LIKELY_MIN = 0.40  # a category needs this chance to be "favoured" (as in the ENSO outlook)
 QUANTILES = (0.1, 0.5, 0.9)
 CAT_KEYS = ("below", "near", "above")
+# Chances run from about 2% to 96% (the pull towards a third keeps them off 0
+# and 100), so the reliability table uses tenths rather than the seasonal
+# outlook's bins.
+REL_BINS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.01)
+STAGES = ("early", "middle", "late")
 
 
 # --------------------------------------------------------------------------
@@ -279,10 +287,98 @@ def series_part(season: str, year: int, cell: tuple[int, int] | None, area: int 
     }
 
 
+# --------------------------------------------------------------------------
+# Are the chances honest? (reliability of the hindcast)
+
+
+def stage_dekads(L: int) -> dict[str, tuple[int, int]]:
+    """Thirds of a season of L dekads, by dekads in (1 to L-1; after all L
+    the season is over): first and last K of each."""
+    a, b = L // 3, 2 * L // 3
+    return {"early": (1, a), "middle": (a + 1, b), "late": (b + 1, L - 1)}
+
+
+def stage_of(K: int, L: int) -> str | None:
+    for name, (k0, k1) in stage_dekads(L).items():
+        if k0 <= K <= k1:
+            return name
+    return None
+
+
+def _hindcast_rows(season: str) -> tuple[dict[int, list[dict]], dict]:
+    """Leave-one-out end-of-season chances for Ethiopia and every region,
+    after each K dekads of every complete season: {K: [{year, end, obs}]}."""
+    c = sp._cube(season)
+    L = sp.season_len(season)
+    years = c["years"]
+    classes = enso_rain.season_classes(season)
+    phases = [(classes.get(int(y)) or {}).get("enso") for y in years]
+    idx = np.flatnonzero(c["reached"] == L)
+    cum = c["area"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        e1, e2 = stats.nanpercentile(cum[c["base"], L - 1], [100 / 3, 200 / 3], axis=0)
+    rows: dict[int, list[dict]] = {}
+    for K in range(1, L):
+        out = rows.setdefault(K, [])
+        for i in idx:
+            p = outlook_at(cum, idx[idx != i], phases, cum[i, K - 1], K, phases[i], e1, e2, full=False)["probs"]
+            fin = cum[i, L - 1]
+            for a in range(cum.shape[2]):
+                if not (np.isfinite(fin[a]) and np.isfinite(p[:, a]).all()):
+                    continue
+                obs = -1 if fin[a] < e1[a] else (1 if fin[a] > e2[a] else 0)
+                out.append({"year": int(years[i]), "end": [float(v) for v in p[:, a]], "obs": obs})
+    used = [int(years[i]) for i in idx]
+    # Areas with a rainy season this time of year (one region has none in Bega).
+    n_areas = int(np.isfinite(cum[idx, L - 1]).any(axis=0).sum()) if idx.size else 0
+    return rows, {"L": L, "n_areas": n_areas, "first_year": min(used) if used else None,
+                  "last_year": max(used) if used else None, "n_seasons": len(used)}
+
+
+_rel_cache: dict = {}
+
+
+def reliability_record(season: str) -> dict:
+    """Every end-of-season chance the method gave in past seasons, left out
+    of its own odds, grouped by size for each third of the season: when it
+    said about X%, did that category come about X% of the time?"""
+    from app.services.ocean import enso_events
+    from app.services.rainfall import track_record
+
+    key = (sp._key(), (enso_events.load_events() or {}).get("latest_month"), season)
+    with _lock:
+        if key in _rel_cache:
+            return _rel_cache[key]
+    rows, info = _hindcast_rows(season)
+    L = info["L"]
+    stages = []
+    for name, (k0, k1) in stage_dekads(L).items():
+        rr = [r for K in range(k0, k1 + 1) for r in rows.get(K, [])]
+        stages.append({
+            "key": name, "from_dekad": k0, "to_dekad": k1,
+            "bins": track_record.reliability(rr, "end", REL_BINS),
+            "favoured": track_record.reliability(rr, "end", (LIKELY_MIN - 1e-9, 1.01))[0],
+        })
+    out = {
+        "season": season, "season_label": sp.SEASON_LABELS[season], "n_dekads": L,
+        "first_year": info["first_year"], "last_year": info["last_year"], "n_seasons": info["n_seasons"],
+        "areas": info["n_areas"], "likely_min_pct": round(LIKELY_MIN * 100), "stages": stages,
+        "note": {"draws": track_record.REL_DRAWS, "min_seasons": track_record.REL_MIN_SEASONS,
+                 "few_seasons": track_record.REL_FEW_SEASONS},
+    }
+    with _lock:
+        if any(k[:2] != key[:2] for k in _rel_cache):
+            _rel_cache.clear()
+        _rel_cache[key] = out
+    return out
+
+
 def prewarm() -> None:
-    """Build the current season's outlook. Never raises."""
+    """Build the current season's outlook and its reliability. Never raises."""
     try:
         season, year = sp.current()
         get(season, year)
+        reliability_record(season)
     except Exception as exc:  # pragma: no cover - logged, computed on demand
         sp.log.warning("End-of-season prewarm failed: %s", exc)

@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, frozen, onset, outlook, regions, season_progress, track_record
+from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, frozen, onset, outlook, regions, season_end, season_progress, track_record
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -280,6 +280,19 @@ def season_progress_overview(
     try:
         ev = enso_events.load_events() or {}
         return _progress(season, year, season_progress._key(), ev.get("latest_month"))
+    except _PROGRESS_ERRORS as exc:
+        raise _unavailable(exc) from exc
+
+
+@router.get("/season-end/reliability")
+def season_end_reliability(season: Season = Query("kiremt")) -> dict:
+    """Are the end-of-season outlook's chances honest? Every chance it gave
+    in past seasons (each category, Ethiopia and every region, each season
+    left out of its own odds), grouped by size for each third of the season,
+    against how often that category came, with 90% ranges from resampling
+    seasons."""
+    try:
+        return season_end.reliability_record(season)
     except _PROGRESS_ERRORS as exc:
         raise _unavailable(exc) from exc
 

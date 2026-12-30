@@ -150,6 +150,16 @@ DATASETS = [
         "params": {"season": "belg, kiremt (default) or ond"},
     },
     {
+        "name": "season-end-reliability",
+        "title": "End-of-season outlook: are the chances honest?",
+        "description": "Every chance the end-of-season outlook gave in past seasons (each category, Ethiopia and "
+                       "every region, each season left out of its own odds), grouped by size for the early, middle "
+                       "and late thirds of the season: how many, from how many seasons, the average chance given and "
+                       "how often that category came, with a 90% range from resampling seasons.",
+        "page": "/dashboard/season",
+        "params": {"season": "belg, kiremt (default) or ond"},
+    },
+    {
         "name": "frozen-outlooks",
         "title": "Rainfall outlooks as issued, scored afterwards",
         "description": "Every rainfall outlook saved as it was issued (committed to the repository, never changed): "
@@ -847,6 +857,37 @@ def track_record_reliability_csv(season: Season = Query("kiremt")) -> Response:
         page_query=f"?season={season}",
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), f"track-record-reliability-{season}.csv")
+
+
+@router.get("/season-end-reliability.csv", response_class=Response)
+def season_end_reliability_csv(season: Season = Query("kiremt")) -> Response:
+    """The end-of-season outlook's chances grouped by size, by third of the season."""
+    o = rain_routes.season_end_reliability(season=season)
+    cols = ["stage", "after_dekads_from", "after_dekads_to", "chance_from_pct", "chance_to_pct", "forecasts", "seasons",
+            "average_chance_pct", "came_pct", "came_low90_pct", "came_high90_pct"]
+    rows = []
+    for st in o["stages"]:
+        for b in [*st["bins"], st["favoured"]]:
+            label = st["key"] if b is not st["favoured"] else f"{st['key']}, favoured"
+            rows.append([label, st["from_dekad"], st["to_dekad"], b["lo"], b["hi"], b["n"], b["seasons"], b["mean_pct"],
+                         b["observed_pct"], b["observed_lo90"], b["observed_hi90"]])
+    nt = o["note"]
+    notes = _notes(
+        "season-end-reliability",
+        f"{o['season_label']}, {o['first_year']}–{o['last_year']} ({o['n_seasons']} seasons of {o['n_dekads']} dekads): "
+        f"every chance of ending below, near and above normal the end-of-season outlook gave, for Ethiopia and "
+        f"{o['areas'] - 1} regions, after each dekad, each season left out of its own odds.",
+        "stage: the early, middle or late third of the season, by dekads of rain already in (after_dekads_from to "
+        f"after_dekads_to). The favoured rows pool every chance of {o['likely_min_pct']}% or more.",
+        "came_pct: how often that category came. A well-judged outlook's came_pct is near its average_chance_pct.",
+        f"came_low90_pct, came_high90_pct: a 90% range from resampling whole seasons ({nt['draws']} times), as the "
+        f"areas and dekads of one season share its rain; widened to at least the Wilson range for that many seasons where "
+        f"fewer than {nt['few_seasons']} seasons, or all hits or all misses, are in the row.",
+        "Source: CHIRPS v2.0 dekadal rainfall; ENSO phases from NOAA's ONI.",
+        blank=f"Blank cells: no chances of that size, or (ranges) under {nt['min_seasons']} seasons.",
+        page_query=f"?season={season}",
+    )
+    return csvout.response(csvout.to_csv(notes, cols, rows), f"season-end-reliability-{season}.csv")
 
 
 @router.get("/frozen-outlooks.csv", response_class=Response)

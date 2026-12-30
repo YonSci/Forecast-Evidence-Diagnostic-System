@@ -2,6 +2,7 @@
 // (backend/app/services/rainfall/season_progress.py).
 import type { MonthPhase } from "./drought";
 import type { Grid, RainSeason } from "./rainfall";
+import type { ReliabilityBin } from "./trackRecord";
 
 export type Tercile = -1 | 0 | 1;
 
@@ -153,3 +154,37 @@ export function dekadText(d: string): string {
   const end = k === 1 ? 10 : k === 2 ? 20 : new Date(y, m, 0).getDate();
   return `${(k - 1) * 10 + 1}–${end} ${mon} ${y}`;
 }
+
+/** Thirds of a season, by dekads of rain already in. */
+export type EndStageKey = "early" | "middle" | "late";
+
+export interface EndStage {
+  key: EndStageKey;
+  /** After this many dekads (first and last) of the season. */
+  from_dekad: number;
+  to_dekad: number;
+  bins: ReliabilityBin[];
+  /** Every chance of likely_min_pct or more, together. */
+  favoured: ReliabilityBin;
+}
+
+/** GET /api/rainfall/season-end/reliability?season=: are the end-of-season chances honest? */
+export interface SeasonEndReliability {
+  season: string;
+  season_label: string;
+  n_dekads: number;
+  first_year: number;
+  last_year: number;
+  n_seasons: number;
+  /** Ethiopia and the regions with a rainy season then. */
+  areas: number;
+  likely_min_pct: number;
+  stages: EndStage[];
+  note: { draws: number; min_seasons: number; few_seasons: number };
+}
+
+/** The third of the season `reached` dekads in falls in, or null once the season is over. */
+export function stageAt(r: SeasonEndReliability, reached: number): EndStage | null {
+  return r.stages.find((s) => s.from_dekad <= reached && reached <= s.to_dekad) ?? null;
+}
+
