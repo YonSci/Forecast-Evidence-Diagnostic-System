@@ -146,7 +146,7 @@ def _phase_stats(cats: list[int | None], phases: list[str | None], driver: str =
         r_f += float(outlook._rps(p[:, None], o)[0])
         r_c += float(outlook._rps(clim, o)[0])
         if ph in drv["active"]:  # see outlook.py on why neutral seasons are left out
-            hits += float(int(np.argmax(p)) - 1 == obs)
+            hits += float(outlook._hit(p, np.array(float(obs))))
             n_hit += 1
     return by_phase, {
         "rpss": round(1 - r_f / r_c, 2),

@@ -634,7 +634,8 @@ export function RainfallOutlook() {
               (leave-one-out), knowing its actual {def.short} phase, and scored with the ranked probability skill score (RPSS): 0% is no
               better than always forecasting a third each, 100% is perfect. Because the phase was known, this is an upper bound for
               a real forecast, which only has the odds of each phase. The hit rate counts {def.warm} and {def.cool} seasons only: in
-              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there.
+              neutral seasons the odds stay close to a third each, so &quot;the favoured category&quot; means little there. When
+              two categories tie as favoured, a season counts as half a hit if either came (a third for a three-way tie).
               {driver === "enso" && (
                 <>
                   {" "}The <Link to={`/dashboard/track-record?season=${season}`}>Track record tab</Link> shows every past season,

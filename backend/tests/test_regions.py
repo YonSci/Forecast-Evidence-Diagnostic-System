@@ -32,9 +32,11 @@ def test_summary_kiremt_signal():
     # El Niño Kiremts are dry in the north, La Niña ones wet.
     assert tig["anom_pct"]["el_nino"] < -5 < 5 < tig["anom_pct"]["la_nina"]
     assert tig["by_phase"]["el_nino"]["below"] >= 6 and tig["skill"]["rpss"] > 0.05
-    assert by["Somali"]["season"]["minor"] and not by["Amhara"]["season"]["minor"]
+    # Somali is mostly dry in Kiremt (a third of it rainy on CHIRPS v3.0), Amhara rainy throughout.
+    assert by["Somali"]["season"]["rainy_share_pct"] < 50 < 95 < by["Amhara"]["season"]["rainy_share_pct"]
     for r in s["regions"]:
         se = r["season"]
+        assert se["minor"] == (se["rainy_share_pct"] is None or se["rainy_share_pct"] < rg.MINOR_SEASON_SHARE * 100)
         for ph in se["by_phase"].values():
             assert abs(ph["p_below"] + ph["p_near"] + ph["p_above"] - 100) < 0.5
         if se["outlook"]:
@@ -42,10 +44,11 @@ def test_summary_kiremt_signal():
         assert r["drought"]["month"] == s["drought_month"]
 
 
-def test_region_without_a_season_and_detail():
+def test_region_partly_in_season_and_detail():
     s = rg.summary("ond")
     addis = next(r for r in s["regions"] if r["name"] == "Addis Ababa")
-    assert addis["season"]["normal_mm"] is None and addis["season"]["minor"]
+    # Bega is Addis Ababa's dry season: under half of it has 50 mm in a normal OND.
+    assert addis["season"]["rainy_share_pct"] < 50 and addis["season"]["normal_mm"] is not None
     d = rg.detail("ETH.003", "kiremt")
     assert d["name"] == "Amhara" and d["years"][0]["year"] == 1981
     assert len(d["spi3"]["months"]) == len(d["spi3"]["values"])
@@ -81,7 +84,22 @@ def test_outlook_hit_rate_is_over_enso_seasons():
     from app.services.rainfall import outlook
 
     eth = outlook.build("kiremt")["skill"]["ethiopia"]
-    assert eth["hit_n"] < eth["n"] and eth["hit_pct"] > 60
+    assert eth["hit_n"] < eth["n"] and eth["hit_pct"] > 50  # chance: 33%
+
+
+def test_a_tie_for_the_favoured_category_is_split():
+    import numpy as np
+
+    from app.services.rainfall import outlook
+
+    p = np.array([0.2, 0.4, 0.4])
+    assert outlook._hit(p, np.array(1.0)) == outlook._hit(p, np.array(0.0)) == 0.5
+    assert outlook._hit(p, np.array(-1.0)) == 0
+    assert outlook._hit(np.array([0.5, 0.3, 0.2]), np.array(-1.0)) == 1
+    assert abs(outlook._hit(np.full(3, 1 / 3), np.array(0.0)) - 1 / 3) < 1e-12
+    # Per cell, with a missing observation scoring nothing.
+    grid = np.array([[0.4, 0.2], [0.4, 0.3], [0.2, 0.5]])
+    assert list(outlook._hit(grid, np.array([0.0, np.nan]))) == [0.5, 0.0]
 
 
 def test_ocean_leader():

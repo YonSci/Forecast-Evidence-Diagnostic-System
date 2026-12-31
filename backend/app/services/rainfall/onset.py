@@ -52,7 +52,7 @@ TOLERANCE = 1.0
 STATUS = ("early", "normal", "late", "late_waiting", "failed", "pending", "waiting", "continuing")
 EARLY, NORMAL, LATE, LATE_WAITING, FAILED, PENDING, WAITING, CONTINUING = range(len(STATUS))
 
-SOURCE = "CHIRPS v2.0 dekadal (UCSB Climate Hazards Center), 0.25°; usual onset dates from 1991–2020"
+SOURCE = "CHIRPS v3.0 dekadal (UCSB Climate Hazards Center), 0.25°; usual onset dates from 1991–2020"
 RULE = (
     f"First dekad with at least {ONSET_MM:.0f} mm, followed by at least {FOLLOW_MM:.0f} mm in the next two "
     "dekads (the FEWS NET start-of-season rule)"
@@ -290,7 +290,7 @@ def _meta(season: str, year: int, c: dict, K: int) -> dict:
         "status_names": list(STATUS),
         "base": f"{sp.BASE_YEARS[0]}–{sp.BASE_YEARS[1]}",
         "min_clim_mm": enso_rain.MIN_CLIM_MM,
-        "source": sp.source_text(SOURCE),
+        "source": SOURCE,
     }
 
 

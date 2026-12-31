@@ -921,7 +921,7 @@ def _data_facts() -> dict:
 
     d = sp._data()
     return {"last_dekad": int(d["dek"][-1]), "preliminary": d["prelim_from"] is not None,
-            "v3_from": d.get("v3_from"), "nmme_run": (nmme_outlook.load_outlook() or {}).get("run")}
+            "nmme_run": (nmme_outlook.load_outlook() or {}).get("run")}
 
 
 def _assessment(b: dict, today: date, facts: dict | None = None) -> dict:
@@ -953,8 +953,7 @@ def _assessment(b: dict, today: date, facts: dict | None = None) -> dict:
         "observed_through_label": sp.dekad_label(last),
         "final_through_label": sp.dekad_label(sp.dekad_index(*map(int, s["last_final_dekad"].split("-")))),
         "preliminary": facts["preliminary"],
-        # The first dekad taken from CHIRPS v3.0 (v2.0 ends after Dec 2026), if any.
-        "chirps_v3_from_label": sp.dekad_label(facts["v3_from"]) if facts.get("v3_from") else None,
+        "chirps_version": "3.0",
         "drought_month": b["drought"]["month"],
         "drought_month_label": bulletin._month(b["drought"]["month"]),
         "oni": (b["enso"] or {}).get("oni"),
@@ -989,11 +988,8 @@ def _confidence(b: dict, signals: list[dict], tr: dict, asm: dict, exposed: bool
         "what": "Rain so far",
         "status": "preliminary" if asm["preliminary"] else "final",
         "label": "Preliminary" if asm["preliminary"] else "Final",
-        "text": f"CHIRPS final through {asm['final_through_label']}, preliminary after that, to {asm['observed_through_label']}. "
+        "text": f"CHIRPS v3.0 final through {asm['final_through_label']}, preliminary after that, to {asm['observed_through_label']}. "
                 "Preliminary dekads are revised when the final data come out."
-                + (f" From {asm['chirps_v3_from_label']} the dekads are CHIRPS v3.0, as v2.0 has stopped: "
-                   f"{sp.V3_CAUTION}."
-                   if asm.get("chirps_v3_from_label") else "")
                 + (f" The {asm['next_review']['what'][0].lower() + asm['next_review']['what'][1:]} was expected by "
                    f"{asm['next_review']['expected_label']} and is not yet in, so this record may be out of date."
                    if asm["next_review"]["overdue"] else ""),

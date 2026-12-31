@@ -37,7 +37,7 @@ DRY_FRACTION = 0.5
 WET_NORMAL_MM = 20.0
 SPELL = 2  # dekads
 MAX_CLASS = 3  # "3 dekads or more"
-SOURCE = "CHIRPS v2.0 dekadal (UCSB Climate Hazards Center), 0.25°; normals from 1991–2020"
+SOURCE = "CHIRPS v3.0 dekadal (UCSB Climate Hazards Center), 0.25°; normals from 1991–2020"
 RULE = (
     f"A dry dekad: under half its normal rain (1991–2020) after the rains have started, in a dekad that normally "
     f"brings at least {WET_NORMAL_MM:.0f} mm. A dry spell: {SPELL} or more dry dekads in a row."
@@ -197,7 +197,7 @@ def _meta(season: str, year: int, c: dict, K: int) -> dict:
         "wet_normal_mm": WET_NORMAL_MM,
         "spell_dekads": SPELL,
         "base": f"{sp.BASE_YEARS[0]}–{sp.BASE_YEARS[1]}",
-        "source": sp.source_text(SOURCE),
+        "source": SOURCE,
     }
 
 

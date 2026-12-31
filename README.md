@@ -133,6 +133,8 @@ or above-normal Belg, Kiremt or Bega at every CHIRPS cell: Σ P(phase) × how of
 category came in past seasons of that phase, shrunk towards 1/3 with the weight of 3 seasons.
 The odds can be changed by hand, and a leave-one-out hindcast (RPSS, an upper bound since it
 knows the phase) shows where the method has worked: well for Kiremt, little for Belg and Bega.
+The hit rate (El Niño and La Niña seasons only) counts a tie for the favoured category as 1/k of a
+hit when the category that came is one of the k tied, as the pages name every tied category.
 Ethiopia as a whole gets two numbers that answer different questions. `ethiopia` is the
 chance for the **national average rainfall**: the same formula applied to the area-mean
 series, classed by its own 1991–2020 terciles. It is the series the skill is scored on, and
@@ -178,7 +180,7 @@ Java, inside the IOD East box); `file_indices` drops any value beyond ±10 K so 
 cannot distort the DMI.
 The SST maps on the Oceanic Drivers tab also have an **Animation** view: the last 8–26 weeks
 or 6–24 months up to the chosen period, played as a loop.
-**ENSO & Rainfall tab** (`/api/rainfall/*`) — observed CHIRPS v2.0 rainfall (0.25°, 1981 on)
+**ENSO & Rainfall tab** (`/api/rainfall/*`) — observed CHIRPS v3.0 rainfall (0.25°, 1981 on)
 for every Belg (FMAM), Kiremt (JJAS) and Bega (OND) season, grouped by that season's ENSO
 phase (NOAA ONI) and IOD phase (season-mean DMI beyond ±0.4 °C): maps of the change from the
 1991–2020 normal and of the share of years below / above normal, any location's rainfall in
@@ -192,9 +194,31 @@ the seasonal outlook, whole percents for the end-of-season outlook, whose odds t
 chance each of ending near or above normal". The track record's knowing-the-phase calls had 9–13 such
 ties per season, once counted for the first category (below before near before above); dropping
 them moved its hit rates by under a percentage point.
-The data file `backend/app/static_data/rainfall/chirps_seasonal_eth.nc` is built by
-`scripts/34_build_chirps_seasonal.py` (downloads CHIRPS from the IRI Data Library, ~5 min);
-re-run it with `--refresh` after each season to add the new one, and commit the file.
+**Rainfall record (CHIRPS v3.0).** All three rainfall files — every dekad
+(`backend/app/static_data/rainfall/chirps_dekad_eth.nc`), every month (`chirps_monthly_eth.nc`) and
+every Belg / Kiremt / Bega total (`chirps_seasonal_eth.nc`) — are built by
+`scripts/39_build_chirps_v3.py` from CHC's yearly global v3.0 dekad netCDFs (about 470 MB a year).
+Only the chunks over Ethiopia are read, with HTTP range requests (h5py over a small range-reading
+file object): about 46 MB a year, about 2 GB for 1981 to date, cached a year at a time in
+`data/chirps/v3/` (gitignored). CHC answers bursts of requests with 429 and then refuses the address
+for a while, so requests are spaced 10 s apart and a refusal is waited out. Each dekad's 0.05° cells
+are averaged in 5 × 5 blocks onto the 0.25° grid (sea cells left out), a month is the sum of its three
+dekads and a season the sum of its months, so the three files share one grid (centres 3.125–15.125 N,
+33.125–48.375 E) and one Ethiopia mask (1,475 cells). CHC's Africa BIL archives are far smaller but
+hold whole millimetres, truncated (about 0.34 mm a dekad drier per cell), so they are not used.
+Re-run the script after each season and commit the three files. CHC rate-limits bursts of requests
+(429), so the script spaces them 10 s apart; the GitHub workflow `.github/workflows/build-chirps-v3.yml`
+(Actions > Build CHIRPS v3 rainfall record > Run workflow) runs the same build, about 2 hours, and
+returns the three files as an artifact.
+
+Until 31 December 2026 the record was CHIRPS v2.0 from the IRI Data Library
+(`scripts/34_build_chirps_seasonal.py`, `36_build_chirps_dekads.py`, kept for reference). CHC ended
+v2.0 after December 2026, and IRIDL's v3.0 copy needs a login, so the whole record, its 1991–2020
+normals and terciles moved to v3.0 at once: no v3.0 rain is set against a v2.0 normal. Over Ethiopia
+(area-weighted, 1991–2020) v3.0 is wetter than v2.0 in every season: Belg 278 against 248 mm (+12 %),
+Kiremt 515 against 437 mm (+18 %), OND 146 against 128 mm (+15 %). The years rise and fall together
+(correlation 0.97–0.99), so anomalies and terciles shift far less than totals, but totals, normals and
+skill scores differ from those shown before the move.
 The live cache is
 written to `backend/app/runtime_data/oceanic/` (gitignored). Until the first check finishes
 on a fresh deploy, the API serves the committed snapshot in
@@ -213,10 +237,11 @@ map in WMO classes (cells in their dry season left blank), the share of Ethiopia
 each month with NOAA El Niño / La Niña episodes marked, the worst droughts on record, and any
 location's SPI history. The SPI is a gamma fit per 0.25° cell and calendar month against
 1991–2020 (zero totals as in Stagge et al. 2015), using `scipy.special`. The monthly file
-`backend/app/static_data/rainfall/chirps_monthly_eth.nc` (~2 MB) is written by the same
-`scripts/34_build_chirps_seasonal.py`; the API's scheduler adds newer months itself from the
-IRI Data Library (~40 kB, at most once every 20 hours, or an hour after a failed attempt)
-into `runtime_data/rainfall/`.
+`backend/app/static_data/rainfall/chirps_monthly_eth.nc` (~2 MB) is written by
+`scripts/39_build_chirps_v3.py`; the API's scheduler adds each newer month once its three dekads are
+all final, as their sum (nothing is downloaded for it; at most once every 20 hours, or an hour after
+a failed attempt), into `runtime_data/rainfall/`. A month file from before the move to v3.0 is left
+out.
 
 **Regions tab** (`GET /api/rainfall/regions`, `/regions/{pcode}`;
 `app/services/rainfall/regions.py`) — each of Ethiopia's 14 regions and chartered cities
@@ -260,26 +285,21 @@ normal for the same dekads at every 0.25° cell, for Ethiopia and for each regio
 tercile, rank since 1981, what is still needed for a normal season); the running total dekad by
 dekad against the normal, the near-normal band, the record range and the closest past seasons;
 and how past seasons that stood in the same tercile at the same point ended. Any past season
-can be picked too. `scripts/36_build_chirps_dekads.py` writes
-`backend/app/static_data/rainfall/chirps_dekad_eth.nc` (every dekad since 1981, 0.1 mm int16).
-The scheduler adds newer final dekads from the IRI Data Library and, after those, CHIRPS
-*preliminary* dekads from the Climate Hazards Center (out about two days after a dekad ends),
-downloaded whole (57 MB, streamed to disk and deleted after) and read there — each file tried up
-to three times, and the dekads already fetched kept when a later one fails — then averaged in 5 × 5
-blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
-CHC ends CHIRPS v2.0 after December 2026. A dekad that v2.0 does not have is taken from the
-CHIRPS v3.0 preliminary global GeoTIFF (about 18 MB, read with Pillow and cropped to Ethiopia;
-the grid the file declares is checked before use) and kept marked as v3.0 in the preliminary
-file. Not the Africa file: CHC's first Africa file for 11–20 Dec 2026 held another region's rain
-under Africa's grid. A file with rain figures for under half of the cells over Ethiopia is
-refused and tried again an hour later, and a stored dekad like that is fetched again. The season-so-far, onset and
-dry-spell pages, the bulletin, Decisions and Methodology & data then say from which dekad the
-rain is v3.0 and that it is set against the v2.0 1991–2020 normal: in the ten 2026 dekads both had
-final (Jul–Aug, late Oct–Nov), v3.0 was 12% wetter than v2.0 over Ethiopia in all (13% drier to
-41% wetter in single dekads; cell patterns correlate 0.88–0.96), so a v3.0 dekad can read wetter
-than it is. Moving the whole record,
-normals and terciles to v3.0 is the next step.
-A failed download (IRIDL or CHC unreachable) keeps what is there and is tried again an hour
+can be picked too. `scripts/39_build_chirps_v3.py` writes
+`backend/app/static_data/rainfall/chirps_dekad_eth.nc` (every CHIRPS v3.0 dekad since 1981, 0.1 mm
+int16). The scheduler adds newer *final* dekads from CHC's Africa GeoTIFFs (about 4 MB each, out a
+few weeks after the month) and, after those, *preliminary* dekads from CHC's global GeoTIFFs (about
+18 MB, out a few days after a dekad ends; not the Africa ones: CHC's first Africa preliminary file
+for 11–20 Dec 2026 held another region's rain under Africa's grid). Each file is downloaded whole
+(streamed to disk, its length checked, deleted after), read with Pillow and cropped to Ethiopia (the
+grid the file declares is checked first), tried up to three times, and averaged in 5 × 5 blocks onto
+the 0.25° grid; the dekads already fetched are kept when a later one fails, a file with rain figures
+for under half of the cells over Ethiopia is refused and tried again an hour later, and a final dekad
+replaces its preliminary one. Every stored dekad carries its CHIRPS version, and dekads stored from
+v2.0 before the move (and IRIDL's own final-dekad file) are dropped and fetched again as v3.0. At most
+once every 12 hours, into `runtime_data/rainfall/`; a file is rewritten only when what it holds
+changes, so the products are not recomputed for nothing.
+A failed download (CHC unreachable) keeps what is there and is tried again an hour
 later: the rainfall thread sleeps until the sooner of the two sources' next checks (12 h for
 dekads, 20 h for months, an hour after a failure), apart from NOAA's 6-hour cycle. On a fresh
 disk (each Render deploy or restart) the record shows the committed dekads until this first

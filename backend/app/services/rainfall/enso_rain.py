@@ -14,7 +14,8 @@ Serves the ENSO & Rainfall tab:
   ENSO x IOD combination (both oceans together), with the totals of each.
 
 Data: backend/app/static_data/rainfall/chirps_seasonal_eth.nc, built by
-scripts/34_build_chirps_seasonal.py from CHIRPS v2.0 at 0.25 degree.
+scripts/39_build_chirps_v3.py from CHIRPS v3.0 at 0.25 degree (each season
+the sum of its months, each month the sum of its three dekads).
 ENSO phases come from app.services.ocean.enso_events (NOAA ONI); IOD
 phases from the season-mean DMI in the ocean-index cache (ERSSTv5, 1982 on):
 positive >= +0.4, negative <= -0.4 °C, the same threshold as the monitor.
@@ -41,7 +42,7 @@ SEASON_LABELS = {"belg": "Belg (FMAM)", "kiremt": "Kiremt (JJAS)", "ond": "Bega 
 PHASES = ("El Niño", "Neutral", "La Niña")
 IOD_PHASES = ("Positive", "Neutral", "Negative")
 STRENGTH_ORDER = ["weak", "moderate", "strong", "very strong"]
-SOURCE = "CHIRPS v2.0 (UCSB Climate Hazards Center), 0.25°; normal and terciles from 1991–2020"
+SOURCE = "CHIRPS v3.0 (UCSB Climate Hazards Center), 0.25°; normal and terciles from 1991–2020"
 
 _lock = threading.Lock()
 
@@ -72,7 +73,7 @@ def _load() -> dict:
     import netCDF4
 
     if not DATA_PATH.exists():
-        raise RainfallUnavailable("The CHIRPS seasonal rainfall file is missing; run scripts/34_build_chirps_seasonal.py.")
+        raise RainfallUnavailable("The CHIRPS seasonal rainfall file is missing; run scripts/39_build_chirps_v3.py.")
     # xarray's HDF5 lock too, so this never overlaps an xarray netCDF read in
     # another thread (SST maps, NMME).
     from xarray.backends.locks import HDF5_LOCK

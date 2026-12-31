@@ -1,4 +1,4 @@
-import io
+import json
 from datetime import datetime, timedelta, timezone
 
 import netCDF4
@@ -58,86 +58,92 @@ def test_real_spi_and_payloads():
         dr.spi_point(3, 30.0, 40.0)
 
 
-def _iridl_nc(path, months, lat, lon, p):
-    """A file shaped like IRIDL's download (T months since 1960 at mid-month, Y descending)."""
-    with netCDF4.Dataset(path, "w") as ds:
-        ds.createDimension("T", len(months))
-        ds.createDimension("Y", len(lat))
-        ds.createDimension("X", len(lon))
-        ds.createVariable("T", "f4", ("T",))[:] = np.asarray(months) + 0.5
-        ds.createVariable("Y", "f4", ("Y",))[:] = lat[::-1]
-        ds.createVariable("X", "f4", ("X",))[:] = lon
-        ds.createVariable("precipitation", "f4", ("T", "Y", "X"))[:] = p[:, ::-1, :]
-
-
-def test_recent_months_are_appended(tmp_path, monkeypatch):
-    full = dr._read_nc(dr.DATA_PATH)
-    cut = len(full["months"]) - 4
-    # A committed file that ends 4 months early ...
+def _truncated_static(tmp_path, cut):
+    """A committed monthly file that ends early, at month index cut."""
     static = tmp_path / "monthly.nc"
     with netCDF4.Dataset(dr.DATA_PATH) as src, netCDF4.Dataset(static, "w") as dst:
+        dst.setncatts({k: src.getncattr(k) for k in src.ncattrs()})
         for name, dim in src.dimensions.items():
             dst.createDimension(name, cut if name == "time" else len(dim))
         for name, var in src.variables.items():
             out = dst.createVariable(name, var.datatype, var.dimensions, fill_value=getattr(var, "_FillValue", None))
             out.setncatts({k: var.getncattr(k) for k in var.ncattrs() if k != "_FillValue"})
             out[:] = var[:cut] if "time" in var.dimensions else var[:]
-    # ... and a recent download that overlaps it by 2 months.
-    recent = tmp_path / "recent.nc"
-    _iridl_nc(recent, full["months"][cut - 2 :], full["lat"], full["lon"], full["p"][cut - 2 :])
+    return static
+
+
+def test_recent_months_are_appended(tmp_path, monkeypatch):
+    full = dr._read_nc(dr.DATA_PATH)
+    assert full["version"] == "3.0"
+    cut = len(full["months"]) - 4
+    static = _truncated_static(tmp_path, cut)
     monkeypatch.setattr(dr, "DATA_PATH", static)
-    monkeypatch.setattr(dr, "RECENT_PATH", recent)
+    monkeypatch.setattr(dr, "RAIN_DATA_DIR", tmp_path / "rain")
+    monkeypatch.setattr(dr, "RECENT_PATH", tmp_path / "rain" / "recent.nc")
+    # A recent file that overlaps the committed one by 2 months.
+    dr._write_recent(list(full["months"][cut - 2 :]), full["p"][cut - 2 :], dr._read_nc(static, coords_only=True))
     dr._state.clear()
     try:
         d = dr._data()
         assert len(d["months"]) == len(full["months"]) and d["static_last"] == full["months"][cut - 1]
         assert np.allclose(np.nan_to_num(d["p"]), np.nan_to_num(full["p"]), atol=0.06)
         assert dr.spi_map(1)["live_from"] == dr.month_str(int(full["months"][cut]))
+
+        # A recent file from before the move to v3.0 is left out.
+        with netCDF4.Dataset(dr.RECENT_PATH, "a") as ds:
+            ds.chirps_version = "2.0"
+        dr._state.clear()
+        assert len(dr._data()["months"]) == cut
     finally:
         dr._state.clear()
 
 
-def test_update_recent(tmp_path, monkeypatch):
+def test_update_recent_sums_the_final_dekads(tmp_path, monkeypatch):
+    from app.services.rainfall import season_progress as sp
+
     full = dr._read_nc(dr.DATA_PATH)
     last = int(full["months"][-1])
-    body = tmp_path / "body.nc"
-    _iridl_nc(body, [last - 1, last, last + 1], full["lat"], full["lon"], np.ones((3, full["lat"].size, full["lon"].size)))
+    shape = (full["lat"].size, full["lon"].size)
+    # The dekad record: the committed months' dekads plus final dekads for two
+    # more months and one dekad of a third.
+    dek = np.arange(3 * (last - 2), 3 * (last + 3) + 1)
+    p = np.stack([np.full(shape, float(t % 7)) for t in dek])
+    rec = {"dek": dek, "p": p, "lat": full["lat"], "lon": full["lon"]}
     calls = []
 
-    class Resp(io.BytesIO):
-        def __enter__(self):
-            return self
+    def final_record():
+        calls.append(1)
+        return rec
 
-        def __exit__(self, *a):
-            return False
-
-    def fake_urlopen(req, timeout=0):
-        calls.append(req.full_url)
-        return Resp(body.read_bytes())
-
+    monkeypatch.setattr(sp, "final_record", final_record)
     monkeypatch.setattr(dr, "RAIN_DATA_DIR", tmp_path / "rain")
     monkeypatch.setattr(dr, "RECENT_PATH", tmp_path / "rain" / "recent.nc")
     monkeypatch.setattr(dr, "STATUS_PATH", tmp_path / "rain" / "status.json")
-    monkeypatch.setattr(dr.urllib.request, "urlopen", fake_urlopen)
     now = datetime(1960 + (last + 3) // 12, (last + 3) % 12 + 1, 20, tzinfo=timezone.utc)
+    # A status the v2.0 code wrote a moment ago (no chirps_version) does not hold the update back.
+    dr.STATUS_PATH.parent.mkdir(parents=True)
+    dr.STATUS_PATH.write_text(json.dumps({"last_check": now.isoformat(), "status": "ok", "last_month": "2026-11"}))
     st = dr.update_chirps_recent(now=now)
-    assert st["status"] == "ok" and st["last_month"] == dr.month_str(last + 1) and (tmp_path / "rain" / "recent.nc").exists()
-    assert "RANGEEDGES" in calls[0] and len(calls) == 1
+    assert st["status"] == "ok" and st["last_month"] == dr.month_str(last + 2)
+    r = dr._read_nc(dr.RECENT_PATH)
+    assert list(r["months"]) == [last + 1, last + 2] and r["version"] == "3.0"
+    want = sum(float((3 * (last + 1) + k) % 7) for k in range(3))
+    assert np.allclose(r["p"][0], want)  # a month is the sum of its three final dekads
     assert dr.update_chirps_recent(now=now).get("skipped")  # rate-limited
     assert len(calls) == 1
 
-    def broken(req, timeout=0):
-        raise OSError("IRIDL down")
+    def broken():
+        raise OSError("bad dekad file")
 
-    monkeypatch.setattr(dr.urllib.request, "urlopen", broken)
+    monkeypatch.setattr(sp, "final_record", broken)
     st = dr.update_chirps_recent(force=True, now=now)
-    assert st["status"] == "error" and "IRIDL down" in st["error"]
-    assert (tmp_path / "rain" / "recent.nc").exists()  # the good file is kept
+    assert st["status"] == "error" and "bad dekad file" in st["error"]
+    assert dr.RECENT_PATH.exists()  # the good file is kept
 
     # After an error the next try is an hour away, not CHECK_EVERY.
     assert dr.update_status()["next_check"] == (now + dr.RETRY_AFTER_ERROR).isoformat(timespec="seconds")
     assert dr.update_chirps_recent(now=now + timedelta(minutes=30)).get("skipped")
-    monkeypatch.setattr(dr.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(sp, "final_record", final_record)
     st = dr.update_chirps_recent(now=now + timedelta(minutes=61))
     assert st["status"] == "ok" and st["error"] is None and len(calls) == 2
     assert dr.update_status()["next_check"] == (now + timedelta(minutes=61) + dr.CHECK_EVERY).isoformat(timespec="seconds")

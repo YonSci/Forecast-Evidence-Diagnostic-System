@@ -100,6 +100,17 @@ def _cond(counts: np.ndarray, n: np.ndarray) -> np.ndarray:
     return (counts + PRIOR_YEARS / 3.0) / (n + PRIOR_YEARS)
 
 
+def _hit(p: np.ndarray, obs: np.ndarray) -> np.ndarray:
+    """How much of a hit the most likely category is: 1 if it is the observed
+    one, 0 if not, and on a tie between k categories 1/k if the observed one
+    is among them (the pages name every tied category, so the score does too,
+    rather than letting a tie fall to the first). p is (3, ...), obs -1/0/1;
+    NaN scores 0."""
+    top = p >= p.max(axis=0) - 1e-9
+    seen = np.stack([obs == c for c in CATS])
+    return (top & seen).sum(axis=0) / top.sum(axis=0)
+
+
 def _rps(p: np.ndarray, obs: np.ndarray) -> np.ndarray:
     """Ranked probability score for 3 ordered categories; p is (3, ...),
     obs holds -1/0/1 (NaN where missing)."""
@@ -175,8 +186,7 @@ def build(season: str, driver: str = "enso") -> dict:
         rps_clim += np.where(ok, _rps(np.broadcast_to(clim_p, p.shape), obs), 0.0)
         n_scored += ok
         if phase in drv["active"]:
-            best = np.argmax(p, axis=0) - 1
-            hits += np.where(ok, best == obs, False)
+            hits += np.where(ok, _hit(p, obs), 0.0)
             n_hit += ok
         # Ethiopia average, same method on the area-mean series.
         e_obs = _tercile(float(s["eth_tot"][idx[t]]), s["eth_t1"], s["eth_t2"])
@@ -197,7 +207,7 @@ def build(season: str, driver: str = "enso") -> dict:
             r_f += float(_rps(p[:, None], obs[None])[0])
             r_c += float(_rps(np.array([1 / 3, 1 / 3, 1 / 3])[:, None], obs[None])[0])
             if phase in drv["active"]:
-                h += float(int(np.argmax(p)) - 1 == e_obs)
+                h += float(_hit(p, obs))
                 n_h += 1
         eth_skill = {
             "rpss": round(1 - r_f / r_c, 2),

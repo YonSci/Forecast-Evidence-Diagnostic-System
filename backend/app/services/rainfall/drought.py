@@ -15,9 +15,12 @@ Where the 1991-2020 mean total over the window is under MIN_MM_PER_MONTH
 per month (the dry season), the SPI is left blank: a few millimetres more
 or less there says nothing about drought.
 
-Data: backend/app/static_data/rainfall/chirps_monthly_eth.nc (built by
-scripts/34_build_chirps_seasonal.py), plus newer months fetched from the
-IRI Data Library by update_chirps_recent() into the runtime data folder.
+Data: CHIRPS v3.0. backend/app/static_data/rainfall/chirps_monthly_eth.nc
+(scripts/39_build_chirps_v3.py: each month the sum of its three dekads),
+plus newer months added by update_chirps_recent() into the runtime data
+folder, each the sum of its three final dekads once all are out
+(season_progress fetches those from CHC). CHIRPS v2.0, which the record was
+in until it ended after December 2026, is no longer used.
 """
 from __future__ import annotations
 
@@ -25,8 +28,6 @@ import json
 import logging
 import os
 import threading
-import urllib.parse
-import urllib.request
 import warnings
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -52,16 +53,12 @@ SPI_CLIP = 3.5
 MIN_ASSESSED_PCT = 10.0
 WIDESPREAD_PCT = 30.0
 CHECK_EVERY = timedelta(hours=20)
-# A failed download (network, IRIDL or CHC down) is tried again this soon,
+# A failed update (a bad dekad file) is tried again this soon,
 # not after the full CHECK_EVERY.
 RETRY_AFTER_ERROR = timedelta(hours=1)
 
-SOURCE = "CHIRPS v2.0 monthly (UCSB Climate Hazards Center), 0.25°; SPI against 1991–2020"
-BOX = {"lon": (33.0, 48.5), "lat": (3.0, 15.5)}
-IRIDL_BASE = (
-    "https://iridl.ldeo.columbia.edu/SOURCES/.UCSB/.CHIRPS/.v2p0/.monthly/.global/.precipitation/"
-    f"X/{BOX['lon'][0]}/{BOX['lon'][1]}/RANGEEDGES/Y/{BOX['lat'][0]}/{BOX['lat'][1]}/RANGEEDGES/"
-)
+SOURCE = "CHIRPS v3.0 monthly (UCSB Climate Hazards Center), 0.25°; SPI against 1991–2020"
+CHIRPS_VERSION = "3.0"
 _MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
@@ -84,8 +81,8 @@ def month_index(s: str) -> int:
 
 
 def _read_nc(path: Path, coords_only: bool = False) -> dict:
-    """A monthly file as {"months", "lat", "lon", "p"} (+ "mask" for the
-    committed one); with coords_only, without "p"."""
+    """A monthly file as {"months", "lat", "lon", "mask", "version"} (+ "p"
+    unless coords_only); "version" is the CHIRPS version the file declares."""
     import netCDF4
     from xarray.backends.locks import HDF5_LOCK
 
@@ -96,29 +93,27 @@ def _read_nc(path: Path, coords_only: bool = False) -> dict:
             v = ds[name][:]
             return np.ma.filled(v.astype("float64"), np.nan) if np.ma.isMaskedArray(v) else np.asarray(v, dtype="float64")
 
-        if "precip" in ds.variables:  # our compact file
-            out = {"months": arr("time").astype(int), "lat": arr("lat"), "lon": arr("lon"), "mask": arr("ethiopia") > 0}
-            if not coords_only:
-                out["p"] = ncread.unpack(ds["precip"], "float64")
-            return out
-        # IRIDL's own netCDF (the recent-months download)
-        t = np.floor(arr("T")).astype(int)
-        lat = arr("Y")
-        order = np.argsort(lat)
-        out = {"months": t, "lat": lat[order], "lon": arr("X")}
+        if "precip" not in ds.variables:
+            raise ValueError(f"{path.name} is not one of our monthly files")
+        out = {"months": arr("time").astype(int), "lat": arr("lat"), "lon": arr("lon"), "mask": arr("ethiopia") > 0,
+               "version": str(getattr(ds, "chirps_version", "2.0"))}
         if not coords_only:
-            out["p"] = arr("precipitation")[:, order, :]
+            out["p"] = ncread.unpack(ds["precip"], "float64")
         return out
 
 
 def _load() -> dict:
     if not DATA_PATH.exists():
-        raise DroughtUnavailable("The CHIRPS monthly rainfall file is missing; run scripts/34_build_chirps_seasonal.py.")
+        raise DroughtUnavailable("The CHIRPS monthly rainfall file is missing; run scripts/39_build_chirps_v3.py.")
     d = _read_nc(DATA_PATH)
+    if d["version"] != CHIRPS_VERSION:
+        raise DroughtUnavailable("The committed monthly file is not CHIRPS v3.0; run scripts/39_build_chirps_v3.py.")
     months, p = d["months"], d["p"]
     if RECENT_PATH.exists():
         try:
             r = _read_nc(RECENT_PATH)
+            if r["version"] != CHIRPS_VERSION:  # a v2.0 file from before the move to v3.0
+                raise ValueError(f"CHIRPS v{r['version']}, not v{CHIRPS_VERSION}")
             same_grid = (
                 r["lat"].shape == d["lat"].shape and r["lon"].shape == d["lon"].shape
                 and np.allclose(r["lat"], d["lat"], atol=1e-3) and np.allclose(r["lon"], d["lon"], atol=1e-3)
@@ -471,13 +466,6 @@ def _write_status(**fields) -> None:
     STATUS_PATH.write_text(json.dumps(st), encoding="utf-8")
 
 
-def recent_url(first: int, last: int) -> str:
-    def lbl(m: int) -> str:
-        return urllib.parse.quote(f"({_MONTH_ABBR[m % 12]} {1960 + m // 12})")
-
-    return IRIDL_BASE + f"T/{lbl(first)}/{lbl(last)}/RANGEEDGES/X/0.25/boxAverage/Y/0.25/boxAverage/data.nc"
-
-
 def next_check(st: dict, every: timedelta) -> datetime | None:
     """When an updater with status `st` will next fetch: `every` after its
     last check, or RETRY_AFTER_ERROR after a failed one."""
@@ -495,42 +483,65 @@ def update_status() -> dict:
     return {**st, "next_check": due.isoformat(timespec="seconds") if due else None}
 
 
+def _write_recent(months: list[int], p: np.ndarray, static: dict) -> None:
+    import netCDF4
+    from xarray.backends.locks import HDF5_LOCK
+
+    RAIN_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = RECENT_PATH.with_suffix(".part")
+    with HDF5_LOCK, netCDF4.Dataset(tmp, "w") as ds:
+        ds.createDimension("time", len(months))
+        ds.createDimension("lat", static["lat"].size)
+        ds.createDimension("lon", static["lon"].size)
+        ds.createVariable("time", "i4", ("time",))[:] = np.asarray(months, dtype="int32")
+        ds.createVariable("lat", "f8", ("lat",))[:] = static["lat"]
+        ds.createVariable("lon", "f8", ("lon",))[:] = static["lon"]
+        ds.createVariable("ethiopia", "i1", ("lat", "lon"))[:] = static["mask"].astype("int8")
+        v = ds.createVariable("precip", "f4", ("time", "lat", "lon"), zlib=True, fill_value=np.float32(np.nan))
+        v.units = "mm/month"
+        v[:] = p.astype("float32")
+        ds.chirps_version = CHIRPS_VERSION
+        ds.source = "CHIRPS v3.0: each month the sum of its three final dekads (UCSB Climate Hazards Center), 0.25 deg"
+    tmp.replace(RECENT_PATH)
+
+
 def update_chirps_recent(force: bool = False, now: datetime | None = None) -> dict:
-    """Fetch the CHIRPS months after the committed file from IRIDL (one
-    small request, ~40 kB), at most once every CHECK_EVERY (an hour after a
-    failed attempt). Never raises."""
+    """Add the months after the committed file whose three dekads are all
+    final (from the dekad record, so nothing is downloaded here), at most once
+    every CHECK_EVERY (an hour after a failed attempt). Never raises."""
+    from app.services.rainfall import season_progress as sp
+
     now = now or datetime.now(timezone.utc)
     st = _read_status()
     due = next_check(st, CHECK_EVERY)
-    if not force and due is not None and now < due:
+    # A status from before the move to v3.0 does not count (its months are ignored now).
+    if not force and st.get("chirps_version") == CHIRPS_VERSION and due is not None and now < due:
         return {**st, "skipped": True}
     try:
         static = _read_nc(DATA_PATH, coords_only=True)
         first = int(static["months"][-1]) + 1
-        current = (now.year - 1960) * 12 + now.month - 1
-        if first >= current:  # nothing after the committed file can be out yet
-            _write_status(last_check=now.isoformat(timespec="seconds"), status="up to date", last_month=month_str(first - 1), error=None)
-            return _read_status()
-        # Start two months back, inside the committed file, so the range is
-        # never empty (IRIDL errors on a range with no data yet).
-        url = recent_url(first - 2, current)
-        req = urllib.request.Request(url, headers={"User-Agent": "forecast-evidence-dashboard/1.0 (CHIRPS monthly)"})
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            body = resp.read()
-        RAIN_DATA_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = RECENT_PATH.with_suffix(".part")
-        tmp.write_bytes(body)
-        got = _read_nc(tmp)  # validate before replacing
-        if got["p"].shape[1:] != (static["lat"].size, static["lon"].size):
-            raise ValueError(f"unexpected grid {got['p'].shape}")
-        last = int(got["months"].max()) if got["months"].size else first - 1
-        prev = _read_nc(RECENT_PATH, coords_only=True)["months"].max() if RECENT_PATH.exists() else first - 1
-        if last > prev or force:
-            tmp.replace(RECENT_PATH)
+        d = sp.final_record()
+        if not (d["lat"].shape == static["lat"].shape and d["lon"].shape == static["lon"].shape
+                and np.allclose(d["lat"], static["lat"], atol=1e-3) and np.allclose(d["lon"], static["lon"], atol=1e-3)):
+            raise ValueError("the dekad grid differs from the monthly file")
+        pos = {int(t): n for n, t in enumerate(d["dek"])}
+        months, totals = [], []
+        m = first
+        while all(3 * m + k in pos for k in range(3)):  # dekad count = 3 * month count + dekad
+            totals.append(sum(d["p"][pos[3 * m + k]].astype("float64") for k in range(3)))
+            months.append(m)
+            m += 1
+        if months:
+            prev = _read_nc(RECENT_PATH, coords_only=True) if RECENT_PATH.exists() else None
+            if force or prev is None or prev["version"] != CHIRPS_VERSION or list(prev["months"]) != months:
+                _write_recent(months, np.stack(totals), static)
         else:
-            tmp.unlink(missing_ok=True)
-        _write_status(last_check=now.isoformat(timespec="seconds"), status="ok", last_month=month_str(max(last, int(prev))), error=None)
-    except Exception as exc:  # network / IRIDL hiccups: keep what we have
+            RECENT_PATH.unlink(missing_ok=True)
+        _write_status(last_check=now.isoformat(timespec="seconds"), status="ok",
+                      last_month=month_str(months[-1] if months else first - 1), error=None,
+                      chirps_version=CHIRPS_VERSION)
+    except Exception as exc:  # a bad dekad file: keep what we have
         log.warning("CHIRPS recent-months update failed: %s", exc)
-        _write_status(last_check=now.isoformat(timespec="seconds"), status="error", error=str(exc)[:300])
+        _write_status(last_check=now.isoformat(timespec="seconds"), status="error", error=str(exc)[:300],
+                      chirps_version=CHIRPS_VERSION)
     return _read_status()

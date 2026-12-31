@@ -436,7 +436,6 @@ export function SeasonProgress() {
             <p className="hint">{m.relLoading}</p>
           ))}
 
-          {p.v3_from_dekad && p.v3_vs_v2 && <Callout tone="warn" title={m.v3Title}>{m.v3Note(dekadText(p.v3_from_dekad), p.v3_vs_v2)}</Callout>}
           <Callout title={m.readingTitle}>
             {m.reading(<Link to="/dashboard/drought">{m.droughtLink}</Link>, <Link to="/dashboard/enso-outlook">{m.ensoLink}</Link>)}
           </Callout>

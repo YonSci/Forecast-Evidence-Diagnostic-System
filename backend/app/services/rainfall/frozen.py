@@ -170,7 +170,7 @@ def _provenance(season: str, year: int, driver: str, nm: dict, ob: dict, reg: di
             "cells": "each 0.25° cell's seasonal total, classed by that cell's terciles",
         },
         "mask": {
-            "grid": "CHIRPS 0.25°",
+            "grid": "CHIRPS v3.0, 0.25°",
             "rule": f"cells in Ethiopia with a {ob['base']} seasonal normal of at least {enso_rain.MIN_CLIM_MM:g} mm, weighted by cell area",
             "cells": int(np.count_nonzero(s["eth_w"] > 0)),
             "regions": reg.get("boundaries"),

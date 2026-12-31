@@ -272,7 +272,7 @@ export function DroughtMonitor() {
       )}
 
       <Callout title={t.readingTitle}>{t.reading}</Callout>
-      <p className="hint">{t.source(t.sourceName(m?.source ?? "CHIRPS v2.0"), m?.live_from ? monthLabel(m.live_from) : null)}</p>
+      <p className="hint">{t.source(t.sourceName(m?.source ?? "CHIRPS v3.0"), m?.live_from ? monthLabel(m.live_from) : null)}</p>
     </div>
   );
 }

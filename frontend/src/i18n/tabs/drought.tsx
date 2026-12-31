@@ -13,9 +13,9 @@ const am_ = (t: string) => months(t, "am");
 
 /** The source line the server sends, in Amharic where it is the known one. */
 const AM_SOURCE: Record<string, string> = {
-  "CHIRPS v2.0 monthly (UCSB Climate Hazards Center), 0.25°; SPI against 1991–2020":
-    "CHIRPS v2.0 ወርሃዊ (UCSB Climate Hazards Center)፣ 0.25°፤ SPI ከ1991–2020 ጋር ሲነጻጸር",
-  "CHIRPS v2.0": "CHIRPS v2.0",
+  "CHIRPS v3.0 monthly (UCSB Climate Hazards Center), 0.25°; SPI against 1991–2020":
+    "CHIRPS v3.0 ወርሃዊ (UCSB Climate Hazards Center)፣ 0.25°፤ SPI ከ1991–2020 ጋር ሲነጻጸር",
+  "CHIRPS v3.0": "CHIRPS v3.0",
 };
 
 /** The WMO SPI classes (lib/rainScales SPI_CLASSES names). */

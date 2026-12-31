@@ -272,7 +272,7 @@ export function EnsoRainfall() {
         happened. Use them alongside the NMME forecast on the other tabs and the official outlooks.
       </Callout>
       <p className="hint">
-        Sources: rainfall {c?.source ?? "CHIRPS v2.0"} (data through {c?.last_month ?? "—"}); ENSO phase per season from NOAA CPC&apos;s
+        Sources: rainfall {c?.source ?? "CHIRPS v3.0"} (data through {c?.last_month ?? "—"}); ENSO phase per season from NOAA CPC&apos;s
         ONI (see the Oceanic Drivers tab); IOD phase from the season-mean Dipole Mode Index (ERSSTv5, 1982 on, ±0.4 °C). The Ethiopia
         average is area-weighted over the parts of the country where the season is a rainy one.
       </p>

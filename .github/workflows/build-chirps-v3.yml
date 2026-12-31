@@ -1,0 +1,44 @@
+name: Build CHIRPS v3 rainfall record
+
+# Rebuilds the dekad, monthly and seasonal CHIRPS v3.0 files over Ethiopia
+# with scripts/39_build_chirps_v3.py, reading only Ethiopia's chunks of CHC's
+# yearly global netCDFs (about 70 MB a year, 1981 to date, about 2 hours).
+# Run by hand (Actions > Build CHIRPS v3 rainfall record > Run workflow),
+# e.g. after each season; the files come back as the chirps-v3-files
+# artifact, to be checked and committed by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install numpy==2.2.6 xarray==2025.6.1 netCDF4==1.7.2 h5py==3.16.0 shapely==2.0.6
+      - name: Build
+        env:
+          CHIRPS_PAUSE: "3"
+          PYTHONUNBUFFERED: "1"
+        run: python scripts/39_build_chirps_v3.py
+      - name: Keep the yearly boxes (also when the build stops)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chirps-v3-years
+          path: data/chirps/v3/*.npz
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Keep the built files
+        uses: actions/upload-artifact@v4
+        with:
+          name: chirps-v3-files
+          path: backend/app/static_data/rainfall/chirps_*_eth.nc
+          retention-days: 7

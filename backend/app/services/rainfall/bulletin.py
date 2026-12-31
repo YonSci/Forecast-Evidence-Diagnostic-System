@@ -146,7 +146,6 @@ def _season_section(pcode: str) -> dict:
         "season": ov["season"], "season_label": ov["season_label"], "year": ov["year"],
         "first_dekad": ov["dekads"][0], "through": ov["through"], "reached": ov["reached"], "n_dekads": ov["n_dekads"],
         "prelim_from": ov["prelim_from"], "last_final_dekad": ov["last_final_dekad"], "last_dekad": ov["last_dekad"],
-        "v3_from_dekad": ov.get("v3_from_dekad"),
         "enso": ov["enso"], "name": area["name"],
         "rainy_share_pct": area.get("rainy_share_pct"), "minor": area.get("minor", False),
         "stats": st, "outcomes": out, "end": end,
@@ -292,10 +291,6 @@ def _season_message(s: dict) -> str:
         text += f"; a normal season needs {need:.0f} mm more." if need else "."
     if s["minor"]:
         text += f" {_short(s['season_label'])} is a minor season here ({s['rainy_share_pct']:.0f}% of the area gets its rains)."
-    if s.get("v3_from_dekad"):
-        y, m, k = map(int, s["v3_from_dekad"].split("-"))
-        text += (f" From {sp.dekad_label(sp.dekad_index(y, m, k))} the rainfall is CHIRPS v3.0, as v2.0 has stopped: "
-                 f"{sp.V3_CAUTION}.")
     return text
 
 
@@ -494,8 +489,7 @@ def bulletin(pcode: str = "ET") -> dict:
             {"pcode": r["pcode"], "name": r["name"]} for r in regions._regions()["regions"]
         ],
         "sources": [
-            "CHIRPS v2.0 dekadal and monthly rainfall (UCSB Climate Hazards Center), 0.25°, against 1991–2020"
-            + ("; CHIRPS v3.0 preliminary dekads where v2.0 has none" if s.get("v3_from_dekad") else ""),
+            "CHIRPS v3.0 dekadal and monthly rainfall (UCSB Climate Hazards Center), 0.25°, against 1991–2020",
             "NOAA CPC Oceanic Niño Index and ENSO discussion",
             "NMME ENSO forecasts",
             *(["NOAA PSL Dipole Mode Index (ERSSTv5) and NMME IOD forecasts"] if any(r["driver"] == "iod" for r in outl) else []),

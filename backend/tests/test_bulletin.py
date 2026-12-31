@@ -26,7 +26,6 @@ def test_messages_from_parts():
     assert "the 2nd-driest season in 46 years" in text
     assert "8 ended below normal" in bulletin._outcome_message(s)
     assert "CHIRPS v3.0" not in text
-    assert "From 11–20 Dec 2026 the rainfall is CHIRPS v3.0" in bulletin._season_message({**s, "v3_from_dekad": "2026-12-2"})
     assert bulletin._headline(s, {"half_anom": 2.0}) == "Kiremt 2015 ended: below normal (60% of normal), rains started late"
     o = {
         "shares_pct": {"early": 5, "normal": 40, "late": 30, "late_waiting": 0, "failed": 10, "pending": 0, "waiting": 0},

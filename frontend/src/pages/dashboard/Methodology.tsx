@@ -55,6 +55,31 @@ export function Methodology() {
           narrower window within the Kiremt/JJAS season.
         </p>
 
+        <h3>Observed rainfall (CHIRPS v3.0)</h3>
+        <p>
+          Every rainfall product (Season so far, onset, dry spells, drought index, ENSO &amp; rainfall, the outlooks and
+          their track record) uses CHIRPS v3.0 from the UCSB Climate Hazards Center. CHC&apos;s 0.05&deg; dekads (10-day
+          totals) are averaged in 5&nbsp;&times;&nbsp;5 blocks onto 0.25&deg; cells; a month is the sum of its three
+          dekads and a season the sum of its months, so all of them share one grid and one Ethiopia mask. Normals and
+          terciles are from 1991&ndash;2020.
+        </p>
+        <dl className="def-list">
+          <dt>Record</dt>
+          <dd>1981 to the latest final dekad, from CHC&apos;s yearly global dekad files</dd>
+          <dt>Final dekads</dt>
+          <dd>CHC&apos;s Africa files, out a few weeks after the month ends</dd>
+          <dt>Preliminary dekads</dt>
+          <dd>CHC&apos;s global preliminary files, out a few days after the dekad ends, and replaced by the final ones</dd>
+        </dl>
+        <p>
+          <b>The move from CHIRPS v2.0:</b> until 31 December 2026 the record was CHIRPS v2.0, which CHC ended after
+          December 2026. The whole record, with its normals and terciles, moved to v3.0 then, so no v3.0 dekad is set
+          against a v2.0 normal. Over Ethiopia in 1991–2020, v3.0 is wetter than v2.0 in every season: Belg 278 against
+          248 mm (+12%), Kiremt 515 against 437 mm (+18%), OND 146 against 128 mm (+15%). The years rise and fall together
+          (correlation 0.97–0.99), so anomalies and terciles shift far less than totals, but totals, normals and skill
+          scores differ from those shown before the move.
+        </p>
+
         <h3>Atmospheric diagnostics</h3>
         <p>Two complementary streams feed the atmospheric rows of the Evidence matrix:</p>
         <ul>

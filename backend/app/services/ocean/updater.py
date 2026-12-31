@@ -514,15 +514,15 @@ def update_rainfall() -> float | None:
     from app.services.rainfall import drought, dry_spells, onset, season_end, season_progress
 
     try:
-        # CHIRPS months after the committed file, for the Drought monitor
-        # (~40 kB from IRIDL).
-        drought.update_chirps_recent()
-        drought.prewarm()  # recompute now if a new month came in
-        # CHIRPS dekads after the committed file, for the Season so far tab:
-        # final ones from IRIDL, preliminary ones from CHC (~20 s each, only
-        # when a new dekad is out).
+        # CHIRPS v3.0 dekads after the committed file, for the Season so far
+        # tab: final ones (~4 MB) and preliminary ones (~18 MB) from CHC, only
+        # when a new dekad is out.
         season_progress.update_dekads()
         season_progress.prewarm()
+        # Then the months whose three dekads are all final, for the Drought
+        # monitor (summed from the dekads: nothing to download).
+        drought.update_chirps_recent()
+        drought.prewarm()  # recompute now if a new month came in
         onset.prewarm()
         dry_spells.prewarm()
         season_end.prewarm()

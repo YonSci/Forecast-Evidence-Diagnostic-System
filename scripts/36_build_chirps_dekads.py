@@ -1,4 +1,8 @@
-"""Build the dekadal (10-day) rainfall file behind the Season so far tab.
+"""Superseded: CHIRPS v2.0 ended after December 2026 and the record moved to
+v3.0; scripts/39_build_chirps_v3.py builds all three rainfall files now.
+Kept to show how the v2.0 record was built.
+
+Build the dekadal (10-day) rainfall file behind the Season so far tab.
 
 Downloads CHIRPS v2.0 dekadal rainfall (UCSB, via the IRI Data Library)
 over Ethiopia and its borders (33-48.5 E, 3-15.5 N), averaged on the server

@@ -424,7 +424,7 @@ def season_so_far_csv(
         "Totals are running sums since the season began. Near-normal band: the middle third of 1991–2020 seasons; "
         "record low and high: driest and wettest since 1981 at each dekad; past_* columns: the closest past seasons.",
         "kind: final (CHIRPS final), preliminary (CHIRPS preliminary, revised when the final data come out), or to come.",
-        "Source: CHIRPS v2.0 dekadal rainfall (UCSB Climate Hazards Center), 0.25° area means.",
+        "Source: CHIRPS v3.0 dekadal rainfall (UCSB Climate Hazards Center), 0.25° area means.",
         blank="Blank cells: dekads still to come.",
     )
     code = "point" if lat is not None else (region or "ET")
@@ -811,7 +811,7 @@ def track_record_csv(season: Season = Query("kiremt"), region: str = Query("ET")
         "its IOD odds (calibration refitted without that year), next to the season's observed Nino 3.4 value, DMI and "
         f"IOD phase. Only a handful of seasons, so indicative: ENSO RPSS {se.get('rpss')} ({se.get('hits')} hits in "
         f"{se.get('calls')} calls), IOD RPSS {si.get('rpss')} ({si.get('hits')} hits in {si.get('calls')} calls).",
-        "Source: CHIRPS v2.0 seasonal rainfall; ENSO odds from NOAA's ONI history; NMME forecasts from NOAA CPC.",
+        "Source: CHIRPS v3.0 seasonal rainfall; ENSO odds from NOAA's ONI history; NMME forecasts from NOAA CPC.",
         blank="Blank favoured_* cells: no category reached that chance. Blank nmme_*, enso_nmme_* and iod_* cells: before NMME's archive (2018).",
         page_query=f"?season={season}" + (f"&region={region}" if region != "ET" else ""),
     )
@@ -852,7 +852,7 @@ def track_record_reliability_csv(season: Season = Query("kiremt")) -> Response:
         f"came_low90_pct, came_high90_pct: a 90% range from resampling whole seasons ({nt['draws']} times), as the "
         f"areas in one season share its rain; widened to at least the Wilson range for that many seasons where fewer "
         f"than {nt['few_seasons']} seasons, or all hits or all misses, are in the row.",
-        "Source: CHIRPS v2.0 seasonal rainfall; ENSO odds from NOAA's ONI history.",
+        "Source: CHIRPS v3.0 seasonal rainfall; ENSO odds from NOAA's ONI history.",
         blank=f"Blank cells: no chances of that size, or (ranges) under {nt['min_seasons']} seasons.",
         page_query=f"?season={season}",
     )
@@ -883,7 +883,7 @@ def season_end_reliability_csv(season: Season = Query("kiremt")) -> Response:
         f"came_low90_pct, came_high90_pct: a 90% range from resampling whole seasons ({nt['draws']} times), as the "
         f"areas and dekads of one season share its rain; widened to at least the Wilson range for that many seasons where "
         f"fewer than {nt['few_seasons']} seasons, or all hits or all misses, are in the row.",
-        "Source: CHIRPS v2.0 dekadal rainfall; ENSO phases from NOAA's ONI.",
+        "Source: CHIRPS v3.0 dekadal rainfall; ENSO phases from NOAA's ONI.",
         blank=f"Blank cells: no chances of that size, or (ranges) under {nt['min_seasons']} seasons.",
         page_query=f"?season={season}",
     )
@@ -922,7 +922,7 @@ def frozen_outlooks_csv() -> Response:
         "map_rpss (Ethiopia rows): the chance map's skill over every rainy-season cell, area-weighted.",
         f"So far: {sm['frozen']} frozen, {sm['scored']} scored. Next to be frozen: {nxt['season_label']} {nxt['year']} "
         f"on {nxt['issued']}.",
-        "Source: CHIRPS v2.0 seasonal rainfall; NMME forecasts from NOAA CPC.",
+        "Source: CHIRPS v3.0 seasonal rainfall; NMME forecasts from NOAA CPC.",
         blank="Blank observed, favoured_came and rpss cells: the season is not in yet (or no category was favoured).",
     )
     return csvout.response(csvout.to_csv(notes, cols, rows), "frozen-outlooks.csv")
@@ -965,8 +965,14 @@ def alerts_csv(region: str | None = Query(None), kinds: str | None = Query(None)
     """The alerts, newest first."""
     f = alert_routes.alert_list(region=region, kinds=kinds)
     cols = ["date", "area", "category", "kind", "title", "summary", "link", "id"]
+
+    def link(s: str) -> str:
+        # No "#section": the file must read with pd.read_csv(..., comment="#").
+        s = s.split("#")[0]
+        return s if s.startswith("http") else SITE_URL + s
+
     rows = [[e["date"], e.get("area"), e.get("category"), e["kind"], e["title"], e.get("summary"),
-             e["link"] if e["link"].startswith("http") else SITE_URL + e["link"], e["id"]] for e in f["entries"]]
+             link(e["link"]), e["id"]] for e in f["entries"]]
     notes = _notes(
         "alerts",
         f"{f['name']}: every alert, newest first, each dated when it could first be known (UTC).",

@@ -267,7 +267,7 @@ export function Home() {
               <li>NOAA CPC (ONI, Niño 3.4, ENSO alerts)</li>
               <li>NOAA OISST v2.1</li>
               <li>CPC NMME</li>
-              <li>CHIRPS v2.0 (UCSB Climate Hazards Center)</li>
+              <li>CHIRPS v3.0 (UCSB Climate Hazards Center)</li>
             </ul>
           </div>
           <div>

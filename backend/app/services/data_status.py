@@ -173,7 +173,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
     checks = _read_checks()
     out = []
 
-    # Rainfall dekads (CHIRPS final from IRIDL, preliminary from CHC)
+    # Rainfall dekads (CHIRPS v3.0, final and preliminary from CHC)
     st = sp.update_status()
     try:
         d = sp._data()
@@ -182,8 +182,6 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         latest = sp.dekad_label(last)
         detail = (f"preliminary from {sp.dekad_label(prelim)}; final to {sp.dekad_label(prelim - 1)}" if prelim
                   else "final")
-        if d.get("v3_from"):
-            detail += f"; CHIRPS v3.0 from {sp.dekad_label(d['v3_from'])}, as v2.0 has stopped"
         nxt = last + 1
         exp = sp.dekad_start(nxt + 1) - timedelta(days=1) + timedelta(days=dec.CHIRPS_LATENCY_DAYS)
         what, from_seed = f"Rainfall for {sp.dekad_label(nxt)}", last <= d["static_last"]
@@ -192,15 +190,14 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         from_seed = True
     out.append(_entry(
         "rain_dekads", "Rainfall by dekad",
-        "CHIRPS v2.0 (UCSB Climate Hazards Center): final via IRI Data Library, preliminary via CHC; "
-        "CHIRPS v3.0 preliminary for dekads v2.0 no longer has (v2.0 ends after December 2026)",
+        "CHIRPS v3.0 (UCSB Climate Hazards Center): final and preliminary dekads from CHC",
         ["Decisions", "Season so far", "Season onset", "Dry spells", "Regions", "Alerts", "Bulletin", "Policy brief"],
         latest=latest, latest_detail=detail, from_seed=from_seed, last_check=st.get("last_check"),
         next_check=st.get("next_check"), error=st.get("error") if st.get("status") == "error" else None,
         expected_what=what, expected=exp, today=today, auto=auto,
     ))
 
-    # Rainfall months (CHIRPS final, IRIDL) -> SPI
+    # Rainfall months (sums of final CHIRPS v3.0 dekads) -> SPI
     st = drought.update_status()
     try:
         m = drought._data()
@@ -211,7 +208,7 @@ def report(today: date | None = None, scheduler_next: str | None = None) -> dict
         latest = what = exp = None
         from_seed = True
     out.append(_entry(
-        "rain_months", "Rainfall by month (drought index)", "CHIRPS v2.0 final monthly, via IRI Data Library",
+        "rain_months", "Rainfall by month (drought index)", "CHIRPS v3.0: each month the sum of its three final dekads",
         ["Drought monitor", "Regions", "Decisions", "Bulletin", "Policy brief"],
         latest=latest, from_seed=from_seed, last_check=st.get("last_check"), next_check=st.get("next_check"),
         error=st.get("error") if st.get("status") == "error" else None,

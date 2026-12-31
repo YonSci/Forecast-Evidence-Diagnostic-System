@@ -19,10 +19,6 @@ def test_dekad_helpers():
     assert sp.dekad_start(sp.dekad_index(2026, 3, 2)) == date(2026, 3, 11)
     assert sp.season_len("ond") == 9 and sp.season_len("kiremt") == 12
     assert sp.season_start("kiremt", 2026) == sp.dekad_index(2026, 6, 1)
-    # The IRIDL range covers exactly the dekads asked for (T in days since 1960).
-    url = sp.final_url(sp.dekad_index(2026, 10, 1), sp.dekad_index(2026, 10, 3))
-    a = (date(2026, 10, 1) - date(1960, 1, 1)).days
-    assert f"T/{a}/{a + 30}/RANGEEDGES" in url
 
 
 def test_block_mean_lines_up_with_the_quarter_degree_grid():
@@ -93,7 +89,7 @@ def test_overview_and_series():
     k = sp.overview("kiremt", 2015)  # El Niño: a very dry Kiremt
     e = k["ethiopia"]["stats"]
     assert k["reached"] == 12 and e["complete"] and e["category"] == -1 and e["pct_of_normal"] < 90
-    assert e["rank_driest"] <= 5 and k["outcomes"] is None
+    assert e["rank_driest"] <= 6 and k["outcomes"] is None  # 6th driest of 46 on CHIRPS v3.0
 
     s = sp.series("kiremt", 2015)
     assert s["place"]["kind"] == "ethiopia" and len(s["normal"]) == 12 == len(s["this_year"])
@@ -120,18 +116,6 @@ def test_overview_and_series():
     assert oc["n"] == sum(oc["ended"].values()) and 5 <= oc["n"] <= 30
 
 
-def _iridl_dekads(path, dek, lat, lon, p):
-    """Shaped like IRIDL's dekad download: T in days since 1960 at the dekad centre, Y descending."""
-    with netCDF4.Dataset(path, "w") as ds:
-        ds.createDimension("T", len(dek))
-        ds.createDimension("Y", len(lat))
-        ds.createDimension("X", len(lon))
-        ds.createVariable("T", "f4", ("T",))[:] = [(sp.dekad_start(int(d)) - date(1960, 1, 1)).days + 5 for d in dek]
-        ds.createVariable("Y", "f4", ("Y",))[:] = lat[::-1]
-        ds.createVariable("X", "f4", ("X",))[:] = lon
-        ds.createVariable("prcp", "f4", ("T", "Y", "X"))[:] = p[:, ::-1, :]
-
-
 def test_update_adds_final_then_preliminary_dekads(tmp_path, monkeypatch):
     full = sp._read_nc(sp.DATA_PATH)
     cut = len(full["dek"]) - 6
@@ -148,49 +132,30 @@ def test_update_adds_final_then_preliminary_dekads(tmp_path, monkeypatch):
     monkeypatch.setattr(sp, "FINAL_PATH", tmp_path / "final.nc")
     monkeypatch.setattr(sp, "PRELIM_PATH", tmp_path / "prelim.nc")
     monkeypatch.setattr(sp, "STATUS_PATH", tmp_path / "status.json")
+    monkeypatch.setattr(sp, "_sleep", lambda s: None)
     sp._state.clear()
 
     last_static = int(full["dek"][cut - 1])
-    final_dek = full["dek"][cut - 2 : cut + 3]  # overlaps the committed file by 2, adds 3
-    iridl = tmp_path / "iridl.nc"
-    _iridl_dekads(iridl, final_dek, full["lat"], full["lon"], full["p"][cut - 2 : cut + 3])
+    first = int(full["dek"][0])
+    final_asked, prelim_asked = [], []
 
-    class Resp:
-        def __init__(self, body):
-            self.body = body
+    def fake_final(i, lat, lon):  # 3 final dekads out after the committed file, then none
+        final_asked.append(i)
+        return full["p"][i - first] if i <= last_static + 3 else None
 
-        def read(self):
-            return self.body
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    urls = []
-
-    def fake_urlopen(req, timeout=None):
-        urls.append(req.full_url)
-        return Resp(iridl.read_bytes())
-
-    prelim_asked = []
-
-    def fake_prelim(i, lat, lon):
+    def fake_prelim(i, lat, lon):  # 2 preliminary dekads after those, then none
         prelim_asked.append(i)
-        k = i - int(full["dek"][0])
-        return full["p"][k] + 1.0 if i <= last_static + 5 else None  # 2 prelim dekads out, then none
+        return full["p"][i - first] + 1.0 if i <= last_static + 5 else None
 
-    monkeypatch.setattr(sp.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(sp, "fetch_final", fake_final)
     monkeypatch.setattr(sp, "fetch_prelim", fake_prelim)
-    monkeypatch.setattr(sp, "fetch_prelim_v3", lambda i, lat, lon: None)  # v3.0 has none either
     now = datetime.combine(sp.dekad_start(last_static + 8), datetime.min.time(), tzinfo=timezone.utc)
     st = sp.update_dekads(now=now)
     assert st["status"] == "ok", st
     assert st["last_final_dekad"] == sp.dekad_str(last_static + 3)
     assert st["last_prelim_dekad"] == sp.dekad_str(last_static + 5)
+    assert final_asked == [last_static + 1, last_static + 2, last_static + 3, last_static + 4]
     assert prelim_asked == [last_static + 4, last_static + 5, last_static + 6]
-    assert f"T/{(sp.dekad_start(last_static - 2) - date(1960, 1, 1)).days}/" in urls[0]
 
     d = sp._data()
     assert int(d["dek"][-1]) == last_static + 5 and d["prelim_from"] == last_static + 4
@@ -199,15 +164,15 @@ def test_update_adds_final_then_preliminary_dekads(tmp_path, monkeypatch):
 
     # Within CHECK_EVERY nothing is fetched again.
     assert sp.update_dekads(now=now)["skipped"]
-    assert len(urls) == 1
+    assert len(final_asked) == 4
     # A failing source is recorded, not raised.
-    monkeypatch.setattr(sp.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError("down")))
+    monkeypatch.setattr(sp, "fetch_final", lambda *a: (_ for _ in ()).throw(OSError("down")))
     st = sp.update_dekads(force=True, now=now)
     assert st["status"] == "error" and "down" in st["error"]
     # ... and retried an hour later rather than after CHECK_EVERY.
     assert sp.update_status()["next_check"] == (now + sp.drought.RETRY_AFTER_ERROR).isoformat(timespec="seconds")
     assert sp.update_dekads(now=now + timedelta(minutes=30))["skipped"]
-    monkeypatch.setattr(sp.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(sp, "fetch_final", fake_final)
     st = sp.update_dekads(now=now + timedelta(minutes=61))
-    assert st["status"] == "ok" and st["error"] is None and len(urls) == 2
+    assert st["status"] == "ok" and st["error"] is None and final_asked[-1] == last_static + 4
     sp._state.clear()
