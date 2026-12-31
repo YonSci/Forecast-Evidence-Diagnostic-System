@@ -267,6 +267,18 @@ The scheduler adds newer final dekads from the IRI Data Library and, after those
 downloaded whole (57 MB, streamed to disk and deleted after) and read there — each file tried up
 to three times, and the dekads already fetched kept when a later one fails — then averaged in 5 × 5
 blocks onto the 0.25° grid, at most once every 12 hours, into `runtime_data/rainfall/`.
+CHC ends CHIRPS v2.0 after December 2026. A dekad that v2.0 does not have is taken from the
+CHIRPS v3.0 preliminary global GeoTIFF (about 18 MB, read with Pillow and cropped to Ethiopia;
+the grid the file declares is checked before use) and kept marked as v3.0 in the preliminary
+file. Not the Africa file: CHC's first Africa file for 11–20 Dec 2026 held another region's rain
+under Africa's grid. A file with rain figures for under half of the cells over Ethiopia is
+refused and tried again an hour later, and a stored dekad like that is fetched again. The season-so-far, onset and
+dry-spell pages, the bulletin, Decisions and Methodology & data then say from which dekad the
+rain is v3.0 and that it is set against the v2.0 1991–2020 normal: in the ten 2026 dekads both had
+final (Jul–Aug, late Oct–Nov), v3.0 was 12% wetter than v2.0 over Ethiopia in all (13% drier to
+41% wetter in single dekads; cell patterns correlate 0.88–0.96), so a v3.0 dekad can read wetter
+than it is. Moving the whole record,
+normals and terciles to v3.0 is the next step.
 A failed download (IRIDL or CHC unreachable) keeps what is there and is tried again an hour
 later: the rainfall thread sleeps until the sooner of the two sources' next checks (12 h for
 dekads, 20 h for months, an hour after a failure), apart from NOAA's 6-hour cycle. On a fresh

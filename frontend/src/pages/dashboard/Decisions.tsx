@@ -116,7 +116,7 @@ function ActionCard({ a, stage, onStage }: { a: DecisionAction; stage: ActionSta
 function PriorityTable({ rows, pcode, onPick }: { rows: Priority[]; pcode: string; onPick: (p: string) => void }) {
   const hasPeople = rows.some((r) => r.people_dry != null);
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="Priority areas">
       <table className="regions-table decision-table">
         <thead>
           <tr>

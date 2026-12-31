@@ -144,6 +144,9 @@ const en = {
   thEnd: "End of season",
   notRainyArea: (season: string) => `Not a ${season} rainy area`,
   readingTitle: "Reading the season so far.",
+  v3Title: "Newer rainfall version.",
+  v3Note: (from: string, b: { pct: number; lo: number; hi: number; n: number }) =>
+    `From ${from} the rainfall is CHIRPS v3.0, because v2.0 has stopped. In ${b.n} dekads of 2026 held in both, v3.0 was about ${b.pct}% wetter than v2.0 over Ethiopia (from ${-b.lo}% drier to ${b.hi}% wetter in single dekads), so set against the v2.0 normal it can read wetter than it is.`,
   reading: (drought: ReactNode, enso: ReactNode): ReactNode => (
     <>
       A season&apos;s start says only part of how it ends: compare the spread of outcomes above before drawing conclusions, and remember that a
@@ -321,6 +324,9 @@ const am: Shape<typeof en> = {
   thEnd: "የወቅቱ መጨረሻ",
   notRainyArea: (season) => `የ${season} ዝናብ አካባቢ አይደለም`,
   readingTitle: "ወቅቱን እስካሁን እንዴት ማንበብ እንደሚቻል።",
+  v3Title: "አዲስ የዝናብ መረጃ ስሪት።",
+  v3Note: (from, b) =>
+    `ከ${am_(from)} ጀምሮ ዝናቡ CHIRPS v3.0 ነው፤ v2.0 ስለቆመ። ሁለቱም ባሏቸው የ2026 ${b.n} አሥር ቀናት፣ v3.0 በኢትዮጵያ ላይ ከv2.0 በ${b.pct}% ገደማ የበለጠ ዝናብ አሳይቷል (በነጠላ አሥር ቀናት ከ${-b.lo}% ያነሰ እስከ ${b.hi}% የበለጠ)፤ ስለዚህ ከv2.0 መደበኛ ጋር ሲነጻጸር ከእውነታው በላይ እርጥብ ሊመስል ይችላል።`,
   reading: (drought, enso) => (
     <>
       የአንድ ወቅት አጀማመር የሚያበቃበትን በከፊል ብቻ ይናገራል፦ ድምዳሜ ላይ ከመድረስዎ በፊት ከላይ ያሉትን የውጤቶች ስርጭት ያነጻጽሩ፤ ዝናቡ ዘግይቶ በሚበረታበት ክልል

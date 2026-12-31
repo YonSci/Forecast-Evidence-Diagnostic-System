@@ -197,7 +197,7 @@ def _meta(season: str, year: int, c: dict, K: int) -> dict:
         "wet_normal_mm": WET_NORMAL_MM,
         "spell_dekads": SPELL,
         "base": f"{sp.BASE_YEARS[0]}–{sp.BASE_YEARS[1]}",
-        "source": SOURCE,
+        "source": sp.source_text(SOURCE),
     }
 
 

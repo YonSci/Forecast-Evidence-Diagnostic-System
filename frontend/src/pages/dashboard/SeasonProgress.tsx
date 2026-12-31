@@ -387,7 +387,7 @@ export function SeasonProgress() {
             <h3>{m.allRegions(seasonShort, p.year)}</h3>
             <span className="hint">{m.driestFirst}</span>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label={m.allRegions(seasonShort, p.year)}>
             <table className="regions-table">
               <thead>
                 <tr>
@@ -436,6 +436,7 @@ export function SeasonProgress() {
             <p className="hint">{m.relLoading}</p>
           ))}
 
+          {p.v3_from_dekad && p.v3_vs_v2 && <Callout tone="warn" title={m.v3Title}>{m.v3Note(dekadText(p.v3_from_dekad), p.v3_vs_v2)}</Callout>}
           <Callout title={m.readingTitle}>
             {m.reading(<Link to="/dashboard/drought">{m.droughtLink}</Link>, <Link to="/dashboard/enso-outlook">{m.ensoLink}</Link>)}
           </Callout>

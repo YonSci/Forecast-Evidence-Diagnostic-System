@@ -313,7 +313,7 @@ export function DrySpells() {
             <h3>{m.allRegions(seasonShort, p.year)}</h3>
             <span className="hint">{m.tableHint(complete)}</span>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label={m.allRegions(seasonShort, p.year)}>
             <table className="regions-table">
               <thead>
                 <tr>

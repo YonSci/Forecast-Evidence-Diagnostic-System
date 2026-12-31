@@ -153,7 +153,7 @@ function OddsTable({
         Share of past {seasonLabel.split(" ")[0]} seasons below / above normal (the usual odds are 33% each). Click a cell to map
         those years.
       </p>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Odds by ENSO and IOD phase">
         <table className="odds-table">
           <thead>
             <tr>

@@ -488,7 +488,7 @@ export function Regions() {
               <button className={sortBy === "name" ? "active" : ""} aria-pressed={sortBy === "name"} onClick={() => setSortBy("name")}>A–Z</button>
             </div>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="All regions">
             <table className="regions-table">
               <thead>
                 <tr>

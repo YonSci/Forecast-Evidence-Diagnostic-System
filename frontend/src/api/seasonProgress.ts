@@ -101,6 +101,11 @@ interface DekadInfo {
   last_dekad: string;
   last_final_dekad: string;
   live_from: string | null;
+  /** Position in the season, and dekad, of the first CHIRPS v3.0 dekad (v2.0 ends after Dec 2026), if any. */
+  v3_from?: number | null;
+  v3_from_dekad?: string | null;
+  /** v3.0 against v2.0 over Ethiopia: % wetter in all, and the range in single dekads, over n dekads. */
+  v3_vs_v2?: { pct: number; lo: number; hi: number; n: number };
   enso: MonthPhase;
   base: string;
 }

@@ -291,7 +291,7 @@ export function TrackRecord() {
             <h3>All regions, {seasonShort}</h3>
             <span className="hint">Most skilful first, with the ENSO odds a month before (small regions last) · click a region for its seasons</span>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="All regions">
             <table className="regions-table">
               <thead>
                 <tr>

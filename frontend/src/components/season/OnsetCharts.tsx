@@ -298,7 +298,7 @@ export function OnsetByEnsoTable({ rows, what }: { rows: OnsetByEnso[]; what: st
   const lang = useLang();
   if (!rows.length || rows[0].early == null) return null;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={m.byEnsoHead(what)}>
       <table className="season-analogs">
         <thead>
           <tr>

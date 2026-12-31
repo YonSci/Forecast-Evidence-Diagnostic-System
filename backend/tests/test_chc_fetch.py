@@ -165,3 +165,131 @@ def test_dekads_fetched_before_a_failure_are_kept(tmp_path, monkeypatch):
     assert asked[0] == last + 3 and last + 1 not in asked
     assert sp.dekad_str(last + 4) == st["last_prelim_dekad"]
     sp._state.clear()
+
+
+# --------------------------------------------------------------------------
+# CHIRPS v3.0, where v2.0 (ended after Dec 2026) has no dekad
+
+
+@pytest.fixture(autouse=True)
+def small_v3_grid(monkeypatch):
+    """A 20 x 20 degree stand-in for the 7200 x 2400 global v3.0 grid."""
+    monkeypatch.setattr(sp, "V3_GRID", {"width": 400, "height": 400, "step": 0.05, "west": 30.0, "north": 20.0})
+
+
+def _v3_tif(path, field, scale=0.05, west=None, north=None):
+    from PIL import Image
+
+    west = sp.V3_GRID["west"] if west is None else west
+    north = sp.V3_GRID["north"] if north is None else north
+
+    im = Image.fromarray(field.astype("float32"), mode="F")
+    im.save(path, compression="tiff_lzw", tiffinfo={33550: (scale, scale, 0.0), 33922: (0.0, 0.0, 0.0, west, north, 0.0)})
+    return path
+
+
+def _v3_field():
+    """A v3.0-shaped field whose value is the cell's latitude, with the sea
+    (-9999) on the westernmost column."""
+    g = sp.V3_GRID
+    lat = g["north"] - g["step"] / 2 - g["step"] * np.arange(g["height"])
+    f = np.repeat(lat[:, None], g["width"], axis=1)
+    f[:, 0] = -9999.0
+    return f
+
+
+def test_v3_tif_lands_on_our_grid(tmp_path):
+    lat = np.arange(3.125, 15.5, 0.25)
+    lon = np.arange(33.125, 48.5, 0.25)
+    got = sp.read_v3_tif(_v3_tif(tmp_path / "v3.tif", _v3_field()), lat, lon)
+    assert got.shape == (lat.size, lon.size)
+    # Each 0.25-degree cell is the mean of its 5 x 5 v3.0 cells: its own centre latitude.
+    assert np.allclose(got, lat[:, None], atol=1e-4)
+
+
+def test_a_shifted_v3_grid_is_an_error_not_a_shifted_map(tmp_path):
+    lat, lon = np.arange(3.125, 15.5, 0.25), np.arange(33.125, 48.5, 0.25)
+    with pytest.raises(ValueError, match="grid"):
+        sp.read_v3_tif(_v3_tif(tmp_path / "v3.tif", _v3_field(), west=sp.V3_GRID["west"] + 0.05), lat, lon)
+
+
+def test_a_v3_file_with_no_rain_over_ethiopia_is_refused(tmp_path):
+    # As CHC's first 11-20 Dec 2026 Africa file: figures elsewhere, none over Ethiopia.
+    # (Here the westernmost column is sea and columns from 32 E are blank.)
+    lat, lon = np.arange(3.125, 15.5, 0.25), np.arange(33.125, 48.5, 0.25)
+    f = _v3_field()
+    g = sp.V3_GRID
+    rows = slice(int((g["north"] - 16) / g["step"]), int((g["north"] - 2) / g["step"]))
+    f[rows, int((32 - g["west"]) / g["step"]):] = -9999.0
+    with pytest.raises(ValueError, match="only 0% of the cells over Ethiopia"):
+        sp.read_v3_tif(_v3_tif(tmp_path / "v3.tif", f), lat, lon)
+
+
+def test_a_stored_blank_dekad_is_fetched_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(sp, "FINAL_PATH", tmp_path / "final.nc")
+    monkeypatch.setattr(sp, "PRELIM_PATH", tmp_path / "prelim.nc")
+    monkeypatch.setattr(sp, "STATUS_PATH", tmp_path / "status.json")
+    monkeypatch.setattr(sp, "_sleep", lambda s: None)
+    sp._state.clear()
+    static = sp._read_nc(sp.DATA_PATH, coords_only=True)
+    last = int(static["dek"][-1])
+    shape = (static["lat"].size, static["lon"].size)
+    sp._write_compact(sp.PRELIM_PATH, [last + 1, last + 2], np.stack([np.full(shape, 1.0), np.full(shape, np.nan)]),
+                      static["lat"], static["lon"], [2, 3])
+
+    def iridl_down(req, timeout=None):
+        raise OSError("IRIDL down")
+
+    monkeypatch.setattr(sp.urllib.request, "urlopen", iridl_down)
+    asked = []
+    monkeypatch.setattr(sp, "fetch_prelim", lambda i, lat, lon: None)
+    monkeypatch.setattr(sp, "fetch_prelim_v3", lambda i, lat, lon: asked.append(i) or (np.full(shape, 2.0) if i == last + 2 else None))
+    now = datetime.combine(sp.dekad_start(last + 4), datetime.min.time(), tzinfo=timezone.utc)
+    sp.update_dekads(force=True, now=now)
+    assert asked[0] == last + 2
+    f = sp._read_nc(sp.PRELIM_PATH)
+    assert list(f["dek"]) == [last + 1, last + 2] and np.allclose(f["p"][1], 2.0)
+    sp._state.clear()
+
+
+def test_v3_fills_in_only_where_v2_has_no_dekad(tmp_path, monkeypatch):
+    monkeypatch.setattr(sp, "FINAL_PATH", tmp_path / "final.nc")
+    monkeypatch.setattr(sp, "PRELIM_PATH", tmp_path / "prelim.nc")
+    monkeypatch.setattr(sp, "STATUS_PATH", tmp_path / "status.json")
+    monkeypatch.setattr(sp, "_sleep", lambda s: None)
+    sp._state.clear()
+    static = sp._read_nc(sp.DATA_PATH, coords_only=True)
+    last = int(static["dek"][-1])
+    shape = (static["lat"].size, static["lon"].size)
+
+    def iridl_down(req, timeout=None):
+        raise OSError("IRIDL down")
+
+    monkeypatch.setattr(sp.urllib.request, "urlopen", iridl_down)
+    # v2.0 has only the first new dekad; v3.0 has the next two, then none.
+    monkeypatch.setattr(sp, "fetch_prelim", lambda i, lat, lon: np.full(shape, 1.0) if i == last + 1 else None)
+    monkeypatch.setattr(sp, "fetch_prelim_v3", lambda i, lat, lon: np.full(shape, 3.0) if i <= last + 3 else None)
+    now = datetime.combine(sp.dekad_start(last + 6), datetime.min.time(), tzinfo=timezone.utc)
+    st = sp.update_dekads(now=now)
+    assert st["last_prelim_dekad"] == sp.dekad_str(last + 3)
+    assert st["v3_from_dekad"] == sp.dekad_str(last + 2)
+    f = sp._read_nc(sp.PRELIM_PATH)
+    assert list(f["dek"]) == [last + 1, last + 2, last + 3] and list(f["version"]) == [2, 3, 3]
+
+    d = sp._data()
+    assert d["v3_from"] == last + 2 and d["v3_dekads"] == [last + 2, last + 3]
+    src = sp.source_text(sp.SOURCE, d)
+    assert src.startswith(sp.SOURCE) and f"from {sp.dekad_label(last + 2)} CHIRPS v3.0" in src
+
+    # The next check keeps each dekad's version and does not fetch them again.
+    monkeypatch.setattr(sp, "fetch_prelim", lambda i, lat, lon: pytest.fail("refetched") if i <= last + 3 else None)
+    sp.update_dekads(now=now + timedelta(hours=13))
+    assert list(sp._read_nc(sp.PRELIM_PATH)["version"]) == [2, 3, 3]
+    sp._state.clear()
+
+
+def test_v2_only_files_read_as_v2(tmp_path):
+    lat, lon = np.arange(3.125, 4.0, 0.25), np.arange(33.125, 34.0, 0.25)
+    path = tmp_path / "old.nc"
+    sp._write_compact(path, [5, 6], np.ones((2, lat.size, lon.size)), lat, lon)
+    assert list(sp._read_nc(path)["version"]) == [2, 2]

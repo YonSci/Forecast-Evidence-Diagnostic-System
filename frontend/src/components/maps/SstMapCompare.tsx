@@ -358,7 +358,7 @@ export function SstMapCompare({ events, season = "kiremt", pick }: { events?: En
       </div>
 
       {domainBoxes.length > 0 && !animating && (
-        <div className="table-scroll" style={{ marginTop: 18 }}>
+        <div className="table-scroll" style={{ marginTop: 18 }} tabIndex={0} role="region" aria-label="Box means by year">
           <table className="data-table" style={{ minWidth: 0 }}>
             <thead>
               <tr>

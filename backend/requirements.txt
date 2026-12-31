@@ -11,3 +11,5 @@ netCDF4==1.7.2
 # Drought monitor SPI (app/services/rainfall/drought.py): the gamma CDF and
 # the inverse normal (scipy.special only).
 scipy==1.15.3
+# CHIRPS v3.0 preliminary dekads come as LZW GeoTIFFs (app/services/rainfall/season_progress.py).
+Pillow==12.2.0

@@ -245,7 +245,7 @@ function PhasePill({ phase }: { phase: MonthPhase }) {
 export function DroughtEvents({ events, scale, widespread, onPick }: { events: SpiEvent[]; scale: number; widespread: number; onPick: (m: string) => void }) {
   const t = useMsgs(msgs);
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="Worst droughts on record">
       <table className="drought-events">
         <thead>
           <tr>

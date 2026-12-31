@@ -197,7 +197,7 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
             : "No season over yet"}
         </span>
       </div>
-      <div className="table-scroll" style={{ marginBottom: 18 }}>
+      <div className="table-scroll" style={{ marginBottom: 18 }} tabIndex={0} role="region" aria-label="Every season: what NMME said beforehand and what came">
         <table className="regions-table rec-seasons">
           <thead>
             <tr>
@@ -234,7 +234,7 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
             <h3>By lead</h3>
             <span className="hint">Lead: months from the run to the middle of the 3-month season</span>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="By lead">
             <table className="regions-table">
               <thead>
                 <tr>

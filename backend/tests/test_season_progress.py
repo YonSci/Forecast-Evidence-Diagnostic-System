@@ -183,6 +183,7 @@ def test_update_adds_final_then_preliminary_dekads(tmp_path, monkeypatch):
 
     monkeypatch.setattr(sp.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(sp, "fetch_prelim", fake_prelim)
+    monkeypatch.setattr(sp, "fetch_prelim_v3", lambda i, lat, lon: None)  # v3.0 has none either
     now = datetime.combine(sp.dekad_start(last_static + 8), datetime.min.time(), tzinfo=timezone.utc)
     st = sp.update_dekads(now=now)
     assert st["status"] == "ok", st

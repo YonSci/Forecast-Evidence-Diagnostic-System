@@ -63,6 +63,26 @@ IRIDL_BASE = (
     "X/33.0/48.5/RANGEEDGES/Y/3.0/15.5/RANGEEDGES/"
 )
 CHC_PRELIM = "https://data.chc.ucsb.edu/products/CHIRPS/v2.0/prelim/global_dekad/netcdf/chirps-v2.0.{y}.{m:02d}.{d}.nc"
+# CHC ends CHIRPS v2.0 after December 2026. A dekad v2.0 does not have is
+# taken from the v3.0 preliminary global files, kept marked as v3.0 and
+# compared with the v2.0 normal until the whole record moves to v3.0. The
+# global file, not the Africa one: CHC's first Africa file for 11-20 Dec 2026
+# held another region's rain under Africa's grid.
+CHC_PRELIM_V3 = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/prelim/dekads/global/tifs/chirps-v3.0.{y}.{m:02d}.{d}.tif"
+# The v3.0 global grid: 7200 x 2400 cells of 0.05 degrees from 180 W, 60 N.
+V3_GRID = {"width": 7200, "height": 2400, "step": 0.05, "west": -180.0, "north": 60.0}
+# A dekad must have rain figures for at least this share of the grid's cells
+# (Ethiopia's box is about four-fifths land); a file that has none over
+# Ethiopia is refused and tried again later, not stored as a blank dekad.
+MIN_COVERAGE = 0.5
+# v3.0 against v2.0 over Ethiopia's rainy-season cells (area-weighted), in the
+# ten 2026 dekads both had final when v3.0 was added (Jul-Aug and late Oct-Nov
+# 2026): v3.0 the wetter by 12% in all, from 13% drier to 41% wetter in single
+# dekads; cell patterns correlate 0.88-0.96.
+V3_VS_V2 = {"pct": 12, "lo": -13, "hi": 41, "n": 10}
+V3_CAUTION = (f"in {V3_VS_V2['n']} dekads of 2026 held in both, v3.0 was about {V3_VS_V2['pct']}% wetter than v2.0 "
+              f"over Ethiopia (from {-V3_VS_V2['lo']}% drier to {V3_VS_V2['hi']}% wetter in single dekads), "
+              "so set against the v2.0 normal it can read wetter than it is")
 USER_AGENT = "forecast-evidence-dashboard/1.0 (CHIRPS dekads)"
 _MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -135,6 +155,8 @@ def _read_nc(path: Path, coords_only: bool = False) -> dict:
                 out["p"] = ncread.unpack(ds["precip"], "float32")
             if "ethiopia" in ds.variables:
                 out["mask"] = arr("ethiopia") > 0
+            # CHIRPS version of each dekad (files from before v3.0 hold v2.0 only).
+            out["version"] = arr("version").astype(int) if "version" in ds.variables else np.full(out["dek"].size, 2)
             return out
         # IRIDL's own netCDF (the recent final dekads)
         t = arr("T")
@@ -173,6 +195,7 @@ def _load() -> dict:
     dek, p = d["dek"], d["p"]
     static_last = int(dek[-1])
     prelim_from = None
+    v3: list[int] = []
     for path, prelim in ((FINAL_PATH, False), (PRELIM_PATH, True)):
         if not path.exists():
             continue
@@ -184,6 +207,8 @@ def _load() -> dict:
             dek, p, n = _append(dek, p, r)
             if prelim and n:
                 prelim_from = before + 1
+            if n and "version" in r:
+                v3 += [int(t) for t, ver in zip(r["dek"], r["version"]) if ver == 3 and before < t <= int(dek[-1])]
         except Exception as exc:  # a bad download must never break the page
             log.warning("Ignoring %s: %s", path.name, exc)
     lat = d["lat"]
@@ -191,7 +216,19 @@ def _load() -> dict:
     return {
         "dek": dek, "lat": lat, "lon": d["lon"], "p": p, "mask": d["mask"], "w": w,
         "static_last": static_last, "prelim_from": prelim_from,
+        "v3_dekads": sorted(v3), "v3_from": min(v3) if v3 else None,
     }
+
+
+def source_text(base: str, d: dict | None = None) -> str:
+    """A dekad product's source line, naming the CHIRPS v3.0 dekads in use."""
+    try:
+        d = d or _data()
+    except Exception:  # noqa: BLE001 - the line is only a label
+        return base
+    if not d.get("v3_from"):
+        return base
+    return f"{base}; from {dekad_label(d['v3_from'])} CHIRPS v3.0 preliminary, as v2.0 has stopped; {V3_CAUTION}"
 
 
 _state_lock = threading.Lock()
@@ -424,6 +461,10 @@ def _dekad_info(season: str, year: int, K: int) -> dict:
         "last_final_dekad": dekad_str(last_final),
         # First final dekad added from IRIDL after the committed file, if any.
         "live_from": dekad_str(d["static_last"] + 1) if last_final > d["static_last"] else None,
+        # Position (0-based) in the season of the first CHIRPS v3.0 dekad, if any is used.
+        "v3_from": (max(d["v3_from"] - s0, 0) if d.get("v3_from") is not None and d["v3_from"] <= s0 + K - 1 else None),
+        "v3_from_dekad": dekad_str(d["v3_from"]) if d.get("v3_from") is not None and d["v3_from"] <= s0 + K - 1 else None,
+        "v3_vs_v2": V3_VS_V2,
     }
 
 
@@ -471,7 +512,7 @@ def overview(season: str | None = None, year: int | None = None) -> dict:
         "base": f"{BASE_YEARS[0]}–{BASE_YEARS[1]}",
         "min_to_date_mm": MIN_TO_DATE_MM,
         "min_clim_mm": enso_rain.MIN_CLIM_MM,
-        "source": SOURCE,
+        "source": source_text(SOURCE, d),
     }
 
 
@@ -588,7 +629,8 @@ def final_url(first: int, last: int) -> str:
     return IRIDL_BASE + f"T/{a}/{b}/RANGEEDGES/X/0.25/boxAverage/Y/0.25/boxAverage/data.nc"
 
 
-def _write_compact(path: Path, dek: list[int], p: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> None:
+def _write_compact(path: Path, dek: list[int], p: np.ndarray, lat: np.ndarray, lon: np.ndarray,
+                   versions: list[int] | None = None) -> None:
     import netCDF4
     from xarray.backends.locks import HDF5_LOCK
 
@@ -603,7 +645,11 @@ def _write_compact(path: Path, dek: list[int], p: np.ndarray, lat: np.ndarray, l
         v = ds.createVariable("precip", "f4", ("time", "lat", "lon"), zlib=True, fill_value=np.float32(np.nan))
         v.units = "mm/dekad"
         v[:] = p.astype("float32")
-        ds.source = "CHIRPS v2.0 preliminary dekadal (UCSB Climate Hazards Center), 0.05 deg averaged in 5 x 5 blocks to 0.25 deg"
+        ver = ds.createVariable("version", "i1", ("time",))
+        ver.long_name = "CHIRPS version of each dekad (2 = v2.0, 3 = v3.0)"
+        ver[:] = np.asarray(versions if versions is not None else [2] * len(dek), dtype="int8")
+        ds.source = ("CHIRPS preliminary dekadal (UCSB Climate Hazards Center; v2.0, or v3.0 where v2.0 has none), "
+                     "0.05 deg averaged in 5 x 5 blocks to 0.25 deg")
     tmp.replace(path)
 
 
@@ -679,12 +725,64 @@ def fetch_prelim(i: int, lat: np.ndarray, lon: np.ndarray) -> np.ndarray | None:
     return block_mean(a, slat[i0:i1], slon[j0:j1], lat, lon)
 
 
-def _fetch_prelim_retrying(i: int, lat: np.ndarray, lon: np.ndarray) -> np.ndarray | None:
-    """fetch_prelim, tried again after a short wait when it fails (CHC's
-    server is at times slow or cuts a transfer off)."""
+def read_v3_tif(path: Path, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """A CHIRPS v3.0 dekad GeoTIFF on our grid. Checks the grid the file
+    declares, so a change in CHC's layout is an error, not a shifted map, and
+    crops to Ethiopia before converting, so the 7200 x 2400 global field is
+    never held twice."""
+    from PIL import Image
+
+    g = V3_GRID
+    step = g["step"]
+    r0 = int(round((g["north"] - (lat[-1] + 0.125)) / step))
+    r1 = int(round((g["north"] - (lat[0] - 0.125)) / step))
+    c0 = int(round((lon[0] - 0.125 - g["west"]) / step))
+    c1 = int(round((lon[-1] + 0.125 - g["west"]) / step))
+    if r0 < 0 or c0 < 0 or r1 > g["height"] or c1 > g["width"]:
+        raise ValueError("our grid is outside the v3.0 file")
+    with Image.open(path) as im:
+        scale, tie = im.tag_v2.get(33550), im.tag_v2.get(33922)  # ModelPixelScale, ModelTiepoint
+        if im.mode != "F" or im.size != (g["width"], g["height"]):
+            raise ValueError(f"unexpected v3.0 file: mode {im.mode}, size {im.size}")
+        if (not scale or not tie or abs(scale[0] - step) > 1e-6 or abs(scale[1] - step) > 1e-6
+                or tie[0] != 0 or tie[1] != 0 or abs(tie[3] - g["west"]) > 1e-6 or abs(tie[4] - g["north"]) > 1e-6):
+            raise ValueError(f"unexpected v3.0 grid: scale {scale}, tiepoint {tie}")
+        a = np.asarray(im.crop((c0, r0, c1, r1)), dtype="float64")[::-1].copy()  # north-up -> ascending latitude
+    slat = g["north"] - step / 2 - step * np.arange(r0, r1)[::-1]
+    slon = g["west"] + step / 2 + step * np.arange(c0, c1)
+    a[a < 0] = np.nan  # -9999 over the sea
+    out = block_mean(a, slat, slon, lat, lon)
+    if np.isfinite(out).mean() < MIN_COVERAGE:
+        raise ValueError(f"the v3.0 file has rain figures for only {np.isfinite(out).mean():.0%} of the cells over Ethiopia")
+    return out
+
+
+def fetch_prelim_v3(i: int, lat: np.ndarray, lon: np.ndarray, url: str | None = None) -> np.ndarray | None:
+    """One CHIRPS v3.0 preliminary dekad (global GeoTIFF, about 18 MB, on
+    disk until read) on our grid; None if CHC does not have it yet."""
+    y, m, k = dekad_parts(i)
+    url = url or CHC_PRELIM_V3.format(y=y, m=m, d=k)
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+        urllib.request.urlopen(req, timeout=60).close()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    path = PRELIM_DOWNLOAD_DIR / f"chirps-v3.0.{y}.{m:02d}.{k}.tif"
+    try:
+        _download(url, path)
+        return read_v3_tif(path, lat, lon)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _fetch_prelim_retrying(i: int, lat: np.ndarray, lon: np.ndarray, fetch=None) -> np.ndarray | None:
+    """fetch_prelim (or `fetch`), tried again after a short wait when it fails
+    (CHC's server is at times slow or cuts a transfer off)."""
     for attempt, wait in enumerate((*PRELIM_RETRY_WAITS, None)):
         try:
-            return fetch_prelim(i, lat, lon)
+            return (fetch or fetch_prelim)(i, lat, lon)
         except Exception as exc:
             if wait is None:
                 raise
@@ -753,18 +851,25 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
 
     # 2. Preliminary dekads (CHC) after the last final one.
     prelim_last = None
+    v3_kept: list[int] = []
     try:
         have: dict[int, np.ndarray] = {}
+        vers: dict[int, int] = {}
         if PRELIM_PATH.exists():
             r = _read_nc(PRELIM_PATH)
             if _same_grid(r, static):
-                have = {int(t): r["p"][n] for n, t in enumerate(r["dek"]) if t > final_last}
+                # A stored dekad with too few figures (a bad file) is dropped and fetched again.
+                ok = [n for n, t in enumerate(r["dek"]) if t > final_last and np.isfinite(r["p"][n]).mean() >= MIN_COVERAGE]
+                have = {int(r["dek"][n]): r["p"][n] for n in ok}
+                vers = {int(r["dek"][n]): int(r["version"][n]) for n in ok}
         fetched = 0
         i = final_last + 1
         while i <= done and fetched < MAX_PRELIM_FETCH:
             if i not in have:
                 try:
-                    got = _fetch_prelim_retrying(i, lat, lon)
+                    got, ver = _fetch_prelim_retrying(i, lat, lon), 2
+                    if got is None:  # v2.0 does not have it (it ends after Dec 2026): try v3.0
+                        got, ver = _fetch_prelim_retrying(i, lat, lon, fetch_prelim_v3), 3
                 except Exception as exc:
                     # Keep the dekads fetched so far; the rest are tried again
                     # at the next check (an hour after an error).
@@ -774,7 +879,7 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
                 fetched += 1
                 if got is None:
                     break
-                have[i] = got
+                have[i], vers[i] = got, ver
             i += 1
         keep = []
         i = final_last + 1
@@ -782,8 +887,10 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
             keep.append(i)
             i += 1
         if keep:
-            _write_compact(PRELIM_PATH, keep, np.stack([have[t] for t in keep]), lat, lon)
+            _write_compact(PRELIM_PATH, keep, np.stack([have[t] for t in keep]), lat, lon,
+                           [vers.get(t, 2) for t in keep])
             prelim_last = keep[-1]
+            v3_kept = [t for t in keep if vers.get(t) == 3]
         elif PRELIM_PATH.exists():
             PRELIM_PATH.unlink()
     except Exception as exc:
@@ -796,5 +903,6 @@ def update_dekads(force: bool = False, now: datetime | None = None) -> dict:
         error="; ".join(errors)[:300] if errors else None,
         last_final_dekad=dekad_str(final_last),
         last_prelim_dekad=dekad_str(prelim_last) if prelim_last else None,
+        v3_from_dekad=dekad_str(v3_kept[0]) if v3_kept else None,
     )
     return _read_status()

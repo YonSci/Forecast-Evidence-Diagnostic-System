@@ -242,7 +242,7 @@ function DriverChoice({ cmp, driver, chosen, onUse }: { cmp: DriverComparison; d
       )}
       <details>
         <summary>Compare all four</summary>
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Compare all four">
           <table className="rain-driver-table">
             <caption className="sr-only">Past skill of each way of forecasting the {seasonShort}, {cmp.first_year}–{cmp.last_year}</caption>
             <thead>

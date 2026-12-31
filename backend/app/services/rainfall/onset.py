@@ -290,7 +290,7 @@ def _meta(season: str, year: int, c: dict, K: int) -> dict:
         "status_names": list(STATUS),
         "base": f"{sp.BASE_YEARS[0]}–{sp.BASE_YEARS[1]}",
         "min_clim_mm": enso_rain.MIN_CLIM_MM,
-        "source": SOURCE,
+        "source": sp.source_text(SOURCE),
     }
 
 

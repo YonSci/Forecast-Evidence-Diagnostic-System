@@ -340,7 +340,7 @@ export function Onset() {
             <h3>{m.allRegions(seasonShort, p.year)}</h3>
             <span className="hint">{m.regionsHint}</span>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label={m.allRegions(seasonShort, p.year)}>
             <table className="regions-table">
               <thead>
                 <tr>
