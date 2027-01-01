@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, frozen, onset, outlook, regions, season_end, season_progress, track_record
+from app.services.rainfall import bulletin, drought, dry_spells, enso_rain, frozen, onset, outlook, regions, roni_check, season_end, season_progress, track_record
 
 router = APIRouter(prefix="/api/rainfall", tags=["observed rainfall by ENSO phase"])
 
@@ -476,6 +476,26 @@ def outlook_track_record_frozen() -> dict:
     map's skill; with the totals and the next outlook to be frozen."""
     try:
         return frozen.record()
+    except enso_rain.RainfallUnavailable as exc:
+        raise _unavailable(exc) from exc
+
+
+@lru_cache(maxsize=4)
+def _roni(latest: tuple[str | None, str | None], through: tuple[str | None, str | None]) -> dict:
+    # Keyed on the finished seasons and how far each index runs.
+    return roni_check.overview()
+
+
+@router.get("/track-record/roni")
+def outlook_track_record_roni() -> dict:
+    """Would NOAA's Relative Oceanic Niño Index (RONI) make the ENSO outlook
+    better? For each season, the outlook's leave-one-out skill with past
+    seasons classed by the ONI and by the RONI (the same way, on the same
+    seasons), a 90% bootstrap interval on the difference, a verdict fixed in
+    advance, and the seasons whose class changes."""
+    try:
+        through = (roni_check.latest_season(roni_check.oni_series()), roni_check.latest_season(roni_check.roni_series()))
+        return _roni(_latest_months(), through)
     except enso_rain.RainfallUnavailable as exc:
         raise _unavailable(exc) from exc
 

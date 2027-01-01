@@ -219,3 +219,55 @@ export interface FrozenRecord {
   likely_min_pct: number;
   repo_url: string;
 }
+
+export type RoniIndex = "oni" | "roni";
+export type RoniPhase = "el_nino" | "neutral" | "la_nina";
+
+export interface RoniScore {
+  key: RoniIndex;
+  /** Leave-one-out RPSS over the rainy-season map (area-weighted), as a fraction. */
+  rpss_map: number;
+  rpss_ethiopia: number;
+  /** Share of the rainy area with RPSS above zero (%). */
+  area_positive_pct: number;
+  phases: Record<RoniPhase, number>;
+}
+
+export interface RoniReclassed {
+  year: number;
+  oni: RoniPhase;
+  oni_value: number;
+  roni: RoniPhase;
+  roni_value: number;
+  /** Ethiopia's category that season: -1 below, 0 near, 1 above normal. */
+  observed: -1 | 0 | 1 | null;
+  /** Which classing gave Ethiopia the better (lower-RPS) forecast that season. */
+  closer: RoniIndex | null;
+}
+
+export interface RoniSeason {
+  season: string;
+  season_label: string;
+  years: number;
+  first_year: number;
+  last_year: number;
+  indices: RoniScore[];
+  /** RONI minus ONI map RPSS, with a bootstrap interval over seasons. */
+  difference: { rpss_map: number; lo: number; hi: number; interval: number };
+  verdict: "better" | "worse" | "same";
+  reclassed: RoniReclassed[];
+  /** Seasons the live outlook (monthly values) classes differently from the ONI here. */
+  method_differs: number;
+}
+
+/** GET /api/rainfall/track-record/roni: would the relative ONI do better? */
+export interface RoniCheck {
+  seasons: RoniSeason[];
+  oni_through: string | null;
+  roni_through: string | null;
+  margin: number;
+  /** Seasons where RONI did clearly better (none: the outlook keeps the ONI). */
+  switch: string[];
+  method: string;
+  source: string;
+}

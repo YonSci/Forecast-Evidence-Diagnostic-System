@@ -236,6 +236,10 @@ def test_build_diagnostics_shapes():
     hc = out["heat_content"]
     assert hc["latest"] == 1.5 and hc["peak_month"] == "2026-09" and hc["change_3m"] < 0
     assert out["roni"]["latest"] == pytest.approx(2.2) and out["roni"]["latest_oni"] == pytest.approx(2.7)
+    # The whole RONI too (for the RONI check), not just the panel's months.
+    rs = out["roni_series"]
+    assert len(rs["values"]) == n and rs["start"] == oni.index[0].strftime("%Y-%m")
+    assert diag.build_diagnostics(atm, None, oni, heat)["roni_series"] is None
 
 
 def test_build_hovmoller():

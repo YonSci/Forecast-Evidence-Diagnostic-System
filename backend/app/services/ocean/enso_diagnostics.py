@@ -187,6 +187,14 @@ def _series_payload(s: pd.Series, months: list[pd.Timestamp]) -> list[float | No
     return [_r2(s.get(m, np.nan)) for m in months]
 
 
+def _full_series(s: pd.Series | None) -> dict | None:
+    """{start: "1950-01", values: [...]} by centre month, gaps as None."""
+    if s is None or s.empty:
+        return None
+    s = s.asfreq("MS")
+    return {"start": s.index[0].strftime("%Y-%m"), "values": [None if pd.isna(x) else float(x) for x in s.values]}
+
+
 def build_diagnostics(atmos: dict[str, pd.Series], roni: pd.Series | None, oni: pd.Series | None,
                       heat: pd.DataFrame | None) -> dict:
     ends = [s.dropna().index[-1] for s in atmos.values() if not s.dropna().empty]
@@ -255,6 +263,9 @@ def build_diagnostics(atmos: dict[str, pd.Series], roni: pd.Series | None, oni: 
         "atmosphere": atmos_out,
         "coupling": coupling(atmos, oni_phase),
         "roni": roni_out,
+        # The whole RONI, 1950 on, for the RONI check on the Track Record tab
+        # (app.services.rainfall.roni_check); the panel above keeps 60 months.
+        "roni_series": _full_series(roni),
         "heat_content": heat_out,
         "sources": {
             "atmosphere": CPC_INDEX_URL + "{soi,olr,cpac850}",
@@ -384,7 +395,7 @@ def update_enso_diagnostics() -> dict:
             logger.warning("ENSO diagnostics not built: %s", exc)
             return {"result": "error", "error": str(exc)}
         # A part that failed this time keeps its last good value.
-        for part in ("roni", "heat_content"):
+        for part in ("roni", "roni_series", "heat_content"):
             if payload[part] is None and current.get(part):
                 payload[part] = current[part]
         payload["warnings"] = errors

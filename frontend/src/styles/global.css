@@ -1417,3 +1417,11 @@ main:focus { outline: none; }
 .brief-review-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .brief-review-form .brief-field { min-width: 160px; }
 .brief-review-form .brief-field.wide { flex: 1 1 220px; }
+
+/* ---- RONI check (Track Record tab) ---- */
+.roni-check > p { margin: 6px 0 10px; }
+.roni-check > .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.roni-verdict { color: var(--ink); }
+.roni-table td { white-space: nowrap; }
+.roni-seasons { margin: 10px 0; }
+.roni-seasons > summary { cursor: pointer; font-weight: 600; }

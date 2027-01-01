@@ -4,7 +4,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { oneOf, regionCode, useUrlState } from "../../hooks/useUrlState";
 import { RAIN_SEASONS } from "../../api/rainfall";
-import type { FrozenRecord, NmmeTrack as NmmeTrackData, TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
+import type { FrozenRecord, NmmeTrack as NmmeTrackData, RoniCheck as RoniData, TrackArea, TrackAreaDetail, TrackOverview, TrackSummary, TrackVersion } from "../../api/trackRecord";
 import { VERSION_LABEL } from "../../api/trackRecord";
 import type { GridResponse, OverlayInfo } from "../../api/types";
 import type { NmmeRecord as OceanRecord, RecordIndex } from "../../api/nmmeRecord";
@@ -14,6 +14,7 @@ import { BinnedLegend } from "../../components/maps/BinnedLegend";
 import { TrackStrip } from "../../components/outlook/TrackStrip";
 import { NmmeTrack } from "../../components/outlook/NmmeTrack";
 import { FrozenOutlooks } from "../../components/outlook/FrozenOutlooks";
+import { RoniCheck } from "../../components/outlook/RoniCheck";
 import { ReliabilityCard } from "../../components/outlook/ReliabilityCard";
 import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
@@ -79,6 +80,7 @@ export function TrackRecord() {
   const nmq = useFetch<NmmeTrackData>(rain ? "/api/rainfall/track-record/nmme" : null, { season, region });
   const nm = nmq.data && nmq.data.season === season && nmq.data.pcode === region ? nmq.data : null;
   const frq = useFetch<FrozenRecord>(rain ? "/api/rainfall/track-record/frozen" : null);
+  const rq = useFetch<RoniData>(rain ? "/api/rainfall/track-record/roni" : null);
 
   const overlay: OverlayInfo | null = useMemo(
     () => (o ? { available: true, url: renderRaster(o.rpss[version], o.lats, o.lons, o.bounds, SKILL_SCALE, 10), bounds: o.bounds, unit: "%" } : null),
@@ -319,6 +321,14 @@ export function TrackRecord() {
               </tbody>
             </table>
           </div>
+
+          {rq.error ? (
+            <p className="hint">The ONI and RONI comparison is not available ({rq.error}).</p>
+          ) : rq.data ? (
+            <RoniCheck d={rq.data} season={season} />
+          ) : (
+            <p className="hint">Loading the ONI and RONI comparison…</p>
+          )}
 
           <Callout title="Reading the track record.">
             Each season is &quot;forecast&quot; from all the others: the season itself is left out of the odds, so it cannot score
