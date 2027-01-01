@@ -15,6 +15,7 @@ import { Callout } from "../../components/ui/Callout";
 import { renderRaster } from "../../lib/sstRaster";
 import { PROB_ABOVE_SCALE, PROB_BELOW_SCALE, RAIN_PCT_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
+import { StatTile } from "../../components/ui/StatTile";
 
 type Metric = "pct" | "below" | "above";
 type EnsoChoice = EnsoPhase | "any";
@@ -31,14 +32,6 @@ const STRENGTHS: { label: string; min: EnsoStrength }[] = [
   { label: "Strong+", min: "strong" },
 ];
 
-function StatTile({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rain-stat">
-      <div className="rain-stat-value">{value}</div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 /**
  * ENSO & Rainfall tab: observed (CHIRPS) Ethiopian rainfall in past El Niño /

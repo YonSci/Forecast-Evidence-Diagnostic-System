@@ -26,6 +26,7 @@ import { ShareLink } from "../../components/ui/ShareLink";
 import { regionName, useLang, useMsgs } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { season as msgs } from "../../i18n/tabs/season";
+import { StatTile } from "../../components/ui/StatTile";
 
 type Layer = "pct" | "tercile" | "end";
 const LAYER = oneOf<Layer>(["pct", "tercile", "end"], "pct");
@@ -87,17 +88,6 @@ function EndBox({ e, n, nSame, enso, seasonShort, honest }: { e: EndOutlook; n: 
   );
 }
 
-function Tile({ value, label, hex }: { value: string; label: string; hex?: string }) {
-  return (
-    <div className="rain-stat">
-      <div className="rain-stat-value">
-        {hex && <i className="season-cat-dot" style={{ background: hex }} />}
-        {value}
-      </div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 function EndCell({ o }: { o: EndOutlook }) {
   const m = useMsgs(msgs);
@@ -292,18 +282,18 @@ export function SeasonProgress() {
             </div>
             {e && (
               <div className="rain-stats">
-                <Tile value={`${e.pct_of_normal}%`} label={m.tileOfNormal(e.complete, e.mm, e.normal_mm)} hex={e.category == null ? undefined : TERCILE_HEX[String(e.category)]} />
-                <Tile value={m.tileRankValue(e.rank_driest, e.of)} label={m.tileRank(e.complete)} />
+                <StatTile value={`${e.pct_of_normal}%`} label={m.tileOfNormal(e.complete, e.mm, e.normal_mm)} swatch={e.category == null ? undefined : TERCILE_HEX[String(e.category)]} />
+                <StatTile value={m.tileRankValue(e.rank_driest, e.of)} label={m.tileRank(e.complete)} />
                 {e.complete ? (
-                  <Tile value={`${e.season_normal_mm} mm`} label={m.tileSeasonNormal} />
+                  <StatTile value={`${e.season_normal_mm} mm`} label={m.tileSeasonNormal} />
                 ) : (
                   <>
                     {endE ? (
-                      <Tile value={`${endE.median_pct}%`} label={m.tileLikelyEnd(endE.p10_pct, endE.p90_pct, oddsText(m, endE))} />
+                      <StatTile value={`${endE.median_pct}%`} label={m.tileLikelyEnd(endE.p10_pct, endE.p90_pct, oddsText(m, endE))} />
                     ) : (
-                      <Tile value={`${e.projected_pct_of_normal}%`} label={m.tileIfNormal} />
+                      <StatTile value={`${e.projected_pct_of_normal}%`} label={m.tileIfNormal} />
                     )}
-                    <Tile
+                    <StatTile
                       value={e.needed_for_normal_mm ? `${e.needed_for_normal_mm} mm` : m.tileReached}
                       label={e.needed_for_normal_mm ? m.tileNeeded(e.needed_for_normal_pct ?? null) : m.tileSeasonNormal}
                     />

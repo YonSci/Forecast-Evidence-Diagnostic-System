@@ -19,6 +19,7 @@ import { COOL, WARM } from "../../lib/ensoStyle";
 import { signed } from "../../lib/oceanFormat";
 import { LIKELY_MIN, favouredOf, likelyText } from "../../lib/rainOutlook";
 import type { Tercile } from "../../lib/rainOutlook";
+import { StatTile } from "../ui/StatTile";
 
 type Metric = "likely" | "below" | "above" | "skill";
 /** Chances (%, sum 100) of the warm phase (El Niño / positive IOD), neutral and the cool phase. */
@@ -541,18 +542,12 @@ export function RainfallOutlook() {
               )}
             </div>
             <div className="rain-stats rain-outlook-skill">
-              <div className="rain-stat">
-                <div className="rain-stat-value">{sk ? `${signed(sk.rpss * 100, 0)}%` : "–"}</div>
-                <div className="rain-stat-label">past skill (RPSS), Ethiopia average</div>
-              </div>
-              <div className="rain-stat">
-                <div className="rain-stat-value">{sk?.hit_pct != null ? `${sk.hit_pct}%` : "–"}</div>
-                <div className="rain-stat-label">of {sk?.hit_n ?? "past"} {driver === "enso" ? "El Niño and La Niña" : "positive and negative IOD"} seasons the favoured category came (chance: 33%)</div>
-              </div>
-              <div className="rain-stat">
-                <div className="rain-stat-value">{o.skill.area_positive_pct}%</div>
-                <div className="rain-stat-label">of the rainy area where it beat climatology</div>
-              </div>
+              <StatTile value={sk ? `${signed(sk.rpss * 100, 0)}%` : "–"} label="past skill (RPSS), Ethiopia average" />
+              <StatTile
+                value={sk?.hit_pct != null ? `${sk.hit_pct}%` : "–"}
+                label={`of ${sk?.hit_n ?? "past"} ${driver === "enso" ? "El Niño and La Niña" : "positive and negative IOD"} seasons the favoured category came (chance: 33%)`}
+              />
+              <StatTile value={`${o.skill.area_positive_pct}%`} label="of the rainy area where it beat climatology" />
             </div>
           </div>
 

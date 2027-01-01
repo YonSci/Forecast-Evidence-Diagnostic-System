@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { NmmeSummary, NmmeTrack as NmmeTrackData, NmmeTrackRow, NmmeVersion, Ocean } from "../../api/trackRecord";
 import { TERCILE_NAME } from "../../api/seasonProgress";
 import { signed } from "../../lib/oceanFormat";
+import { StatTile } from "../ui/StatTile";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CAT_KEYS = ["below", "near", "above"] as const;
@@ -163,10 +164,7 @@ export function NmmeTrack({ d, seasonShort, onArea }: { d: NmmeTrackData; season
           )}
           <div className="rain-stats" style={{ margin: "12px 0 14px" }}>
             {TILES[ocean].map((x) => (
-              <div className="rain-stat" key={x.v}>
-                <div className="rain-stat-value">{rpss(s[x.v])}</div>
-                <div className="rain-stat-label">{x.label}</div>
-              </div>
+              <StatTile key={x.v} value={rpss(s[x.v])} label={x.label} />
             ))}
           </div>
           {/* Focusable so the table can be scrolled from the keyboard when it is wider than the card. */}

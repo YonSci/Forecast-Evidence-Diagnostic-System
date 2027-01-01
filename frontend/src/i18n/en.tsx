@@ -18,6 +18,18 @@ export const en = {
   dashboard: "Dashboard",
   dashboardSections: "Dashboard sections",
   englishOnly: null as ReactNode,
+  tabMenu: (group: string) => `${group}: all dashboard sections`,
+
+  // Shared page pieces (components/ui)
+  howToRead: "How to read this",
+  verdict: "In short",
+  asOf: (date: string) => `As of ${date}`,
+  loadingVerdict: "Loading the summary…",
+  onThisPage: "On this page",
+  moreOptions: "More options",
+  moreOptionsChanged: (n: number) => (n === 1 ? "1 changed" : `${n} changed`),
+  options: "Options",
+  closeOptions: "Done",
 
   // Dashboard groups and tabs
   groupDecide: "Decide",

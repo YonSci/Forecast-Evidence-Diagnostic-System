@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { LangToggle } from "../components/ui/LangToggle";
 import { messages, useT } from "../i18n";
 import type { Messages } from "../i18n/en";
@@ -73,8 +73,92 @@ function groupOf(pathname: string): { group: Group; tab?: string } {
   return { group: GROUPS[0] };
 }
 
+/**
+ * Only the row of tabs stays on screen while scrolling: the top bar and the
+ * row of groups scroll away (the nav sticks at minus the groups' height).
+ * The heights are measured, as both rows wrap on narrow screens, and given
+ * to the stylesheet: --groups-h for that offset, --tabbar-h for what sits
+ * under the stuck row (a tab's SectionNav).
+ */
+function useStickyHeights() {
+  const nav = useRef<HTMLElement>(null);
+  const groups = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const n = nav.current;
+    const g = groups.current;
+    if (!n || !g || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
+    const set = () => {
+      root.setProperty("--groups-h", `${g.offsetHeight}px`);
+      root.setProperty("--tabbar-h", `${n.offsetHeight - g.offsetHeight}px`);
+    };
+    const ro = new ResizeObserver(set);
+    ro.observe(n);
+    ro.observe(g);
+    set();
+    return () => {
+      ro.disconnect();
+      root.removeProperty("--groups-h");
+      root.removeProperty("--tabbar-h");
+    };
+  }, []);
+  return { nav, groups };
+}
+
+/** Every group and its tabs, from the stuck tab row, so no one has to scroll back up to switch group. */
+function TabMenu({ current, name }: { current: Group; name: (t: Tab) => string }) {
+  const m = useT();
+  const ref = useRef<HTMLDetailsElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const d = ref.current;
+    if (d) d.open = false;
+  }, [pathname]);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const away = (ev: PointerEvent) => {
+      if (d.open && !d.contains(ev.target as Node)) d.open = false;
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, []);
+  const onKey = (ev: KeyboardEvent<HTMLDetailsElement>) => {
+    if (ev.key === "Escape" && ref.current?.open) {
+      ref.current.open = false;
+      ref.current.querySelector("summary")?.focus();
+    }
+  };
+  return (
+    <details className="tab-menu" ref={ref} onKeyDown={onKey}>
+      <summary aria-label={m.tabMenu(m[current.label])} title={m.tabMenu(m[current.label])}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </summary>
+      <div className="tab-menu-pop">
+        {GROUPS.map((g) => (
+          <div key={g.key} className="tab-menu-group">
+            <p className="tab-menu-title">{m[g.label]}</p>
+            <ul>
+              {g.tabs.map((t) => (
+                <li key={t.to}>
+                  <NavLink to={withSearch(t.to)} className={({ isActive }) => (isActive ? "active" : undefined)} onFocus={() => prefetchTab(t.to)} onPointerEnter={() => prefetchTab(t.to)}>
+                    {name(t)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function Dashboard() {
   const { pathname, search } = useLocation();
+  const sticky = useStickyHeights();
   const { group, tab } = groupOf(pathname);
 
   useEffect(() => {
@@ -95,7 +179,7 @@ export function Dashboard() {
   return (
     <div>
       <a href="#main" className="skip-link">{m.skipToContent}</a>
-      <header className="topbar">
+      <header className="topbar dash-topbar">
         <div className="wrap topbar-inner">
           <Link to="/" className="back-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -119,8 +203,8 @@ export function Dashboard() {
         </div>
       </header>
 
-      <nav className="tabs" aria-label={m.dashboardSections}>
-        <div className="wrap tab-groups">
+      <nav className="tabs" aria-label={m.dashboardSections} ref={sticky.nav}>
+        <div className="wrap tab-groups" ref={sticky.groups}>
           {GROUPS.map((g) => (
             <Link
               key={g.key}
@@ -136,6 +220,7 @@ export function Dashboard() {
           ))}
         </div>
         <div className="wrap tabs-inner">
+          <TabMenu current={group} name={tabName} />
           {group.tabs.map((t) => (
             <NavLink key={t.to} to={t.to === tab ? { pathname: t.to, search } : withSearch(t.to)} className={({ isActive }) => `tab-btn${isActive ? " active" : ""}`}
               onPointerEnter={() => prefetchTab(t.to)} onFocus={() => prefetchTab(t.to)}>

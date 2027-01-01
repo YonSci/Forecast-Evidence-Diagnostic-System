@@ -15,6 +15,7 @@ import { LEVEL_HEX } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { months, regionName, useLang, useT } from "../../i18n";
 import type { Messages } from "../../i18n/en";
+import { StatTile } from "../ui/StatTile";
 
 const TABS = ["outlook", "season", "decide", "reports"] as const;
 type TabKey = (typeof TABS)[number];
@@ -112,15 +113,6 @@ function OutlookPreview({ dec }: { dec: Load<DecisionRecord> }) {
   );
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: "dry" | "wet" | "neutral" }) {
-  return (
-    <div className={`tile tile-${tone}`}>
-      <span className="tile-k">{label}</span>
-      <span className="tile-v">{value}</span>
-      <span className="tile-s">{sub}</span>
-    </div>
-  );
-}
 
 const sign = (v: number | null | undefined): "dry" | "wet" | "neutral" => (v == null || v === 0 ? "neutral" : v > 0 ? "dry" : "wet");
 
@@ -143,20 +135,20 @@ function SeasonPreview({ sp, on, ds, spi }: { sp: Load<SeasonProgress>; on: Load
         </div>
       )}
       <div className="tiles">
-        <Tile
+        <StatTile labelFirst
           label={m.tileRain}
           value={rain ? pct(rain.pct_of_normal) : waitV(sp)}
           sub={m.tileRainSub}
           tone={rain?.category === -1 ? "dry" : rain?.category === 1 ? "wet" : "neutral"}
         />
-        <Tile label={m.tileOnset} value={onset ? pct(late) : waitV(on)} sub={m.tileOnsetSub} tone={sign(onset?.half_anom)} />
-        <Tile
+        <StatTile labelFirst label={m.tileOnset} value={onset ? pct(late) : waitV(on)} sub={m.tileOnsetSub} tone={sign(onset?.half_anom)} />
+        <StatTile labelFirst
           label={m.tileDry}
           value={spell ? pct(spell.spell_pct) : waitV(ds)}
           sub={m.tileDrySub(pct(spell?.normal_spell_pct))}
           tone={spell?.spell_pct != null && spell.normal_spell_pct != null ? sign(spell.spell_pct - spell.normal_spell_pct) : "neutral"}
         />
-        <Tile
+        <StatTile labelFirst
           label={m.tileDrought}
           value={dro ? pct(dro.d1) : waitV(spi)}
           sub={m.tileDroughtSub(spi.data ? months(monthLabel(spi.data.month), lang) : "…")}

@@ -18,6 +18,7 @@ import { ShareLink } from "../../components/ui/ShareLink";
 import { useMsgs } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { drought as msgs } from "../../i18n/tabs/drought";
+import { StatTile } from "../../components/ui/StatTile";
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 type Range = "all" | "10y";
@@ -31,14 +32,6 @@ function latestEnding(last: string, monthNum: number): string {
   return `${yr}-${String(monthNum).padStart(2, "0")}`;
 }
 
-function StatTile({ value, label, tone }: { value: string; label: string; tone?: "dry" | "wet" }) {
-  return (
-    <div className={`rain-stat${tone ? ` drought-tile-${tone}` : ""}`}>
-      <div className="rain-stat-value">{value}</div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 /**
  * Drought monitor: the Standardized Precipitation Index (SPI) over Ethiopia

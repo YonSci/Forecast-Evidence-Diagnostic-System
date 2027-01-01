@@ -5,7 +5,7 @@ import type { EnsoOutlook } from "../../api/outlook";
 import { monthLabel } from "../../api/outlook";
 import { signed } from "../../lib/oceanFormat";
 import { months, useLang, useT } from "../../i18n";
-import { useReducedMotion } from "./useReveal";
+import { useReducedMotion } from "../../hooks/useMediaQuery";
 
 type Load<T> = { data: T | null; loading: boolean; error: string | null };
 type Key = "nino34" | "dmi";

@@ -23,6 +23,7 @@ import { signed } from "../../lib/oceanFormat";
 import { DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
 import { DataProblemsNote } from "../../components/status/DataProblemsNote";
+import { StatTile } from "../../components/ui/StatTile";
 
 const VERSIONS: TrackVersion[] = ["beforehand", "knowing"];
 const VERSION = oneOf(VERSIONS, "beforehand");
@@ -46,14 +47,6 @@ function timesText(k: number, n: number): string {
   return n ? `${k} of ${n} times (${Math.round((k / n) * 100)}%)` : "never (no such calls)";
 }
 
-function Tile({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rain-stat">
-      <div className="rain-stat-value">{value}</div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 /**
  * Track record, in two views. "rain": how the ENSO rainfall outlook would
@@ -238,10 +231,10 @@ export function TrackRecord() {
             </div>
             {sum && (
               <div className="rain-stats">
-                <Tile value={rpssText(d?.summary.beforehand?.rpss)} label="skill, ENSO odds a month before (RPSS; 0 = no better than a third each)" />
-                <Tile value={rpssText(d?.summary.knowing?.rpss)} label="skill, knowing the ENSO phase (the best case)" />
-                <Tile value={sum.hit_pct != null ? `${sum.hit_pct}%` : "–"} label={`favoured category came (${sum.hits} of ${sum.calls}; chance about 33%)`} />
-                <Tile value={sum.below_calls ? `${sum.below_hits} of ${sum.below_calls}` : "–"} label="below-normal warnings that came true" />
+                <StatTile value={rpssText(d?.summary.beforehand?.rpss)} label="skill, ENSO odds a month before (RPSS; 0 = no better than a third each)" />
+                <StatTile value={rpssText(d?.summary.knowing?.rpss)} label="skill, knowing the ENSO phase (the best case)" />
+                <StatTile value={sum.hit_pct != null ? `${sum.hit_pct}%` : "–"} label={`favoured category came (${sum.hits} of ${sum.calls}; chance about 33%)`} />
+                <StatTile value={sum.below_calls ? `${sum.below_hits} of ${sum.below_calls}` : "–"} label="below-normal warnings that came true" />
               </div>
             )}
           </div>

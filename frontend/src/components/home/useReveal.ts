@@ -27,17 +27,3 @@ export function useSeen<T extends HTMLElement>(margin = "0px 0px -10% 0px") {
   }, [seen, margin]);
   return [ref, seen] as const;
 }
-
-/** Whether the reader asked for less motion (follows changes to the setting). */
-export function useReducedMotion(): boolean {
-  const query = "(prefers-reduced-motion: reduce)";
-  const [reduce, setReduce] = useState(() => typeof matchMedia !== "undefined" && matchMedia(query).matches);
-  useEffect(() => {
-    if (typeof matchMedia === "undefined") return;
-    const mq = matchMedia(query);
-    const on = () => setReduce(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return reduce;
-}

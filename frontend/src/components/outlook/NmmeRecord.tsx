@@ -5,6 +5,7 @@ import { monthLabel } from "../../api/outlook";
 import { signed } from "../../lib/oceanFormat";
 import { ChartFrame } from "../charts/ChartFrame";
 import { Callout } from "../ui/Callout";
+import { StatTile } from "../ui/StatTile";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SEASON_START: Record<string, number> = { belg: 2, kiremt: 6, ond: 10 };
@@ -32,14 +33,6 @@ function skill(v: number | null | undefined): string {
   return v == null ? "–" : `${signed(v * 100, 0)}%`;
 }
 
-function Tile({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rain-stat">
-      <div className="rain-stat-value">{value}</div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 /** "Positive IOD 99%", with a right / missed mark once the season is over. */
 function CallCell({ call, d, observed }: { call: SeasonCall | undefined; d: Record_; observed: string | null }) {
@@ -132,10 +125,10 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
           )}
         </div>
         <div className="rain-stats">
-          <Tile value={deg(l1?.rmse)} label="typical error one month ahead (RMSE of the 3-month value)" />
-          <Tile value={deg(l7?.rmse)} label="typical error seven months ahead" />
-          <Tile value={o ? `${o.phase_right_pct}%` : "–"} label={`phase named right, leads 1–7 (${o?.phase_right ?? 0} of ${o?.n ?? 0})`} />
-          <Tile value={skill(o?.rpss)} label="skill of its chances against climatology (RPSS; 0 = no better)" />
+          <StatTile value={deg(l1?.rmse)} label="typical error one month ahead (RMSE of the 3-month value)" />
+          <StatTile value={deg(l7?.rmse)} label="typical error seven months ahead" />
+          <StatTile value={o ? `${o.phase_right_pct}%` : "–"} label={`phase named right, leads 1–7 (${o?.phase_right ?? 0} of ${o?.n ?? 0})`} />
+          <StatTile value={skill(o?.rpss)} label="skill of its chances against climatology (RPSS; 0 = no better)" />
         </div>
       </div>
 

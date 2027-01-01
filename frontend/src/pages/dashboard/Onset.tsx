@@ -22,6 +22,7 @@ import { months, regionName, useLang, useMsgs } from "../../i18n";
 import type { Lang } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { onset as msgs } from "../../i18n/tabs/onset";
+import { StatTile } from "../../components/ui/StatTile";
 
 type M = ReturnType<typeof useMsgs<typeof msgs.en>>;
 
@@ -57,14 +58,6 @@ function lateShare(st: OnsetAreaStats): number {
   return (st.shares_pct.late ?? 0) + (st.shares_pct.late_waiting ?? 0) + (st.shares_pct.failed ?? 0);
 }
 
-function Tile({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rain-stat">
-      <div className="rain-stat-value">{value}</div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 /**
  * Season onset: when the rains started this Belg, Kiremt or Bega at every
@@ -251,10 +244,10 @@ export function Onset() {
             </div>
             {e && (
               <div className="rain-stats">
-                <Tile value={`${e.started_pct}%`} label={m.tileStarted(complete)} />
-                <Tile value={L(e.half_label) ?? m.notYet} label={m.tileHalf(e.half_anom, L(e.usual_half_label))} />
-                <Tile value={pct(e.shares_pct.early)} label={m.tileEarly} />
-                <Tile value={`${lateShare(e)}%`} label={m.tileLate(complete)} />
+                <StatTile value={`${e.started_pct}%`} label={m.tileStarted(complete)} />
+                <StatTile value={L(e.half_label) ?? m.notYet} label={m.tileHalf(e.half_anom, L(e.usual_half_label))} />
+                <StatTile value={pct(e.shares_pct.early)} label={m.tileEarly} />
+                <StatTile value={`${lateShare(e)}%`} label={m.tileLate(complete)} />
               </div>
             )}
           </div>

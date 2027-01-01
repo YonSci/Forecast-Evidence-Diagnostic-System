@@ -21,6 +21,7 @@ import { ShareLink } from "../../components/ui/ShareLink";
 import { months, regionName, useLang, useMsgs, type Lang } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { spells as msgs } from "../../i18n/tabs/spells";
+import { StatTile } from "../../components/ui/StatTile";
 
 type Layer = "longest" | "now" | "rarity";
 const LAYER = oneOf<Layer>(["longest", "now", "rarity"], "longest");
@@ -46,14 +47,6 @@ function pct(v: number | null | undefined): string {
   return v == null ? "–" : `${v}%`;
 }
 
-function Tile({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rain-stat">
-      <div className="rain-stat-value">{value}</div>
-      <div className="rain-stat-label">{label}</div>
-    </div>
-  );
-}
 
 /**
  * Dry spells: after the rains have started, runs of dekads with under half
@@ -222,13 +215,13 @@ export function DrySpells() {
             </div>
             {e && e.spell_pct != null && (
               <div className="rain-stats">
-                <Tile value={`${e.spell_pct}%`} label={m.tileHad(complete)} />
-                <Tile value={pct(e.normal_spell_pct)} label={m.tileAverage(p.base, complete)} />
-                <Tile value={pct(e.spell_pct_by_enso["El Niño"])} label={m.tileElNino(complete)} />
+                <StatTile value={`${e.spell_pct}%`} label={m.tileHad(complete)} />
+                <StatTile value={pct(e.normal_spell_pct)} label={m.tileAverage(p.base, complete)} />
+                <StatTile value={pct(e.spell_pct_by_enso["El Niño"])} label={m.tileElNino(complete)} />
                 {!complete ? (
-                  <Tile value={pct(e.spell_now_pct)} label={m.tileNow} />
+                  <StatTile value={pct(e.spell_now_pct)} label={m.tileNow} />
                 ) : (
-                  <Tile value={pct(e.spell_pct_by_enso["La Niña"])} label={m.tileLaNina} />
+                  <StatTile value={pct(e.spell_pct_by_enso["La Niña"])} label={m.tileLaNina} />
                 )}
               </div>
             )}

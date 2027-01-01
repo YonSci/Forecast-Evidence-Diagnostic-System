@@ -142,6 +142,18 @@ export const am: Messages = {
   dashboard: "ዳሽቦርድ",
   dashboardSections: "የዳሽቦርዱ ክፍሎች",
   englishOnly: "የዚህ ገጽ ዝርዝር መረጃ ለጊዜው በእንግሊዝኛ ብቻ ነው።",
+  tabMenu: (group: string) => `${group}፦ ሁሉም የዳሽቦርዱ ክፍሎች`,
+
+  // Shared page pieces (components/ui)
+  howToRead: "ይህን እንዴት ማንበብ እንደሚቻል",
+  verdict: "በአጭሩ",
+  asOf: (date: string) => `መረጃው እስከ ${date}`,
+  loadingVerdict: "ማጠቃለያው በመጫን ላይ…",
+  onThisPage: "በዚህ ገጽ",
+  moreOptions: "ተጨማሪ ምርጫዎች",
+  moreOptionsChanged: (n: number) => `${n} ተቀይሯል`,
+  options: "ምርጫዎች",
+  closeOptions: "ጨርስ",
 
   // Dashboard groups and tabs
   groupDecide: "ውሳኔ",
