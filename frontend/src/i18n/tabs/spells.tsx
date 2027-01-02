@@ -67,6 +67,14 @@ export interface RuleArgs {
 
 const en = {
   title: "Dry spells",
+  lead: "Where the rains, once started, have broken into dry spells, against 1991–2020 and past El Niño and La Niña seasons.",
+  verdictSoFar: (season: string, year: number, through: string, place: string, spell: number, normal: number | null) =>
+    `${season} ${year} to ${through}, ${place}: ${spell}% of the area has had a dry spell${normal != null ? `, against ${normal}% in an average ${season} by now` : ""}.`,
+  verdictDone: (season: string, year: number, place: string, spell: number, normal: number | null) =>
+    `${season} ${year}, ${place}: ${spell}% of the area had a dry spell${normal != null ? `, against ${normal}% in an average ${season}` : ""}.`,
+  kMore: "More than usual",
+  kFewer: "Fewer than usual",
+  kSame: "As usual",
   intro:
     "Breaks in the rains after they have started: dekads (10 days) with under half their normal rain, and spells of two or more in a row, at every location and for each region, against an average season and past El Niño and La Niña seasons. From CHIRPS 10-day rainfall, updated every dekad.",
   bulletin: "Rainfall bulletin (print / PDF)",
@@ -238,6 +246,14 @@ const en = {
 
 const am: Shape<typeof en> = {
   title: "ደረቅ ጊዜያት",
+  lead: "ዝናቡ ከጀመረ በኋላ በደረቅ ጊዜያት የተቋረጠበት፣ ከ1991–2020 እና ከቀደሙት የኤል ኒኞ እና የላ ኒና ወቅቶች ጋር ሲነጻጸር።",
+  verdictSoFar: (season, year, through, place, spell, normal) =>
+    `${season} ${year} እስከ ${through}፣ ${place}፦ ከአካባቢው ${spell}% ደረቅ ጊዜ አጋጥሞታል${normal != null ? `፤ በአማካይ ${season} እስከዚህ ጊዜ ${normal}%` : ""}።`,
+  verdictDone: (season, year, place, spell, normal) =>
+    `${season} ${year}፣ ${place}፦ ከአካባቢው ${spell}% ደረቅ ጊዜ አጋጥሞት ነበር${normal != null ? `፤ በአማካይ ${season} ${normal}%` : ""}።`,
+  kMore: "ከወትሮው የበዛ",
+  kFewer: "ከወትሮው ያነሰ",
+  kSame: "እንደ ወትሮው",
   intro:
     "ዝናቡ ከጀመረ በኋላ የሚከሰቱ የዝናብ መቋረጦች፦ ከመደበኛ ዝናባቸው ግማሽ በታች ያገኙ አሥር ቀናት (10 ቀናት)፣ እና በተከታታይ ሁለት ወይም ከዚያ በላይ የሆኑ ደረቅ ጊዜያት፣ በእያንዳንዱ ቦታና ለእያንዳንዱ ክልል፣ ከአማካይ ወቅትና ካለፉ የኤል ኒኞና የላ ኒና ወቅቶች ጋር ሲነጻጸሩ። ከCHIRPS የአሥር ቀን የዝናብ መረጃ፣ በየአሥር ቀኑ የሚዘመን።",
   bulletin: "የዝናብ መግለጫ (ለኅትመት / PDF)",

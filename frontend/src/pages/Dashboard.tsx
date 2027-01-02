@@ -7,6 +7,7 @@ import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { ApiHealthBanner } from "../components/ui/ApiHealthBanner";
 import { InstallButton } from "../components/ui/InstallButton";
 import { PageBoundary } from "../components/ui/PageBoundary";
+import { rememberTab, tabSearch } from "../lib/tabMemory";
 import { prefetchTab } from "./load";
 
 type Tab = { to: string; label: string; icon: string };
@@ -58,9 +59,9 @@ const GROUPS: Group[] = [
 // Returning to a group reopens the tab last used in it (kept for the session).
 const lastTab: Record<string, string> = {};
 // Each tab's choices (its address query) when last left, so going back to a
-// tab from the menu returns to the view left there.
-const lastSearch: Record<string, string> = {};
-const withSearch = (to: string) => ({ pathname: to, search: lastSearch[to] ?? "" });
+// tab from the menu returns to the view left there; the Season tabs also
+// take the season, year and place chosen on one another (lib/tabMemory).
+const withSearch = (to: string) => ({ pathname: to, search: tabSearch(to) });
 
 // Tabs whose own text is translated (the others note they're in English).
 const TRANSLATED = new Set(["season", "onset", "dry-spells", "drought"]);
@@ -164,9 +165,8 @@ export function Dashboard() {
   useEffect(() => {
     if (tab) lastTab[group.key] = tab;
   }, [group.key, tab]);
-  useEffect(() => {
-    if (tab) lastSearch[tab] = search;
-  }, [tab, search]);
+  // Noted while drawing (it is idempotent), so the links below already carry it.
+  if (tab) rememberTab(tab, search);
   const m = useT();
   const tabName = (t: Tab) => (m[`tab_${t.to}` as keyof Messages] as string | undefined) ?? t.label;
   const current = group.tabs.find((t) => t.to === tab);

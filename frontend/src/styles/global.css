@@ -1177,8 +1177,10 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .rain-selection-item { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .rain-map-anchor { scroll-margin-top: calc(var(--sticky-top, 0px) + 12px); }
 .rain-stats-gap { margin-bottom: 14px; }
+.tiles-note { margin: 0 0 8px; }
 .map-legend-gap { margin-top: 10px; }
 .map-note { margin-top: 6px; }
+.legend-note { margin-top: 6px; }
 .analog-controls { border: none; padding: 0; background: none; }
 .analog-method { margin-top: 8px; }
 .btn.btn-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

@@ -22,6 +22,9 @@ import { months, regionName, useLang, useMsgs, type Lang } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { spells as msgs } from "../../i18n/tabs/spells";
 import { StatTile } from "../../components/ui/StatTile";
+import { Verdict } from "../../components/ui/Verdict";
+import { PlaceSelect, SeasonTabLayout, SeasonYearFields } from "../../components/season/SeasonTabLayout";
+import { tabLink } from "../../lib/tabMemory";
 
 type Layer = "longest" | "now" | "rarity";
 const LAYER = oneOf<Layer>(["longest", "now", "rarity"], "longest");
@@ -113,14 +116,20 @@ export function DrySpells() {
   );
   const pick = (code: string) => setPlace(code === "ET" ? {} : { region: code });
 
+  // The verdict speaks for the chosen region, or for Ethiopia (a clicked point has the place card).
+  const vArea = p && place.region ? p.regions.find((r) => r.pcode === place.region) ?? null : null;
+  const vStats = vArea ? vArea.stats : e;
+  const vName = vArea ? regionName(vArea.name, lang) : c.ethiopia;
+  const vSpell = vStats?.spell_pct ?? null;
+  const vNormal = vStats?.normal_spell_pct ?? null;
+  const vMore = vSpell != null && vNormal != null ? Math.sign(vSpell - vNormal) : null;
+
   return (
-    <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>{m.title}</h2>
-          <p className="sub">{m.intro}</p>
-        </div>
-        <div className="head-actions">
+    <SeasonTabLayout
+      title={m.title}
+      summary={m.lead}
+      actions={
+        <>
           <ShareLink />
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             {m.bulletin}
@@ -142,215 +151,235 @@ export function DrySpells() {
             />
             <DownloadCsv plain name="dry-spells-regions" params={{ season, year }} label={m.csvRegions} what={m.csvRegionsWhat} />
           </CsvGroup>
-        </div>
-      </div>
-
-      <div className="control-bar sst-controls">
-        <div className="control-field sst-control-narrow">
-          <label>{c.season}</label>
-          <div className="scope-toggle" role="group" aria-label={c.season}>
-            {RAIN_SEASONS.map((x) => (
-              <button key={x.key} className={p?.season === x.key ? "active" : ""} aria-pressed={p?.season === x.key} onClick={() => { setSeason(x.key); setYear(null); }}>
-                {c.seasonLabel[x.key] ?? x.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label htmlFor="spell-year">{c.year}</label>
-          <select id="spell-year" className="control-select" value={p?.year ?? ""} onChange={(ev) => setYear(Number(ev.target.value))} disabled={!p}>
-            {[...(p?.years ?? [])].reverse().map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label>{c.mapShows}</label>
-          <div className="scope-toggle" role="group" aria-label={c.mapShows}>
-            <button className={layer === "longest" ? "active" : ""} aria-pressed={layer === "longest"} onClick={() => setLayer("longest")}>{m.layerLongest}</button>
-            <button className={layer === "now" ? "active" : ""} aria-pressed={layer === "now"} onClick={() => setLayer("now")} disabled={complete} title={complete ? m.seasonOver : undefined}>{m.layerNow}</button>
-            <button className={layer === "rarity" ? "active" : ""} aria-pressed={layer === "rarity"} onClick={() => setLayer("rarity")}>{m.layerRarity}</button>
-          </div>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
-        </div>
-      </div>
-
-      {ov.error ? (
-        <div className="card map-empty-card">
-          <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
-        </div>
-      ) : !p ? (
-        <p className="hint">{m.loadingPage}</p>
-      ) : (
-        <>
-          <div className="rain-summary">
-            <div className="rain-summary-text">
-              {m.summary({
-                season: seasonShort,
-                year: p.year,
-                through,
-                reached: p.reached,
-                nDekads: p.n_dekads,
-                prelim: prelimDekads,
-                complete,
-                e:
-                  e && e.spell_pct != null
-                    ? {
-                        spell: e.spell_pct,
-                        normal: e.normal_spell_pct,
-                        rank: e.rank_widest != null && e.rank_widest <= 10 ? e.rank_widest : null,
-                        of: e.of,
-                        now: pct(e.spell_now_pct),
-                        dryNow: pct(e.dry_now_pct),
-                      }
-                    : null,
-                enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
-              })}
-              {!complete && !p.last_counts && (
-                <span className="hint">{m.lastNotCount(p.wet_normal_mm)}</span>
-              )}
-              {ov.loading && <span className="hint"> {c.updating}</span>}
-            </div>
-            {e && e.spell_pct != null && (
-              <div className="rain-stats">
-                <StatTile value={`${e.spell_pct}%`} label={m.tileHad(complete)} />
-                <StatTile value={pct(e.normal_spell_pct)} label={m.tileAverage(p.base, complete)} />
-                <StatTile value={pct(e.spell_pct_by_enso["El Niño"])} label={m.tileElNino(complete)} />
-                {!complete ? (
-                  <StatTile value={pct(e.spell_now_pct)} label={m.tileNow} />
-                ) : (
-                  <StatTile value={pct(e.spell_pct_by_enso["La Niña"])} label={m.tileLaNina} />
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="season-top">
-            <div>
-              <AnomalyLeafletMap
-                showRegions
-                overlay={overlay}
-                grid={grid}
-                height={500}
-                hideLegend
-                hoverFormat={hover}
-                onMapClick={(lat, lon) => setPlace({ lat, lon })}
-                marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
-                emptyReason={m.noMap}
-              />
-              <div className="leaflet-map-card" style={{ marginTop: 10 }}>
-                <div className="binned-legend-title">
-                  {layer === "longest" ? m.legLongest : layer === "now" ? m.legNow(through) : m.legRarity(p.base)}
-                </div>
-                <div className="prob-legend onset-legend">
-                  {layer === "rarity"
-                    ? RARITY.map((x) => <span key={x.key}><i style={{ background: x.color }} /> {x.label(m)}</span>)
-                    : CLASSES.map((x) => <span key={x.code}><i style={{ background: x.color }} /> {x.label(m, layer === "now")}</span>)}
-                </div>
-              </div>
-              <p className="hint" style={{ marginTop: 6 }}>
-                {m.mapHint(m.rule({ rule: p.rule, dryFraction: p.dry_fraction, wetMm: p.wet_normal_mm, spell: p.spell_dekads, base: p.base }), seasonShort)}
-              </p>
-            </div>
-
-            <div className="card season-detail">
-              <div className="card-head">
-                <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia, s?.place.kind === "point")}</h3>
-                <select
-                  className="control-select"
-                  aria-label={c.place}
-                  value={place.region ?? (place.lat != null ? "point" : "ET")}
-                  onChange={(ev) => ev.target.value !== "point" && pick(ev.target.value)}
-                >
-                  <option value="ET">{c.ethiopia}</option>
-                  {[...p.regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-                    <option key={r.pcode} value={r.pcode}>{regionName(r.name, lang)}</option>
-                  ))}
-                  {place.lat != null && <option value="point">{place.name ?? c.clickedLocation}</option>}
-                </select>
-              </div>
-              {ser.error ? (
-                <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
-              ) : !s ? (
-                <p className="hint">{c.loading}</p>
-              ) : isSpellPoint(s) ? (
-                <>
-                  <p className="season-place-text">{pointText(m, s, seasonShort, complete, lang)}</p>
-                  {s.place.monitored && (
-                    <>
-                      <SpellRainChart s={s} />
-                      <h4 className="onset-subhead">{m.histPoint(seasonShort, s.years[0])}</h4>
-                      <SpellHistory s={s} />
-                      <SpellByEnso rows={s.by_enso} />
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p className="season-place-text">{areaText(m, s, seasonShort, complete, lang)}</p>
-                  {s.stats && (
-                    <>
-                      <SpellAreaChart s={s} />
-                      <h4 className="onset-subhead">{m.histArea(seasonShort, s.years[0])}</h4>
-                      <SpellHistory s={s} />
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="card-head" style={{ marginTop: 24 }}>
-            <h3>{m.allRegions(seasonShort, p.year)}</h3>
-            <span className="hint">{m.tableHint(complete)}</span>
-          </div>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label={m.allRegions(seasonShort, p.year)}>
-            <table className="regions-table">
-              <thead>
-                <tr>
-                  <th>{c.region}</th>
-                  <th className="num">{m.thStarted}</th>
-                  <th className="num">{m.thHad}</th>
-                  <th className="num">{m.thAverage(complete)}</th>
-                  <th className="num">{m.thElNino}</th>
-                  <th className="num">{m.thLaNina}</th>
-                  {!complete && <th className="num">{m.thNow}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r: SpellArea) => (
-                  <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
-                    <td>
-                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
-                      {r.small && <span className="hint"> · {c.small}</span>}
-                      {r.minor && <span className="hint"> · {c.minorSeason}</span>}
-                    </td>
-                    {r.stats ? (
-                      <RegionCells st={r.stats} complete={complete} />
-                    ) : (
-                      <td colSpan={complete ? 5 : 6} className="hint">{m.noRegular(seasonShort)}</td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <Callout title={m.readingTitle}>
-            {m.reading(p.wet_normal_mm, <Link to="/dashboard/onset">{m.onsetLink}</Link>, <Link to="/dashboard/season">{m.seasonLink}</Link>)}
-          </Callout>
-          <p className="hint">
-            {m.source(
-              p.source,
-              months(dekadText(p.last_final_dekad), lang),
-              p.last_dekad !== p.last_final_dekad ? months(dekadText(p.last_dekad), lang) : null,
-            )}
-          </p>
         </>
-      )}
-    </div>
+      }
+      howTo={
+        p ? (
+          <>
+            <p>{m.intro}</p>
+            <Callout title={m.readingTitle}>
+              {m.reading(p.wet_normal_mm, <Link to={tabLink("onset")}>{m.onsetLink}</Link>, <Link to={tabLink("season")}>{m.seasonLink}</Link>)}
+            </Callout>
+          </>
+        ) : (
+          <p>{m.intro}</p>
+        )
+      }
+      verdict={
+        ov.error ? null : !p ? (
+          <Verdict loading />
+        ) : (
+          <Verdict
+            tone={vMore === 1 ? "dry" : "neutral"}
+            kicker={vMore == null ? undefined : vMore > 0 ? m.kMore : vMore < 0 ? m.kFewer : m.kSame}
+            detail={
+              <p>
+                {m.summary({
+                  season: seasonShort,
+                  year: p.year,
+                  through,
+                  reached: p.reached,
+                  nDekads: p.n_dekads,
+                  prelim: prelimDekads,
+                  complete,
+                  e:
+                    e && e.spell_pct != null
+                      ? {
+                          spell: e.spell_pct,
+                          normal: e.normal_spell_pct,
+                          rank: e.rank_widest != null && e.rank_widest <= 10 ? e.rank_widest : null,
+                          of: e.of,
+                          now: pct(e.spell_now_pct),
+                          dryNow: pct(e.dry_now_pct),
+                        }
+                      : null,
+                  enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
+                })}
+                {!complete && !p.last_counts && <span className="hint">{m.lastNotCount(p.wet_normal_mm)}</span>}
+                {ov.loading && <span className="hint"> {c.updating}</span>}
+              </p>
+            }
+          >
+            {vSpell != null
+              ? complete
+                ? m.verdictDone(seasonShort, p.year, vName, vSpell, vNormal)
+                : m.verdictSoFar(seasonShort, p.year, through, vName, vSpell, vNormal)
+              : `${vName}: ${m.noRegular(seasonShort)}.`}
+          </Verdict>
+        )
+      }
+      controlsSummary={p ? `${c.seasonLabel[p.season] ?? p.season} ${p.year} · ${s ? regionName(s.place.name, lang) : vName}` : undefined}
+      controls={
+        <>
+          <SeasonYearFields
+            idPrefix="spell"
+            current={p?.season}
+            year={p?.year}
+            years={p?.years ?? []}
+            onSeason={(k) => { setSeason(k); setYear(null); }}
+            onYear={setYear}
+          />
+          <div className="control-field sst-control-narrow">
+            <label>{c.mapShows}</label>
+            <div className="scope-toggle" role="group" aria-label={c.mapShows}>
+              <button className={layer === "longest" ? "active" : ""} aria-pressed={layer === "longest"} onClick={() => setLayer("longest")}>{m.layerLongest}</button>
+              <button className={layer === "now" ? "active" : ""} aria-pressed={layer === "now"} onClick={() => setLayer("now")} disabled={complete} title={complete ? m.seasonOver : undefined}>{m.layerNow}</button>
+              <button className={layer === "rarity" ? "active" : ""} aria-pressed={layer === "rarity"} onClick={() => setLayer("rarity")}>{m.layerRarity}</button>
+            </div>
+          </div>
+          <div className="control-field sst-control-narrow">
+            <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
+          </div>
+        </>
+      }
+      status={
+        ov.error ? (
+          <div className="card map-empty-card">
+            <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
+          </div>
+        ) : !p ? (
+          <p className="hint">{m.loadingPage}</p>
+        ) : undefined
+      }
+      tilesNote={vArea ? c.tilesEthiopia : undefined}
+      tiles={
+        p && e && e.spell_pct != null && (
+          <>
+            <StatTile value={`${e.spell_pct}%`} label={m.tileHad(complete)} />
+            <StatTile value={pct(e.normal_spell_pct)} label={m.tileAverage(p.base, complete)} />
+            <StatTile value={pct(e.spell_pct_by_enso["El Niño"])} label={m.tileElNino(complete)} />
+            {!complete ? (
+              <StatTile value={pct(e.spell_now_pct)} label={m.tileNow} />
+            ) : (
+              <StatTile value={pct(e.spell_pct_by_enso["La Niña"])} label={m.tileLaNina} />
+            )}
+          </>
+        )
+      }
+      sections={
+        !p
+          ? []
+          : [
+              {
+                id: "spells-map",
+                nav: c.navMapPlace,
+                title: c.mapAndPlace,
+                body: (
+                  <div className="season-top">
+                    <div>
+                      <AnomalyLeafletMap
+                        showRegions
+                        overlay={overlay}
+                        grid={grid}
+                        height={500}
+                        hideLegend
+                        hoverFormat={hover}
+                        onMapClick={(lat, lon) => setPlace({ lat, lon })}
+                        marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
+                        emptyReason={m.noMap}
+                      />
+                      <div className="leaflet-map-card map-legend-gap">
+                        <div className="binned-legend-title">
+                          {layer === "longest" ? m.legLongest : layer === "now" ? m.legNow(through) : m.legRarity(p.base)}
+                        </div>
+                        <div className="prob-legend onset-legend">
+                          {layer === "rarity"
+                            ? RARITY.map((x) => <span key={x.key}><i style={{ background: x.color }} /> {x.label(m)}</span>)
+                            : CLASSES.map((x) => <span key={x.code}><i style={{ background: x.color }} /> {x.label(m, layer === "now")}</span>)}
+                        </div>
+                      </div>
+                      <p className="hint map-note">
+                        {m.mapHint(m.rule({ rule: p.rule, dryFraction: p.dry_fraction, wetMm: p.wet_normal_mm, spell: p.spell_dekads, base: p.base }), seasonShort)}
+                      </p>
+                    </div>
+
+                    <div className="card season-detail">
+                      <div className="card-head">
+                        <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia, s?.place.kind === "point")}</h3>
+                        <PlaceSelect regions={p.regions} place={place} onPick={pick} />
+                      </div>
+                      {ser.error ? (
+                        <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
+                      ) : !s ? (
+                        <p className="hint">{c.loading}</p>
+                      ) : isSpellPoint(s) ? (
+                        <>
+                          <p className="season-place-text">{pointText(m, s, seasonShort, complete, lang)}</p>
+                          {s.place.monitored && (
+                            <>
+                              <SpellRainChart s={s} />
+                              <h4 className="onset-subhead">{m.histPoint(seasonShort, s.years[0])}</h4>
+                              <SpellHistory s={s} />
+                              <SpellByEnso rows={s.by_enso} />
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p className="season-place-text">{areaText(m, s, seasonShort, complete, lang)}</p>
+                          {s.stats && (
+                            <>
+                              <SpellAreaChart s={s} />
+                              <h4 className="onset-subhead">{m.histArea(seasonShort, s.years[0])}</h4>
+                              <SpellHistory s={s} />
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: "spells-regions",
+                nav: c.navRegions,
+                title: m.allRegions(seasonShort, p.year),
+                hint: m.tableHint(complete),
+                body: (
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label={c.tableOf(m.allRegions(seasonShort, p.year))}>
+                    <table className="regions-table sticky-first">
+                      <thead>
+                        <tr>
+                          <th>{c.region}</th>
+                          <th className="num">{m.thStarted}</th>
+                          <th className="num">{m.thHad}</th>
+                          <th className="num">{m.thAverage(complete)}</th>
+                          <th className="num">{m.thElNino}</th>
+                          <th className="num">{m.thLaNina}</th>
+                          {!complete && <th className="num">{m.thNow}</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r: SpellArea) => (
+                          <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
+                            <td>
+                              <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
+                              {r.small && <span className="hint"> · {c.small}</span>}
+                              {r.minor && <span className="hint"> · {c.minorSeason}</span>}
+                            </td>
+                            {r.stats ? (
+                              <RegionCells st={r.stats} complete={complete} />
+                            ) : (
+                              <td colSpan={complete ? 5 : 6} className="hint">{m.noRegular(seasonShort)}</td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ),
+              },
+            ]
+      }
+      source={
+        p &&
+        m.source(
+          p.source,
+          months(dekadText(p.last_final_dekad), lang),
+          p.last_dekad !== p.last_final_dekad ? months(dekadText(p.last_dekad), lang) : null,
+        )
+      }
+    />
   );
 }
 

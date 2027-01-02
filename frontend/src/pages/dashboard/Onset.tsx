@@ -23,6 +23,9 @@ import type { Lang } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { onset as msgs } from "../../i18n/tabs/onset";
 import { StatTile } from "../../components/ui/StatTile";
+import { Verdict } from "../../components/ui/Verdict";
+import { PlaceSelect, SeasonTabLayout, SeasonYearFields } from "../../components/season/SeasonTabLayout";
+import { tabLink } from "../../lib/tabMemory";
 
 type M = ReturnType<typeof useMsgs<typeof msgs.en>>;
 
@@ -142,14 +145,18 @@ export function Onset() {
   const pick = (code: string) => setPlace(code === "ET" ? {} : { region: code });
   const legend = ONSET_STATUSES.filter((x) => !complete || !["pending", "waiting", "late_waiting"].includes(x));
 
+  // The verdict speaks for the chosen region, or for Ethiopia (a clicked point has the place card).
+  const vArea = p && place.region ? p.regions.find((r) => r.pcode === place.region) ?? null : null;
+  const vStats = vArea ? vArea.stats : e;
+  const vName = vArea ? regionName(vArea.name, lang) : c.ethiopia;
+  const vAnom = vStats?.half_label ? vStats.half_anom : null;
+
   return (
-    <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>{m.title}</h2>
-          <p className="sub">{m.intro}</p>
-        </div>
-        <div className="head-actions">
+    <SeasonTabLayout
+      title={m.title}
+      summary={m.lead}
+      actions={
+        <>
           <ShareLink />
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             {m.bulletin}
@@ -171,224 +178,240 @@ export function Onset() {
             />
             <DownloadCsv plain name="onset-regions" params={{ season, year }} label={m.csvRegions} what={m.csvRegionsWhat} />
           </CsvGroup>
-        </div>
-      </div>
-
-      <div className="control-bar sst-controls">
-        <div className="control-field sst-control-narrow">
-          <label>{c.season}</label>
-          <div className="scope-toggle" role="group" aria-label={c.season}>
-            {RAIN_SEASONS.map((x) => (
-              <button key={x.key} className={p?.season === x.key ? "active" : ""} aria-pressed={p?.season === x.key} onClick={() => { setSeason(x.key); setYear(null); }}>
-                {c.seasonLabel[x.key] ?? x.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label htmlFor="onset-year">{c.year}</label>
-          <select id="onset-year" className="control-select" value={p?.year ?? ""} onChange={(ev) => setYear(Number(ev.target.value))} disabled={!p}>
-            {[...(p?.years ?? [])].reverse().map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label>{c.mapShows}</label>
-          <div className="scope-toggle" role="group" aria-label={c.mapShows}>
-            <button className={layer === "status" ? "active" : ""} aria-pressed={layer === "status"} onClick={() => setLayer("status")}>{m.layerStatus}</button>
-            <button className={layer === "date" ? "active" : ""} aria-pressed={layer === "date"} onClick={() => setLayer("date")}>{m.layerDate}</button>
-            <button className={layer === "usual" ? "active" : ""} aria-pressed={layer === "usual"} onClick={() => setLayer("usual")}>{m.layerUsual}</button>
-          </div>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
-        </div>
-      </div>
-
-      {ov.error ? (
-        <div className="card map-empty-card">
-          <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
-        </div>
-      ) : !p ? (
-        <p className="hint">{m.loadingPage}</p>
-      ) : (
-        <>
-          <div className="rain-summary">
-            <div className="rain-summary-text">
-              {m.summary({
-                season: seasonShort,
-                year: p.year,
-                through: months(p.through, lang),
-                reached: p.reached,
-                nDekads: p.n_dekads,
-                prelim: prelimDekads,
-                complete,
-                e: e
-                  ? {
-                      started: e.started_pct,
-                      half: L(e.half_label),
-                      usualHalf: L(e.usual_half_label),
-                      early: pct(e.shares_pct.early),
-                      normal: pct(e.shares_pct.normal),
-                      late: pct(e.shares_pct.late),
-                      lateWaiting: pct(e.shares_pct.late_waiting),
-                      failed: pct(e.shares_pct.failed),
-                      anyFailed: !!e.shares_pct.failed,
-                      continuing: e.continuing_pct,
-                    }
-                  : null,
-                enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
-              })}
-              {ov.loading && <span className="hint"> {c.updating}</span>}
-            </div>
-            {e && (
-              <div className="rain-stats">
-                <StatTile value={`${e.started_pct}%`} label={m.tileStarted(complete)} />
-                <StatTile value={L(e.half_label) ?? m.notYet} label={m.tileHalf(e.half_anom, L(e.usual_half_label))} />
-                <StatTile value={pct(e.shares_pct.early)} label={m.tileEarly} />
-                <StatTile value={`${lateShare(e)}%`} label={m.tileLate(complete)} />
-              </div>
-            )}
-          </div>
-
-          <div className="season-top">
-            <div>
-              <AnomalyLeafletMap
-                showRegions
-                overlay={overlay}
-                grid={grid}
-                height={500}
-                hideLegend
-                hoverFormat={hover}
-                onMapClick={(lat, lon) => setPlace({ lat, lon })}
-                marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
-                emptyReason={m.noMap}
-              />
-              <div className="leaflet-map-card" style={{ marginTop: 10 }}>
-                {layer === "status" ? (
-                  <div className="prob-legend onset-legend">
-                    {legend.map((x) => (
-                      <span key={x}><i style={{ background: ONSET_HEX[x] }} /> {m.status[x]}</span>
-                    ))}
-                  </div>
-                ) : (
-                  <DateLegend p={p} S={S} showNotStarted={layer === "date"} />
-                )}
-              </div>
-              <p className="hint" style={{ marginTop: 6 }}>
-                {m.mapHint(m.rule(p.rule, p.onset_mm, p.follow_mm), months(p.pre_dekad, lang), months(p.search_last, lang), p.base, seasonShort, p.min_clim_mm)}
-              </p>
-            </div>
-
-            <div className="card season-detail">
-              <div className="card-head">
-                <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia, s?.place.kind === "point")}</h3>
-                <select
-                  className="control-select"
-                  aria-label={c.place}
-                  value={place.region ?? (place.lat != null ? "point" : "ET")}
-                  onChange={(ev) => ev.target.value !== "point" && pick(ev.target.value)}
-                >
-                  <option value="ET">{c.ethiopia}</option>
-                  {[...p.regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-                    <option key={r.pcode} value={r.pcode}>{regionName(r.name, lang)}</option>
-                  ))}
-                  {place.lat != null && <option value="point">{place.name ?? c.clickedLocation}</option>}
-                </select>
-              </div>
-              {ser.error ? (
-                <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
-              ) : !s ? (
-                <p className="hint">{c.loading}</p>
-              ) : isPointSeries(s) ? (
-                <>
-                  <p className="season-place-text">{pointText(m, lang, s, seasonShort, complete)}</p>
-                  <OnsetRainChart s={s} />
-                  {s.place.has_onset && (
-                    <>
-                      <h4 className="onset-subhead">{m.pointHistory(seasonShort, s.years[0])}</h4>
-                      <OnsetHistory s={s} />
-                      <OnsetByEnsoTable rows={s.by_enso} what={m.byEnsoStart} />
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p className="season-place-text">{areaText(m, lang, s.stats, regionName(s.place.name, lang), seasonShort, complete)}</p>
-                  {s.stats ? (
-                    <>
-                      <OnsetSpreadChart s={s} />
-                      <h4 className="onset-subhead">{m.areaHistory(seasonShort, s.years[0])}</h4>
-                      <OnsetHistory s={s} />
-                      <OnsetByEnsoTable rows={s.by_enso} what={m.byEnsoHalf} />
-                    </>
-                  ) : null}
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="card-head" style={{ marginTop: 24 }}>
-            <h3>{m.allRegions(seasonShort, p.year)}</h3>
-            <span className="hint">{m.regionsHint}</span>
-          </div>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label={m.allRegions(seasonShort, p.year)}>
-            <table className="regions-table">
-              <thead>
-                <tr>
-                  <th>{c.region}</th>
-                  <th className="num">{m.thOnsetArea}</th>
-                  <th className="num">{m.thStarted}</th>
-                  <th>{m.thHalfBy}</th>
-                  <th>{m.thUsually}</th>
-                  <th className="num">{m.thEarly}</th>
-                  <th className="num">{m.thOnTime}</th>
-                  <th className="num">{m.thLate}</th>
-                  {!complete && <th className="num">{m.thNotStartedLate}</th>}
-                  {complete && <th className="num">{m.thNoOnset}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r: OnsetArea) => (
-                  <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
-                    <td>
-                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
-                      {r.small && <span className="hint"> · {c.small}</span>}
-                    </td>
-                    {r.stats ? (
-                      <>
-                        <td className="num" title={m.onsetAreaTitle}>{pct(r.stats.onset_area_pct)}</td>
-                        <td className="num">{r.stats.started_pct}%</td>
-                        <td>{L(r.stats.half_label) ?? <span className="hint">{m.notYet}</span>}</td>
-                        <td>{L(r.stats.usual_half_label) ?? "–"}</td>
-                        <td className="num">{pct(r.stats.shares_pct.early)}</td>
-                        <td className="num">{pct(r.stats.shares_pct.normal)}</td>
-                        <td className="num">{pct(r.stats.shares_pct.late)}</td>
-                        <td className="num">{pct(complete ? r.stats.shares_pct.failed : r.stats.shares_pct.late_waiting)}</td>
-                      </>
-                    ) : (
-                      <td colSpan={8} className="hint">{m.noRegular(seasonShort)}</td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <Callout title={m.readingTitle}>
-            {m.reading(<Link to="/dashboard/season">{m.seasonLink}</Link>, <Link to="/dashboard/enso-rainfall">{m.ensoLink}</Link>)}
-          </Callout>
-          <p className="hint">
-            {m.source(
-              p.source,
-              months(dekadText(p.last_final_dekad), lang),
-              p.last_dekad !== p.last_final_dekad ? months(dekadText(p.last_dekad), lang) : null,
-            )}
-          </p>
         </>
-      )}
-    </div>
+      }
+      howTo={
+        <>
+          <p>{m.intro}</p>
+          <Callout title={m.readingTitle}>
+            {m.reading(<Link to={tabLink("season")}>{m.seasonLink}</Link>, <Link to="/dashboard/enso-rainfall">{m.ensoLink}</Link>)}
+          </Callout>
+        </>
+      }
+      verdict={
+        ov.error ? null : !p ? (
+          <Verdict loading />
+        ) : (
+          <Verdict
+            tone={vAnom != null && vAnom > 0 ? "dry" : "neutral"}
+            kicker={!vStats ? undefined : !vStats.half_label ? m.kNotYet : vAnom == null || vAnom === 0 ? m.kOnTime : vAnom < 0 ? m.kEarly : m.kLate}
+            detail={
+              <p>
+                {m.summary({
+                  season: seasonShort,
+                  year: p.year,
+                  through: months(p.through, lang),
+                  reached: p.reached,
+                  nDekads: p.n_dekads,
+                  prelim: prelimDekads,
+                  complete,
+                  e: e
+                    ? {
+                        started: e.started_pct,
+                        half: L(e.half_label),
+                        usualHalf: L(e.usual_half_label),
+                        early: pct(e.shares_pct.early),
+                        normal: pct(e.shares_pct.normal),
+                        late: pct(e.shares_pct.late),
+                        lateWaiting: pct(e.shares_pct.late_waiting),
+                        failed: pct(e.shares_pct.failed),
+                        anyFailed: !!e.shares_pct.failed,
+                        continuing: e.continuing_pct,
+                      }
+                    : null,
+                  enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
+                })}
+                {ov.loading && <span className="hint"> {c.updating}</span>}
+              </p>
+            }
+          >
+            {vStats
+              ? m.verdict(seasonShort, p.year, vName, vStats.started_pct, complete, L(vStats.half_label), L(vStats.usual_half_label), vAnom)
+              : `${vName}: ${m.noRegular(seasonShort)}.`}
+          </Verdict>
+        )
+      }
+      controlsSummary={p ? `${c.seasonLabel[p.season] ?? p.season} ${p.year} · ${s ? regionName(s.place.name, lang) : vName}` : undefined}
+      controls={
+        <>
+          <SeasonYearFields
+            idPrefix="onset"
+            current={p?.season}
+            year={p?.year}
+            years={p?.years ?? []}
+            onSeason={(k) => { setSeason(k); setYear(null); }}
+            onYear={setYear}
+          />
+          <div className="control-field sst-control-narrow">
+            <label>{c.mapShows}</label>
+            <div className="scope-toggle" role="group" aria-label={c.mapShows}>
+              <button className={layer === "status" ? "active" : ""} aria-pressed={layer === "status"} onClick={() => setLayer("status")}>{m.layerStatus}</button>
+              <button className={layer === "date" ? "active" : ""} aria-pressed={layer === "date"} onClick={() => setLayer("date")}>{m.layerDate}</button>
+              <button className={layer === "usual" ? "active" : ""} aria-pressed={layer === "usual"} onClick={() => setLayer("usual")}>{m.layerUsual}</button>
+            </div>
+          </div>
+          <div className="control-field sst-control-narrow">
+            <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
+          </div>
+        </>
+      }
+      status={
+        ov.error ? (
+          <div className="card map-empty-card">
+            <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
+          </div>
+        ) : !p ? (
+          <p className="hint">{m.loadingPage}</p>
+        ) : undefined
+      }
+      tilesNote={vArea ? c.tilesEthiopia : undefined}
+      tiles={
+        e && (
+          <>
+            <StatTile value={`${e.started_pct}%`} label={m.tileStarted(complete)} />
+            <StatTile value={L(e.half_label) ?? m.notYet} label={m.tileHalf(e.half_anom, L(e.usual_half_label))} />
+            <StatTile value={pct(e.shares_pct.early)} label={m.tileEarly} />
+            <StatTile value={`${lateShare(e)}%`} label={m.tileLate(complete)} />
+          </>
+        )
+      }
+      sections={
+        !p
+          ? []
+          : [
+              {
+                id: "onset-map",
+                nav: c.navMapPlace,
+                title: c.mapAndPlace,
+                body: (
+                  <div className="season-top">
+                    <div>
+                      <AnomalyLeafletMap
+                        showRegions
+                        overlay={overlay}
+                        grid={grid}
+                        height={500}
+                        hideLegend
+                        hoverFormat={hover}
+                        onMapClick={(lat, lon) => setPlace({ lat, lon })}
+                        marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
+                        emptyReason={m.noMap}
+                      />
+                      <div className="leaflet-map-card map-legend-gap">
+                        {layer === "status" ? (
+                          <div className="prob-legend onset-legend">
+                            {legend.map((x) => (
+                              <span key={x}><i style={{ background: ONSET_HEX[x] }} /> {m.status[x]}</span>
+                            ))}
+                          </div>
+                        ) : (
+                          <DateLegend p={p} S={S} showNotStarted={layer === "date"} />
+                        )}
+                      </div>
+                      <p className="hint map-note">
+                        {m.mapHint(m.rule(p.rule, p.onset_mm, p.follow_mm), months(p.pre_dekad, lang), months(p.search_last, lang), p.base, seasonShort, p.min_clim_mm)}
+                      </p>
+                    </div>
+
+                    <div className="card season-detail">
+                      <div className="card-head">
+                        <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia, s?.place.kind === "point")}</h3>
+                        <PlaceSelect regions={p.regions} place={place} onPick={pick} />
+                      </div>
+                      {ser.error ? (
+                        <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
+                      ) : !s ? (
+                        <p className="hint">{c.loading}</p>
+                      ) : isPointSeries(s) ? (
+                        <>
+                          <p className="season-place-text">{pointText(m, lang, s, seasonShort, complete)}</p>
+                          <OnsetRainChart s={s} />
+                          {s.place.has_onset && (
+                            <>
+                              <h4 className="onset-subhead">{m.pointHistory(seasonShort, s.years[0])}</h4>
+                              <OnsetHistory s={s} />
+                              <OnsetByEnsoTable rows={s.by_enso} what={m.byEnsoStart} />
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p className="season-place-text">{areaText(m, lang, s.stats, regionName(s.place.name, lang), seasonShort, complete)}</p>
+                          {s.stats ? (
+                            <>
+                              <OnsetSpreadChart s={s} />
+                              <h4 className="onset-subhead">{m.areaHistory(seasonShort, s.years[0])}</h4>
+                              <OnsetHistory s={s} />
+                              <OnsetByEnsoTable rows={s.by_enso} what={m.byEnsoHalf} />
+                            </>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: "onset-regions",
+                nav: c.navRegions,
+                title: m.allRegions(seasonShort, p.year),
+                hint: m.regionsHint,
+                body: (
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label={c.tableOf(m.allRegions(seasonShort, p.year))}>
+                    <table className="regions-table sticky-first">
+                      <thead>
+                        <tr>
+                          <th>{c.region}</th>
+                          <th className="num">{m.thOnsetArea}</th>
+                          <th className="num">{m.thStarted}</th>
+                          <th>{m.thHalfBy}</th>
+                          <th>{m.thUsually}</th>
+                          <th className="num">{m.thEarly}</th>
+                          <th className="num">{m.thOnTime}</th>
+                          <th className="num">{m.thLate}</th>
+                          {!complete && <th className="num">{m.thNotStartedLate}</th>}
+                          {complete && <th className="num">{m.thNoOnset}</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r: OnsetArea) => (
+                          <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
+                            <td>
+                              <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
+                              {r.small && <span className="hint"> · {c.small}</span>}
+                            </td>
+                            {r.stats ? (
+                              <>
+                                <td className="num" title={m.onsetAreaTitle}>{pct(r.stats.onset_area_pct)}</td>
+                                <td className="num">{r.stats.started_pct}%</td>
+                                <td>{L(r.stats.half_label) ?? <span className="hint">{m.notYet}</span>}</td>
+                                <td>{L(r.stats.usual_half_label) ?? "–"}</td>
+                                <td className="num">{pct(r.stats.shares_pct.early)}</td>
+                                <td className="num">{pct(r.stats.shares_pct.normal)}</td>
+                                <td className="num">{pct(r.stats.shares_pct.late)}</td>
+                                <td className="num">{pct(complete ? r.stats.shares_pct.failed : r.stats.shares_pct.late_waiting)}</td>
+                              </>
+                            ) : (
+                              <td colSpan={8} className="hint">{m.noRegular(seasonShort)}</td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ),
+              },
+            ]
+      }
+      source={
+        p &&
+        m.source(
+          p.source,
+          months(dekadText(p.last_final_dekad), lang),
+          p.last_dekad !== p.last_final_dekad ? months(dekadText(p.last_dekad), lang) : null,
+        )
+      }
+    />
   );
 }
 
@@ -412,7 +435,7 @@ function DateLegend({ p, S, showNotStarted }: { p: OnsetOverview; S: number; sho
           );
         })}
       </div>
-      <div className="prob-legend onset-legend" style={{ marginTop: 6 }}>
+      <div className="prob-legend onset-legend legend-note">
         {showNotStarted && <span><i style={{ background: ONSET_HEX.waiting }} /> {m.notStarted}</span>}
         <span><i style={{ background: ONSET_HEX.continuing }} /> {m.status.continuing}</span>
       </div>

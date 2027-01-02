@@ -20,13 +20,15 @@ import { renderRaster } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { DRY_HEX, OUTLOOK_NEAR_HEX, OUTLOOK_SCALE, RAIN_PCT_SCALE, WET_HEX } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
-import { DataProblemsNote } from "../../components/status/DataProblemsNote";
 import { CsvGroup, DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
-import { regionName, useLang, useMsgs } from "../../i18n";
+import { months, regionName, useLang, useMsgs } from "../../i18n";
 import { common } from "../../i18n/tabs/common";
 import { season as msgs } from "../../i18n/tabs/season";
 import { StatTile } from "../../components/ui/StatTile";
+import { Verdict } from "../../components/ui/Verdict";
+import { PlaceSelect, SeasonTabLayout, SeasonYearFields } from "../../components/season/SeasonTabLayout";
+import { tabLink } from "../../lib/tabMemory";
 
 type Layer = "pct" | "tercile" | "end";
 const LAYER = oneOf<Layer>(["pct", "tercile", "end"], "pct");
@@ -44,6 +46,7 @@ function rankText(m: M, st: ProgressStats): string | null {
 }
 
 const CATS = ["below", "near", "above"] as const;
+const CAT_KEY: Record<string, string> = { "-1": "below", "0": "near", "1": "above" };
 
 /** The categories with the top chance (more than one on a tie), and that chance. */
 function topOf(e: EndOutlook): { cats: (typeof CATS)[number][]; v: number } {
@@ -182,14 +185,47 @@ export function SeasonProgress() {
   );
   const pick = (code: string) => setPlace(code === "ET" ? {} : { region: code });
 
+  // The verdict speaks for the chosen region, or for Ethiopia (a clicked point has the place card).
+  const vArea = p && place.region ? p.regions.find((r) => r.pcode === place.region) ?? null : null;
+  const vStats = vArea ? vArea.stats : e;
+  const vName = vArea ? regionName(vArea.name, lang) : c.ethiopia;
+  const vTone = vStats?.category === -1 ? "dry" : vStats?.category === 1 ? "wet" : "neutral";
+  const vCat = vStats?.category == null ? null : c.tercile[String(vStats.category)];
+
+  const summaryText = p && (
+    <>
+      {m.summary({
+        season: seasonShort,
+        year: p.year,
+        period: m.period(p.dekads[0], p.through),
+        reached: p.reached,
+        nDekads: p.n_dekads,
+        prelim: prelimDekads,
+        e: e
+          ? {
+              complete: e.complete,
+              mm: e.mm,
+              pct: e.pct_of_normal,
+              normal: e.normal_mm,
+              tercile: c.tercile[String(e.category)],
+              rank: rankText(m, e),
+              projected: e.projected_pct_of_normal ?? null,
+              remaining: e.remaining_normal_mm ?? null,
+            }
+          : null,
+        end: endE ? { median: endE.median_pct, p10: endE.p10_pct, p90: endE.p90_pct, odds: oddsText(m, endE) } : null,
+        enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
+      })}
+      {ov.loading && <span className="hint"> {c.updating}</span>}
+    </>
+  );
+
   return (
-    <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>{m.title}</h2>
-          <p className="sub">{m.intro}</p>
-        </div>
-        <div className="head-actions">
+    <SeasonTabLayout
+      title={m.title}
+      summary={m.lead}
+      actions={
+        <>
           <ShareLink />
           <Link to={`/bulletin${place.region ? `?region=${place.region}` : ""}`} className="btn" target="_blank" rel="noopener">
             {m.bulletin}
@@ -204,242 +240,231 @@ export function SeasonProgress() {
             />
             <DownloadCsv plain name="season-regions" params={{ season, year }} label={m.csvRegions} what={m.csvRegionsWhat} />
           </CsvGroup>
-        </div>
-      </div>
-
-      <DataProblemsNote tab="Season so far" />
-
-      <div className="control-bar sst-controls">
-        <div className="control-field sst-control-narrow">
-          <label>{c.season}</label>
-          <div className="scope-toggle" role="group" aria-label={c.season}>
-            {RAIN_SEASONS.map((x) => (
-              <button
-                key={x.key}
-                className={p?.season === x.key ? "active" : ""}
-                aria-pressed={p?.season === x.key}
-                onClick={() => { setSeason(x.key); setYear(null); }}
-              >
-                {c.seasonLabel[x.key] ?? x.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label htmlFor="season-year">{c.year}</label>
-          <select id="season-year" className="control-select" value={p?.year ?? ""} onChange={(ev) => setYear(Number(ev.target.value))} disabled={!p}>
-            {[...(p?.years ?? [])].reverse().map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <label>{c.mapShows}</label>
-          <div className="scope-toggle" role="group" aria-label={c.mapShows}>
-            <button className={layer === "pct" ? "active" : ""} aria-pressed={layer === "pct"} onClick={() => setLayer("pct")}>{m.layerPct}</button>
-            <button className={layer === "tercile" ? "active" : ""} aria-pressed={layer === "tercile"} onClick={() => setLayer("tercile")}>{m.layerTercile}</button>
-            {p?.end && <button className={layer === "end" ? "active" : ""} aria-pressed={layer === "end"} onClick={() => setLayer("end")}>{m.layerEnd}</button>}
-          </div>
-        </div>
-        <div className="control-field sst-control-narrow">
-          <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
-        </div>
-      </div>
-
-      {ov.error ? (
-        <div className="card map-empty-card">
-          <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
-        </div>
-      ) : !p ? (
-        <p className="hint">{m.loadingPage}</p>
-      ) : (
-        <>
-          <div className="rain-summary">
-            <div className="rain-summary-text">
-              {m.summary({
-                season: seasonShort,
-                year: p.year,
-                period: m.period(p.dekads[0], p.through),
-                reached: p.reached,
-                nDekads: p.n_dekads,
-                prelim: prelimDekads,
-                e: e
-                  ? {
-                      complete: e.complete,
-                      mm: e.mm,
-                      pct: e.pct_of_normal,
-                      normal: e.normal_mm,
-                      tercile: c.tercile[String(e.category)],
-                      rank: rankText(m, e),
-                      projected: e.projected_pct_of_normal ?? null,
-                      remaining: e.remaining_normal_mm ?? null,
-                    }
-                  : null,
-                end: endE ? { median: endE.median_pct, p10: endE.p10_pct, p90: endE.p90_pct, odds: oddsText(m, endE) } : null,
-                enso: p.enso && p.enso !== "Neutral" ? c.enso(p.enso) : null,
-              })}
-              {ov.loading && <span className="hint"> {c.updating}</span>}
-            </div>
-            {e && (
-              <div className="rain-stats">
-                <StatTile value={`${e.pct_of_normal}%`} label={m.tileOfNormal(e.complete, e.mm, e.normal_mm)} swatch={e.category == null ? undefined : TERCILE_HEX[String(e.category)]} />
-                <StatTile value={m.tileRankValue(e.rank_driest, e.of)} label={m.tileRank(e.complete)} />
-                {e.complete ? (
-                  <StatTile value={`${e.season_normal_mm} mm`} label={m.tileSeasonNormal} />
-                ) : (
-                  <>
-                    {endE ? (
-                      <StatTile value={`${endE.median_pct}%`} label={m.tileLikelyEnd(endE.p10_pct, endE.p90_pct, oddsText(m, endE))} />
-                    ) : (
-                      <StatTile value={`${e.projected_pct_of_normal}%`} label={m.tileIfNormal} />
-                    )}
-                    <StatTile
-                      value={e.needed_for_normal_mm ? `${e.needed_for_normal_mm} mm` : m.tileReached}
-                      label={e.needed_for_normal_mm ? m.tileNeeded(e.needed_for_normal_pct ?? null) : m.tileSeasonNormal}
-                    />
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="season-top">
-            <div>
-              <AnomalyLeafletMap
-                showRegions
-                overlay={overlay}
-                grid={grid}
-                height={500}
-                hideLegend
-                signedValues
-                hoverFormat={endLayer ? endHover : undefined}
-                onMapClick={(lat, lon) => setPlace({ lat, lon })}
-                marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
-                emptyReason={m.noMap}
-              />
-              <div className="leaflet-map-card" style={{ marginTop: 10 }}>
-                {endLayer ? (
-                  <>
-                    <LikelyLegend />
-                    <p className="hint" style={{ margin: "6px 0 0" }}>{m.endLegendNote(p.end!.enso ? c.enso(p.end!.enso) : null, p.end!.skill_area_pct)}</p>
-                  </>
-                ) : layer === "pct" ? (
-                  <BinnedLegend scale={RAIN_PCT_SCALE} title={m.pctLegend(p.base)} format={(v) => `${signed(v, 0)}%`} />
-                ) : (
-                  <TercileLegend />
-                )}
-              </div>
-              <p className="hint" style={{ marginTop: 6 }}>{m.mapHint(seasonShort, p.min_clim_mm, p.min_to_date_mm)}</p>
-            </div>
-
-            <div className="card season-detail">
-              <div className="card-head">
-                <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia)}</h3>
-                <select
-                  className="control-select"
-                  aria-label={c.place}
-                  value={place.region ?? (place.lat != null ? "point" : "ET")}
-                  onChange={(ev) => ev.target.value !== "point" && pick(ev.target.value)}
-                >
-                  <option value="ET">{c.ethiopia}</option>
-                  {[...p.regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-                    <option key={r.pcode} value={r.pcode}>{regionName(r.name, lang)}</option>
-                  ))}
-                  {place.lat != null && <option value="point">{place.name ?? c.clickedLocation}</option>}
-                </select>
-              </div>
-              {ser.error ? (
-                <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
-              ) : !s ? (
-                <p className="hint">{c.loading}</p>
-              ) : (
-                <>
-                  {s.place.kind === "point" && !s.place.rainy_season && (
-                    <p className="hint">{m.notRainy(seasonShort, p.min_clim_mm)}</p>
-                  )}
-                  {s.stats && (
-                    <p className="season-place-text">
-                      {m.placeText(s.stats.mm, s.stats.complete, s.stats.pct_of_normal, c.tercile[String(s.stats.category)], s.stats.rank_driest, s.stats.of)}
-                      {!s.stats.complete && !!s.stats.needed_for_normal_mm &&
-                        m.placeNeeds(s.stats.needed_for_normal_mm, s.stats.needed_for_normal_pct ?? null, s.stats.remaining_normal_mm ?? null)}
-                    </p>
-                  )}
-                  <SeasonProgressChart s={s} />
-                  {s.end && <EndBox e={s.end} n={s.end.n_past} nSame={s.end.n_same_phase} enso={s.end.enso} seasonShort={seasonShort} honest={honest} />}
-                  {s.outcomes && <SeasonOutcomes o={s.outcomes} seasonShort={seasonShort} through={s.through} />}
-                  {s.stats?.complete && <p className="hint">{m.seasonOver}</p>}
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="card-head" style={{ marginTop: 24 }}>
-            <h3>{m.allRegions(seasonShort, p.year)}</h3>
-            <span className="hint">{m.driestFirst}</span>
-          </div>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label={m.allRegions(seasonShort, p.year)}>
-            <table className="regions-table">
-              <thead>
-                <tr>
-                  <th>{c.region}</th>
-                  <th className="num">{m.thSoFar}</th>
-                  <th className="num">{m.thNormal}</th>
-                  <th className="num">{m.thPct}</th>
-                  <th>{m.thTercile}</th>
-                  <th className="num">{m.thRank}</th>
-                  {!e?.complete && <th className="num">{m.thLikely}</th>}
-                  {!e?.complete && <th>{m.thEnd}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r: ProgressArea) => (
-                  <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
-                    <td>
-                      <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
-                      {r.small && <span className="hint"> · {c.small}</span>}
-                      {r.minor && r.stats && <span className="hint"> · {c.minorSeason}</span>}
-                    </td>
-                    {r.stats ? (
-                      <>
-                        <td className="num">{r.stats.mm} mm</td>
-                        <td className="num">{r.stats.normal_mm} mm</td>
-                        <td className="num">{r.stats.pct_of_normal}%</td>
-                        <td><CatCell c={r.stats.category} /></td>
-                        <td className="num">{m.tileRankValue(r.stats.rank_driest, r.stats.of)}</td>
-                        {!e?.complete && <td className="num">{endOf(r)?.median_pct ?? r.stats.projected_pct_of_normal ?? "–"}%</td>}
-                        {!e?.complete && <td>{endOf(r) ? <EndCell o={endOf(r)!} /> : <span className="hint">–</span>}</td>}
-                      </>
-                    ) : (
-                      <td colSpan={e?.complete ? 5 : 7} className="hint">{m.notRainyArea(seasonShort)}</td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {p.end && (rel ? (
-            <EndReliabilityCard r={rel} reached={p.reached} seasonShort={seasonShort} />
-          ) : relF.error ? (
-            <p className="hint">{m.relFailed(relF.error)}</p>
-          ) : (
-            <p className="hint">{m.relLoading}</p>
-          ))}
-
-          <Callout title={m.readingTitle}>
-            {m.reading(<Link to="/dashboard/drought">{m.droughtLink}</Link>, <Link to="/dashboard/enso-outlook">{m.ensoLink}</Link>)}
-          </Callout>
-          <p className="hint">
-            {m.source(
-              p.source,
-              dekadText(p.last_final_dekad),
-              p.live_from ? dekadText(p.live_from) : null,
-              p.last_dekad !== p.last_final_dekad ? dekadText(p.last_dekad) : null,
-              seasonShort,
-            )}
-          </p>
         </>
-      )}
-    </div>
+      }
+      howTo={
+        <>
+          <p>{m.intro}</p>
+          <Callout title={m.readingTitle}>
+            {m.reading(<Link to={tabLink("drought")}>{m.droughtLink}</Link>, <Link to="/dashboard/enso-outlook">{m.ensoLink}</Link>)}
+          </Callout>
+        </>
+      }
+      problemsTab="Season so far"
+      verdict={
+        ov.error ? null : !p ? (
+          <Verdict loading />
+        ) : (
+          <Verdict tone={vTone} kicker={vStats?.category == null ? undefined : c.catName[CAT_KEY[String(vStats.category)]]} detail={<p>{summaryText}</p>}>
+            {vStats
+              ? vStats.complete
+                ? m.verdictDone(seasonShort, p.year, vName, vStats.pct_of_normal, vCat)
+                : m.verdictSoFar(seasonShort, p.year, months(p.through, lang), vName, vStats.pct_of_normal, vCat)
+              : `${vName}: ${m.notRainyArea(seasonShort)}.`}
+          </Verdict>
+        )
+      }
+      controlsSummary={p ? `${c.seasonLabel[p.season] ?? p.season} ${p.year} · ${s ? regionName(s.place.name, lang) : vName}` : undefined}
+      controls={
+        <>
+          <SeasonYearFields
+            idPrefix="season"
+            current={p?.season}
+            year={p?.year}
+            years={p?.years ?? []}
+            onSeason={(k) => { setSeason(k); setYear(null); }}
+            onYear={setYear}
+          />
+          <div className="control-field sst-control-narrow">
+            <label>{c.mapShows}</label>
+            <div className="scope-toggle" role="group" aria-label={c.mapShows}>
+              <button className={layer === "pct" ? "active" : ""} aria-pressed={layer === "pct"} onClick={() => setLayer("pct")}>{m.layerPct}</button>
+              <button className={layer === "tercile" ? "active" : ""} aria-pressed={layer === "tercile"} onClick={() => setLayer("tercile")}>{m.layerTercile}</button>
+              {p?.end && <button className={layer === "end" ? "active" : ""} aria-pressed={layer === "end"} onClick={() => setLayer("end")}>{m.layerEnd}</button>}
+            </div>
+          </div>
+          <div className="control-field sst-control-narrow">
+            <PlaceSearch onPick={(t) => setPlace({ lat: t.lat, lon: t.lon, name: t.name })} />
+          </div>
+        </>
+      }
+      status={
+        ov.error ? (
+          <div className="card map-empty-card">
+            <p>{ov.error.includes("404") ? m.noData : m.loadFailed(ov.error)}</p>
+          </div>
+        ) : !p ? (
+          <p className="hint">{m.loadingPage}</p>
+        ) : undefined
+      }
+      tilesNote={vArea ? c.tilesEthiopia : undefined}
+      tiles={
+        e && (
+          <>
+            <StatTile value={`${e.pct_of_normal}%`} label={m.tileOfNormal(e.complete, e.mm, e.normal_mm)} swatch={e.category == null ? undefined : TERCILE_HEX[String(e.category)]} />
+            <StatTile value={m.tileRankValue(e.rank_driest, e.of)} label={m.tileRank(e.complete)} />
+            {e.complete ? (
+              <StatTile value={`${e.season_normal_mm} mm`} label={m.tileSeasonNormal} />
+            ) : (
+              <>
+                {endE ? (
+                  <StatTile value={`${endE.median_pct}%`} label={m.tileLikelyEnd(endE.p10_pct, endE.p90_pct, oddsText(m, endE))} />
+                ) : (
+                  <StatTile value={`${e.projected_pct_of_normal}%`} label={m.tileIfNormal} />
+                )}
+                <StatTile
+                  value={e.needed_for_normal_mm ? `${e.needed_for_normal_mm} mm` : m.tileReached}
+                  label={e.needed_for_normal_mm ? m.tileNeeded(e.needed_for_normal_pct ?? null) : m.tileSeasonNormal}
+                />
+              </>
+            )}
+          </>
+        )
+      }
+      sections={
+        !p
+          ? []
+          : [
+              {
+                id: "season-map",
+                nav: c.navMapPlace,
+                title: c.mapAndPlace,
+                body: (
+                  <div className="season-top">
+                    <div>
+                      <AnomalyLeafletMap
+                        showRegions
+                        overlay={overlay}
+                        grid={grid}
+                        height={500}
+                        hideLegend
+                        signedValues
+                        hoverFormat={endLayer ? endHover : undefined}
+                        onMapClick={(lat, lon) => setPlace({ lat, lon })}
+                        marker={place.lat != null && place.lon != null ? [place.lat, place.lon] : null}
+                        emptyReason={m.noMap}
+                      />
+                      <div className="leaflet-map-card map-legend-gap">
+                        {endLayer ? (
+                          <>
+                            <LikelyLegend />
+                            <p className="hint legend-note">{m.endLegendNote(p.end!.enso ? c.enso(p.end!.enso) : null, p.end!.skill_area_pct)}</p>
+                          </>
+                        ) : layer === "pct" ? (
+                          <BinnedLegend scale={RAIN_PCT_SCALE} title={m.pctLegend(p.base)} format={(v) => `${signed(v, 0)}%`} />
+                        ) : (
+                          <TercileLegend />
+                        )}
+                      </div>
+                      <p className="hint map-note">{m.mapHint(seasonShort, p.min_clim_mm, p.min_to_date_mm)}</p>
+                    </div>
+
+                    <div className="card season-detail">
+                      <div className="card-head">
+                        <h3>{m.detailTitle(s ? regionName(s.place.name, lang) : c.ethiopia)}</h3>
+                        <PlaceSelect regions={p.regions} place={place} onPick={pick} />
+                      </div>
+                      {ser.error ? (
+                        <p className="hint">{ser.error.includes("404") ? m.noRainThere : ser.error}</p>
+                      ) : !s ? (
+                        <p className="hint">{c.loading}</p>
+                      ) : (
+                        <>
+                          {s.place.kind === "point" && !s.place.rainy_season && (
+                            <p className="hint">{m.notRainy(seasonShort, p.min_clim_mm)}</p>
+                          )}
+                          {s.stats && (
+                            <p className="season-place-text">
+                              {m.placeText(s.stats.mm, s.stats.complete, s.stats.pct_of_normal, c.tercile[String(s.stats.category)], s.stats.rank_driest, s.stats.of)}
+                              {!s.stats.complete && !!s.stats.needed_for_normal_mm &&
+                                m.placeNeeds(s.stats.needed_for_normal_mm, s.stats.needed_for_normal_pct ?? null, s.stats.remaining_normal_mm ?? null)}
+                            </p>
+                          )}
+                          <SeasonProgressChart s={s} />
+                          {s.end && <EndBox e={s.end} n={s.end.n_past} nSame={s.end.n_same_phase} enso={s.end.enso} seasonShort={seasonShort} honest={honest} />}
+                          {s.outcomes && <SeasonOutcomes o={s.outcomes} seasonShort={seasonShort} through={s.through} />}
+                          {s.stats?.complete && <p className="hint">{m.seasonOver}</p>}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: "season-regions",
+                nav: c.navRegions,
+                title: m.allRegions(seasonShort, p.year),
+                hint: m.driestFirst,
+                body: (
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label={c.tableOf(m.allRegions(seasonShort, p.year))}>
+                    <table className="regions-table sticky-first">
+                      <thead>
+                        <tr>
+                          <th>{c.region}</th>
+                          <th className="num">{m.thSoFar}</th>
+                          <th className="num">{m.thNormal}</th>
+                          <th className="num">{m.thPct}</th>
+                          <th>{m.thTercile}</th>
+                          <th className="num">{m.thRank}</th>
+                          {!e?.complete && <th className="num">{m.thLikely}</th>}
+                          {!e?.complete && <th>{m.thEnd}</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r: ProgressArea) => (
+                          <tr key={r.pcode} className={r.pcode === place.region ? "selected" : undefined} onClick={() => pick(r.pcode)}>
+                            <td>
+                              <button type="button" className="link-btn" aria-current={r.pcode === place.region ? "true" : undefined} onClick={() => pick(r.pcode)}>{regionName(r.name, lang)}</button>
+                              {r.small && <span className="hint"> · {c.small}</span>}
+                              {r.minor && r.stats && <span className="hint"> · {c.minorSeason}</span>}
+                            </td>
+                            {r.stats ? (
+                              <>
+                                <td className="num">{r.stats.mm} mm</td>
+                                <td className="num">{r.stats.normal_mm} mm</td>
+                                <td className="num">{r.stats.pct_of_normal}%</td>
+                                <td><CatCell c={r.stats.category} /></td>
+                                <td className="num">{m.tileRankValue(r.stats.rank_driest, r.stats.of)}</td>
+                                {!e?.complete && <td className="num">{endOf(r)?.median_pct ?? r.stats.projected_pct_of_normal ?? "–"}%</td>}
+                                {!e?.complete && <td>{endOf(r) ? <EndCell o={endOf(r)!} /> : <span className="hint">–</span>}</td>}
+                              </>
+                            ) : (
+                              <td colSpan={e?.complete ? 5 : 7} className="hint">{m.notRainyArea(seasonShort)}</td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ),
+              },
+              ...(p.end
+                ? [
+                    {
+                      id: "season-ending",
+                      nav: m.navEnding,
+                      body: rel ? (
+                        <EndReliabilityCard r={rel} reached={p.reached} seasonShort={seasonShort} />
+                      ) : relF.error ? (
+                        <p className="hint">{m.relFailed(relF.error)}</p>
+                      ) : (
+                        <p className="hint">{m.relLoading}</p>
+                      ),
+                    },
+                  ]
+                : []),
+            ]
+      }
+      source={
+        p &&
+        m.source(
+          p.source,
+          dekadText(p.last_final_dekad),
+          p.live_from ? dekadText(p.live_from) : null,
+          p.last_dekad !== p.last_final_dekad ? dekadText(p.last_dekad) : null,
+          seasonShort,
+        )
+      }
+    />
   );
 }

@@ -39,6 +39,12 @@ export interface SummaryArgs {
 
 const en = {
   title: "Season so far",
+  lead: "How much rain has fallen so far this season against normal for the same stretch, for Ethiopia, each region and any place.",
+  verdictSoFar: (season: string, year: number, through: string, place: string, pct: number, cat: string | null) =>
+    `${season} ${year} to ${through}, ${place}: ${pct}% of normal so far${cat ? `, ${cat}` : ""}.`,
+  verdictDone: (season: string, year: number, place: string, pct: number, cat: string | null) =>
+    `${season} ${year}, ${place}: ${pct}% of normal${cat ? `, ${cat}` : ""}.`,
+  navEnding: "Past calls of the ending",
   intro:
     "How the current rainy season is going: rainfall since the season began against what normally falls by this point, at every location, for each region and for Ethiopia, updated every 10 days from CHIRPS satellite rainfall, with the past seasons that started the same way and how they ended.",
   bulletin: "Rainfall bulletin (print / PDF)",
@@ -215,6 +221,11 @@ const en = {
 
 const am: Shape<typeof en> = {
   title: "ወቅቱ እስካሁን",
+  lead: "በዚህ ወቅት እስካሁን ምን ያህል ዝናብ እንደዘነበ ከተመሳሳዩ ጊዜ መደበኛ ጋር ሲነጻጸር፣ ለኢትዮጵያ፣ ለእያንዳንዱ ክልል እና ለማንኛውም ቦታ።",
+  verdictSoFar: (season, year, through, place, pct, cat) =>
+    `${season} ${year} እስከ ${through}፣ ${place}፦ እስካሁን ከመደበኛው ${pct}%${cat ? `፣ ${cat}` : ""}።`,
+  verdictDone: (season, year, place, pct, cat) => `${season} ${year}፣ ${place}፦ ከመደበኛው ${pct}%${cat ? `፣ ${cat}` : ""}።`,
+  navEnding: "ያለፉ የመጨረሻ ግምቶች",
   intro:
     "አሁን ያለው የዝናብ ወቅት እንዴት እየሄደ ነው፦ ወቅቱ ከጀመረ ወዲህ የዘነበው ዝናብ እስከዚህ ጊዜ ድረስ በመደበኛ ሁኔታ ከሚዘንበው ጋር ሲነጻጸር፣ በእያንዳንዱ ቦታ፣ ለእያንዳንዱ ክልልና ለኢትዮጵያ፣ ከCHIRPS የሳተላይት ዝናብ መረጃ በየአሥር ቀኑ የሚዘመን፤ በተመሳሳይ ሁኔታ የጀመሩ ያለፉ ወቅቶችና እንዴት እንዳበቁም ጭምር።",
   bulletin: "የዝናብ መግለጫ (ለኅትመት / PDF)",

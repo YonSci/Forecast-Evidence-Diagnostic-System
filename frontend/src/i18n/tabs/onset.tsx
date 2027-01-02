@@ -71,6 +71,19 @@ export interface AreaArgs {
 
 const en = {
   title: "Season onset",
+  lead: "When the rains started this season at every place, against the usual date, and where they are late or have not yet come.",
+  verdict: (season: string, year: number, place: string, started: number, complete: boolean, half: string | null, usual: string | null, anom: number | null) =>
+    `${season} ${year}, ${place}: the rains ${complete ? "started" : "have started"} over ${started}% of the area` +
+    (half
+      ? `; half of it by ${half}${anom ? `, ${dkEn(anom)} ${anom < 0 ? "earlier" : "later"} than usual (${usual ?? "–"})` : anom === 0 ? ", as usual" : ""}`
+      : usual
+        ? `; half of it usually by ${usual}`
+        : "") +
+    ".",
+  kEarly: "Early",
+  kOnTime: "On time",
+  kLate: "Late",
+  kNotYet: "Not yet half",
   intro:
     "When the rains started this season at every location, against the usual date, with the share of each region where they have started, false starts and dry dekads after the start, and how early or late the rains came in past El Niño, La Niña and neutral seasons. From CHIRPS 10-day rainfall, updated every dekad.",
   bulletin: "Rainfall bulletin (print / PDF)",
@@ -256,6 +269,19 @@ const en = {
 
 const am: Shape<typeof en> = {
   title: "የወቅቱ የዝናብ መጀመሪያ",
+  lead: "በዚህ ወቅት ዝናቡ በየቦታው መቼ እንደጀመረ ከተለመደው ቀን ጋር ሲነጻጸር፣ እና የዘገየበት ወይም ገና ያልመጣበት።",
+  verdict: (season, year, place, started, complete, half, usual, anom) =>
+    `${season} ${year}፣ ${place}፦ ዝናቡ በ${started}% አካባቢ ${complete ? "ጀምሮ ነበር" : "ጀምሯል"}` +
+    (half
+      ? `፤ ግማሹ እስከ ${half}${anom ? `፣ ከተለመደው (${usual ?? "–"}) ${dkAm(anom)} ${anom < 0 ? "ቀደም ብሎ" : "ዘግይቶ"}` : anom === 0 ? "፣ እንደተለመደው" : ""}`
+      : usual
+        ? `፤ ግማሹ በተለምዶ እስከ ${usual}`
+        : "") +
+    "።",
+  kEarly: "ቀደም ብሎ",
+  kOnTime: "በጊዜው",
+  kLate: "ዘግይቶ",
+  kNotYet: "ግማሹ ገና",
   intro:
     "በዚህ ወቅት ዝናቡ በእያንዳንዱ ቦታ መቼ እንደጀመረ ከተለመደው ቀን ጋር ሲነጻጸር፣ ዝናቡ የጀመረበት የእያንዳንዱ ክልል ድርሻ፣ የውሸት ጅማሬዎችና ከጅማሬው በኋላ ያሉ ደረቅ አሥር ቀናት፣ እንዲሁም ባለፉ የኤል ኒኞ፣ የላ ኒና እና ገለልተኛ ወቅቶች ዝናቡ ምን ያህል ቀደም ብሎ ወይም ዘግይቶ እንደመጣ። ከCHIRPS የአሥር ቀን የዝናብ መረጃ፣ በየአሥር ቀኑ የሚዘመን።",
   bulletin: "የዝናብ መግለጫ (ለኅትመት / PDF)",

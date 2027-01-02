@@ -31,6 +31,17 @@ const AM_CLASS: Record<string, string> = {
 
 const en = {
   title: "Drought monitor",
+  lead: "Where Ethiopia is drier or wetter than normal by the Standardized Precipitation Index, for any month and timescale since 1981.",
+  verdict: (scale: number, month: string, d1: number, w1: number) =>
+    `SPI-${scale}, ${month}: ${d1}% of Ethiopia's rainy area is in drought and ${w1}% unusually wet.`,
+  kDrier: "Drier",
+  kWetter: "Wetter",
+  kEven: "Even",
+  secMap: (month: string) => `The map for ${month}`,
+  navMap: "Map",
+  navHistory: "Over time",
+  navWorst: "Worst droughts",
+  navPoint: "One place",
   intro:
     "Where Ethiopia is drier or wetter than normal, measured by the Standardized Precipitation Index (SPI) from CHIRPS satellite rainfall. An SPI of −1 means about a 1-in-6 dry spell for that place and time of year; −2 about 1-in-40. Pick a timescale and any month since 1981, compare it with past droughts, and click the map or find a town for a location's history.",
   scaleHelp: {
@@ -153,6 +164,16 @@ const en = {
 
 const am: Shape<typeof en> = {
   title: "የድርቅ ክትትል",
+  lead: "ኢትዮጵያ ከመደበኛው የደረቀችበት ወይም የረጠበችበት፣ በደረጃውን የጠበቀ የዝናብ መለኪያ (SPI)፣ ከ1981 ወዲህ ለማንኛውም ወርና የጊዜ ርዝመት።",
+  verdict: (scale, month, d1, w1) => `SPI-${scale}፣ ${month}፦ ከኢትዮጵያ ዝናባማ አካባቢ ${d1}% በድርቅ ውስጥ፣ ${w1}% ከወትሮው የተለየ እርጥብ ነው።`,
+  kDrier: "የደረቀ",
+  kWetter: "የረጠበ",
+  kEven: "እኩል",
+  secMap: (month) => `የ${month} ካርታ`,
+  navMap: "ካርታ",
+  navHistory: "በጊዜ ሂደት",
+  navWorst: "የከፉ ድርቆች",
+  navPoint: "አንድ ቦታ",
   intro:
     "ኢትዮጵያ ከመደበኛው የደረቀችበት ወይም የረጠበችበት ቦታ፣ ከCHIRPS የሳተላይት ዝናብ መረጃ በተሰላው የዝናብ መጠን መለኪያ (SPI)። SPI −1 ማለት ለዚያ ቦታና የዓመቱ ጊዜ ከ6 ዓመት አንድ ጊዜ ገደማ የሚያጋጥም ደረቅ ጊዜ ነው፤ −2 ደግሞ ከ40 ዓመት አንድ ጊዜ ገደማ። የጊዜ ርዝመትና ከ1981 ወዲህ ያለ ማንኛውንም ወር ይምረጡ፣ ካለፉ ድርቆች ጋር ያነጻጽሩ፤ የአንድን ቦታ ታሪክ ለማየት ካርታው ላይ ይጫኑ ወይም ከተማ ይፈልጉ።",
   scaleHelp: {

@@ -4,6 +4,11 @@ import type { Shape } from "../index";
 
 const en = {
   season: "Season",
+  mapAndPlace: "The map and one place",
+  navMapPlace: "Map and place",
+  navRegions: "All regions",
+  tableOf: (name: string) => `Table: ${name}, scrolls sideways`,
+  tilesEthiopia: "These figures are for Ethiopia as a whole.",
   year: "Year",
   mapShows: "Map shows",
   place: "Place",
@@ -66,6 +71,11 @@ const en = {
 
 const am: Shape<typeof en> = {
   season: "ወቅት",
+  mapAndPlace: "ካርታውና አንድ ቦታ",
+  navMapPlace: "ካርታና ቦታ",
+  navRegions: "ሁሉም ክልሎች",
+  tableOf: (name) => `ሰንጠረዥ፦ ${name}፣ ወደ ጎን ይሸበለላል`,
+  tilesEthiopia: "እነዚህ አሃዞች ለመላው ኢትዮጵያ ናቸው።",
   year: "ዓመት",
   mapShows: "ካርታው የሚያሳየው",
   place: "ቦታ",
