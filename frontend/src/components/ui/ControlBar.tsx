@@ -45,7 +45,7 @@ export function ControlBar({
   const bar = className ? `control-bar ${className}` : "control-bar";
   if (!phone) {
     return (
-      <div className={bar}>
+      <div className={`${bar} ui-controls`}>
         {children}
         {more != null && (
           <details className="control-more">
@@ -66,7 +66,7 @@ export function ControlBar({
       <button
         ref={opener}
         type="button"
-        className="btn btn-ghost control-open"
+        className="btn btn-ghost control-open ui-controls"
         aria-haspopup="dialog"
         onClick={() => sheet.current?.showModal()}
       >

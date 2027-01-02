@@ -14,6 +14,14 @@ import { SpiLegend, SpiPointChart } from "../../components/drought/DroughtCharts
 import { LikelyLegend, TercileBar } from "../../components/outlook/RainfallOutlook";
 import { BinnedLegend } from "../../components/maps/BinnedLegend";
 import { Callout } from "../../components/ui/Callout";
+import { ControlBar } from "../../components/ui/ControlBar";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Section } from "../../components/ui/Section";
+import { Verdict } from "../../components/ui/Verdict";
+import type { DecisionRecord } from "../../api/decision";
+import { LEVEL_NAME } from "../../api/decision";
+import { useMsgs } from "../../i18n";
+import { decide } from "../../i18n/tabs/decide";
 import { binIndex } from "../../lib/sstRaster";
 import type { BinScale } from "../../lib/sstRaster";
 import { OUTLOOK_SCALE, RAIN_PCT_SCALE, SKILL_SCALE, SPI_CLASSES, SPI_SCALE } from "../../lib/rainScales";
@@ -185,6 +193,33 @@ function sortKey(r: RegionRow, m: Metric, now: SeasonNow): number {
   return m === "drought" ? -v : m === "el_nino" || m === "la_nina" || m === "iod_pos" || m === "iod_neg" ? Math.abs(v) : v;
 }
 
+const DECISION_PARAMS = { region: "ET" };
+
+/** The top concern level in the decision record and the regions at it, in the server's order. */
+function ConcernVerdict({ dec }: { dec: { data: DecisionRecord | null; loading: boolean; error: string | null } }) {
+  const t = useMsgs(decide);
+  const d = dec.data;
+  if (dec.error && !d) return null;
+  if (!d) return <Verdict loading />;
+  const topLevel = d.priorities[0]?.level ?? "none";
+  const names = topLevel === "none" ? [] : d.priorities.filter((p) => p.level === topLevel).map((p) => p.name);
+  return (
+    <Verdict
+      tone={topLevel === "none" ? "neutral" : "dry"}
+      kicker={LEVEL_NAME[topLevel]}
+      asOf={d.assessment.generated_label}
+      detail={
+        <>
+          <span>{d.rank}</span>
+          <Link to="/dashboard/decisions">{t.whyDecisions}</Link>
+        </>
+      }
+    >
+      {names.length ? t.mostConcern(names) : t.noConcern}
+    </Verdict>
+  );
+}
+
 export function Regions() {
   // All kept in the address, so a shared link opens this view.
   const [season, setSeason] = useUrlState("season", SEASON_KIREMT);
@@ -204,6 +239,9 @@ export function Regions() {
   // The latest season's onset and dry spells (the outlook is for the next one).
   const on = useFetch<OnsetOverview>("/api/rainfall/onset", { season });
   const ds = useFetch<SpellOverview>("/api/rainfall/dry-spells", { season });
+  // The regions of most concern come from the decision record (the server ranks them).
+  const dec = useFetch<DecisionRecord>("/api/decision", DECISION_PARAMS);
+  const t = useMsgs(decide);
   const now = useMemo<SeasonNow>(() => {
     const onset = on.data && on.data.season === season ? on.data : null;
     const spells = ds.data && ds.data.season === season ? ds.data : null;
@@ -277,22 +315,38 @@ export function Regions() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>Regions</h2>
-          <p className="sub">
-            Ethiopia region by region: how dry it is now, when the latest season&apos;s rains started and how many dry spells broke them,
-            what El Niño, La Niña and the Indian Ocean Dipole have meant for each region&apos;s Belg, Kiremt and Bega rains, and the odds for the coming season.
-            Click a region on the map or in the table for its year-by-year record.
-          </p>
-        </div>
-        <div className="head-actions">
-          <ShareLink />
-          <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season, with the latest onset and dry spells" />
-        </div>
-      </div>
+      <PageHeader
+        title={t.regTitle}
+        summary={t.regSummary}
+        actions={
+          <>
+            <ShareLink />
+            <DownloadCsv name="regions" params={{ season }} label="Download table (CSV)" what="every region's figures for this season, with the latest onset and dry spells" />
+          </>
+        }
+        howTo={
+          <>
+            <p>
+              Ethiopia region by region: how dry it is now, when the latest season&apos;s rains started and how many dry spells broke them,
+              what El Niño, La Niña and the Indian Ocean Dipole have meant for each region&apos;s Belg, Kiremt and Bega rains, and the odds for the coming season.
+              Click a region on the map or in the table for its year-by-year record.
+            </p>
+            <Callout title="Reading the regional figures.">
+              Each figure is an average over the region&apos;s area, so a region can be in drought in one part and wet in another: open the{" "}
+              <Link to="/dashboard/drought">Drought Monitor</Link> and the <Link to="/dashboard/enso-rainfall">ENSO &amp; Rainfall</Link> maps
+              (which show the region outlines) for the detail. Harari, Addis Ababa and Dire Dawa are smaller than one 0.25° grid cell,
+              so their numbers mostly describe the surrounding area. The onset and dry spells are for the latest {seasonShort} (the
+              current one while it is under way), the outlook for the next one. Past skill is an upper bound (it knows the phase the season
+              had); &ldquo;past calls like it&rdquo; counts how often the region&apos;s past calls of the category favoured now came, scored
+              as the live outlook is made where the record allows. Use them with the official outlooks.
+            </Callout>
+          </>
+        }
+      />
 
-      <div className="control-bar sst-controls">
+      <ConcernVerdict dec={dec} />
+
+      <ControlBar className="sst-controls" summary={`${RAIN_SEASONS.find((x) => x.key === season)!.label} · ${METRICS.find((x) => x.key === metric)!.label}`}>
         <div className="control-field sst-control-narrow">
           <label>Season</label>
           <div className="scope-toggle" role="group" aria-label="Season">
@@ -313,7 +367,7 @@ export function Regions() {
             ))}
           </div>
         </div>
-      </div>
+      </ControlBar>
 
       {sum.error ? (
         <p className="hint">The regional summaries are not available right now ({sum.error}).</p>
@@ -388,7 +442,7 @@ export function Regions() {
           <div className="regions-top">
             <div>
               <RegionMap values={values} selected={selected} onSelect={setPicked} version={`${season}|${metric}|${s.drought_month}`} label={`Ethiopia's regions coloured by ${METRICS.find((m) => m.key === metric)!.label.toLowerCase()}, ${seasonShort}`} />
-              <div className="leaflet-map-card" style={{ marginTop: 10 }}>{legend}</div>
+              <div className="leaflet-map-card region-legend">{legend}</div>
             </div>
 
             <div className="card region-detail">
@@ -481,15 +535,19 @@ export function Regions() {
             </div>
           </div>
 
-          <div className="card-head" style={{ marginTop: 24 }}>
-            <h3>All regions</h3>
-            <div className="scope-toggle" role="group" aria-label="Sort the table">
-              <button className={sortBy === "value" ? "active" : ""} aria-pressed={sortBy === "value"} onClick={() => setSortBy("value")}>Sort by map value</button>
-              <button className={sortBy === "name" ? "active" : ""} aria-pressed={sortBy === "name"} onClick={() => setSortBy("name")}>A–Z</button>
-            </div>
-          </div>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label="All regions">
-            <table className="regions-table">
+          <Section
+            id="reg-table"
+            className="region-table-section"
+            title="All regions"
+            actions={
+              <div className="scope-toggle" role="group" aria-label="Sort the table">
+                <button className={sortBy === "value" ? "active" : ""} aria-pressed={sortBy === "value"} onClick={() => setSortBy("value")}>Sort by map value</button>
+                <button className={sortBy === "name" ? "active" : ""} aria-pressed={sortBy === "name"} onClick={() => setSortBy("name")}>A–Z</button>
+              </div>
+            }
+          >
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Table of all regions, scrolls sideways">
+            <table className="regions-table sticky-first">
               <thead>
                 <tr>
                   <th>Region</th>
@@ -532,7 +590,7 @@ export function Regions() {
                     </td>
                     <td>{r.season.normal_mm == null ? "–" : phaseText(r, "el_nino")}</td>
                     <td>{r.season.normal_mm == null ? "–" : phaseText(r, "la_nina")}</td>
-                    <td style={{ minWidth: 170 }}>
+                    <td className="col-odds">
                       {r.season.driven.outlook && r.season.normal_mm != null ? <TercileBar t={r.season.driven.outlook} compact /> : <span className="hint">–</span>}
                     </td>
                     <td className="num">
@@ -543,7 +601,7 @@ export function Regions() {
                       )}
                     </td>
                     {s.calls_basis && <CallsCell dv={r.season.driven} rainy={r.season.normal_mm != null} />}
-                    <td style={{ whiteSpace: "nowrap" }}>
+                    <td className="col-nowrap">
                       {r.season.oceans && r.season.normal_mm != null ? (
                         <>
                           <i className="spi-dot" style={{ background: r.season.oceans.leader === "neither" ? "transparent" : OCEAN_HEX[r.season.oceans.leader], border: "1px solid var(--border)" }} />{" "}
@@ -569,17 +627,9 @@ export function Regions() {
               </tbody>
             </table>
           </div>
+          </Section>
 
-          <Callout title="Reading the regional figures.">
-            Each figure is an average over the region&apos;s area, so a region can be in drought in one part and wet in another: open the{" "}
-            <Link to="/dashboard/drought">Drought Monitor</Link> and the <Link to="/dashboard/enso-rainfall">ENSO &amp; Rainfall</Link> maps
-            (which show the region outlines) for the detail. Harari, Addis Ababa and Dire Dawa are smaller than one 0.25° grid cell,
-            so their numbers mostly describe the surrounding area. The onset and dry spells are for the latest {seasonShort} (the
-            current one while it is under way), the outlook for the next one. Past skill is an upper bound (it knows the phase the season
-            had); &ldquo;past calls like it&rdquo; counts how often the region&apos;s past calls of the category favoured now came, scored
-            as the live outlook is made where the record allows. Use them with the official outlooks.
-          </Callout>
-          <p className="hint">
+          <p className="hint source-note">
             Regions: {s.boundaries} (<a href={s.boundaries_url ?? "#"} target="_blank" rel="noreferrer">HDX</a>).
             {s.excluded.length > 0 && ` The area OCHA marks as ${s.excluded.map((e) => e.name.toLowerCase()).join(", ")} (${s.excluded.map((e) => `${e.area_km2.toLocaleString()} km²`).join(", ")}) is shown outlined and left out of the summaries.`}{" "}
             Rainfall: {s.source}.
@@ -631,7 +681,7 @@ function CallsCell({ dv, rainy }: { dv: RegionRow["season"]["driven"]; rainy: bo
   const warn = flag === "less" || flag === "unsure";
   const title = `Past ${CAT_NAME[dv.favoured]} calls ${cameText(rec)}${rec.calls ? `: ${FLAG_TEXT[flag]}` : ""}`;
   return (
-    <td className="num" style={{ whiteSpace: "nowrap" }} title={title}>
+    <td className="num col-nowrap" title={title}>
       {rec.calls ? `${rec.hits}/${rec.calls}` : "0/0"}
       {warn ? (
         <span className="calls-flag"> ⚠ {flag === "less" ? "below chance" : "too sure"}</span>

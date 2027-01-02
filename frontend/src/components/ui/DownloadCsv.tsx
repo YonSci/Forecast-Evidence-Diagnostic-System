@@ -8,7 +8,7 @@ import { common } from "../../i18n/tabs/common";
  * same data the page shows (the server marks it as an attachment, so the
  * browser saves it rather than opening it).
  */
-export function DownloadCsv({ name, params, label = "Download CSV", what, ghost = false, plain = false }: {
+export function DownloadCsv({ name, params, label = "Download CSV", what, ghost = false, plain = false, small = false }: {
   name: string;
   params?: DownloadParams;
   label?: string;
@@ -17,11 +17,13 @@ export function DownloadCsv({ name, params, label = "Download CSV", what, ghost 
   ghost?: boolean;
   /** A bare text link, for use inside a CsvGroup. */
   plain?: boolean;
+  /** The smaller button size, beside other small buttons. */
+  small?: boolean;
 }) {
   const c = useMsgs(common);
   return (
     <a
-      className={plain ? "csv-link" : ghost ? "btn btn-ghost" : "btn"}
+      className={plain ? "csv-link" : `${ghost ? "btn btn-ghost" : "btn"}${small ? " btn-sm" : ""}`}
       href={downloadUrl(name, params)}
       download
       title={what ? c.downloadWhat(what) : undefined}

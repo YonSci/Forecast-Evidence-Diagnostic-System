@@ -5,6 +5,14 @@ import type { ActionStage, ConfidenceRow, DecisionAction, DecisionOutlook, Decis
 import { ACTION_STAGES, LEVEL_NAME } from "../../api/decision";
 import { LevelMap } from "../../components/decision/LevelMap";
 import { Callout } from "../../components/ui/Callout";
+import { ControlBar } from "../../components/ui/ControlBar";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Section } from "../../components/ui/Section";
+import { SectionNav } from "../../components/ui/SectionNav";
+import { Verdict } from "../../components/ui/Verdict";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { decide } from "../../i18n/tabs/decide";
 import { Pill } from "../../components/ui/Pill";
 import type { PillTone } from "../../components/ui/Pill";
 import { LEVEL_HEX } from "../../lib/rainScales";
@@ -195,6 +203,8 @@ export function Decisions() {
   const region = regionParam && /^ETH\.\d{3}$/.test(regionParam) ? regionParam : "ET";
   const res = useFetch<DecisionRecord>("/api/decision", { region }, FETCH_OPTS);
   const d = res.data && res.data.pcode === region ? res.data : null;
+  const t = useMsgs(decide);
+  const c = useMsgs(common);
   const [stages, setStages] = useState<Record<string, ActionStage>>(readStages);
   const [copied, setCopied] = useState(false);
 
@@ -265,153 +275,134 @@ export function Decisions() {
   };
 
   const asm = d?.assessment;
+  const q = d && d.pcode !== "ET" ? `?region=${d.pcode}` : "";
+  const sep = " · ";
+  const meta = asm && (
+    <>
+      {t.assessed(asm.generated_label)}{sep}
+      {t.rainTo(asm.observed_through_label)}{asm.preliminary && <> {t.rainPrelim(asm.final_through_label)}</>}{sep}
+      {t.spiTo(asm.drought_month_label)}{sep}
+      {t.ensoMeta(asm.noaa_status ?? "—", asm.noaa_issued)}{sep}
+      {t.nmmeRun(asm.nmme_run ?? "—")}{sep}
+      {asm.next_review.overdue ? (
+        <><span className="chip chip-dry">{t.overdue}</span> {t.overdueText(asm.next_review.what, asm.next_review.expected_label ?? "—")}</>
+      ) : (
+        t.nextReview(asm.next_review.label, asm.next_review.what)
+      )}
+    </>
+  );
+  const nav = d
+    ? [
+        { id: "dec-actions", label: t.navActions },
+        { id: "dec-changes", label: t.navChanges },
+        { id: "dec-priorities", label: t.navPriorities },
+        { id: "dec-signals", label: t.navSignals },
+        { id: "dec-exposure", label: t.navExposure },
+        { id: "dec-confidence", label: t.navConfidence },
+      ]
+    : [];
+  const top = met.slice(0, 3);
+  const moreMet = met.slice(3);
+
   return (
     <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>Decisions</h2>
-          <p className="sub">
-            Where to pay attention, what has been seen and what may come, what to consider doing and by when, and how far to trust
-            it, for Ethiopia or one region. Built from the evidence on the other tabs; the actions are suggestions to agree with the
-            institutions that would carry them out.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={t.decTitle}
+        summary={t.decSummary}
+        meta={meta}
+        actions={d && (
+          <>
+            <Link className="btn btn-primary btn-sm" to={`/policy-brief${q}`}>{t.policyBrief}</Link>
+            <Link className="btn btn-ghost btn-sm" to={`/advisory${q}`}>{t.advisories}</Link>
+            <Link className="btn btn-ghost btn-sm" to={`/bulletin${q}`}>{t.bulletin}</Link>
+            <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? t.copied : t.copyBrief}</button>
+            <button className="btn btn-ghost btn-sm" onClick={downloadCsv}>{t.downloadActions}</button>
+          </>
+        )}
+        howTo={
+          <>
+            <p>
+              Where to pay attention, what has been seen and what may come, what to consider doing and by when, and how far to trust
+              it, for Ethiopia or one region. Built from the evidence on the other tabs; the actions are suggestions to agree with the
+              institutions that would carry them out.
+            </p>
+            {d && <p>{d.level.rule}</p>}
+            <Callout title="How to read this record.">
+              The concern level counts dry-stress signals already observed or expected for the rest of this season, each judged by the rule
+              shown under it; it sorts areas for attention and is not a probability of harm. Above-normal seasonal rain is not a flood
+              forecast, a rainfall deficit alone does not establish crop failure, and people living in a priority area are not all
+              affected. Signals are labelled by source: observed rainfall (CHIRPS), platform model estimates (end-of-season scenarios),
+              the historical ocean relationship (next-season odds from NMME&apos;s forecast of ENSO, or of the Indian Ocean Dipole for a season
+              where it has the better record) and official agencies (NOAA&apos;s ENSO status). These odds are not EMI&apos;s official outlook:
+              compare with EMI and ICPAC before acting. {d?.resolution_note}
+            </Callout>
+          </>
+        }
+      />
 
-      <div className="control-bar sst-controls">
+      <ControlBar className="sst-controls" summary={d?.name ?? c.ethiopia}>
         <div className="control-field sst-control-narrow">
-          <label htmlFor="decision-region">Area</label>
+          <label htmlFor="decision-region">{t.area}</label>
           <select id="decision-region" className="control-select" value={region} onChange={(e) => pick(e.target.value)}>
-            <option value="ET">Ethiopia</option>
+            <option value="ET">{c.ethiopia}</option>
             {[...(d?.regions ?? [])].filter((r) => r.pcode !== "ET").sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
               <option key={r.pcode} value={r.pcode}>{r.name}</option>
             ))}
           </select>
         </div>
         <label className="control-check">
-          <input type="checkbox" checked={home === region} onChange={(e) => toggleHome(e.target.checked)} /> Open on this area next time
+          <input type="checkbox" checked={home === region} onChange={(e) => toggleHome(e.target.checked)} /> {t.openHere}
         </label>
-      </div>
+      </ControlBar>
 
       {res.error ? (
         <div className="card map-empty-card"><p>Could not load the decision record ({res.error}).</p></div>
       ) : !d || !asm ? (
-        <div className="card map-empty-card"><p>{preparingText("the decision record", res.waiting)}</p></div>
+        <>
+          <Verdict loading />
+          <div className="card map-empty-card"><p>{preparingText("the decision record", res.waiting)}</p></div>
+        </>
       ) : (
         <div aria-busy={res.loading}>
           <FreshnessNote freshness={d.freshness} />
           <DataProblemsNote tab="Decisions" />
-          <dl className="card decision-dates">
-            <div><dt>Assessment</dt><dd>{asm.generated_label}</dd></div>
-            <div>
-              <dt>Rainfall to</dt>
-              <dd>{asm.observed_through_label}{asm.preliminary && <> <Pill tone="neutral" small>final to {asm.final_through_label}</Pill></>}</dd>
-            </div>
-            <div><dt>Drought index to</dt><dd>{asm.drought_month_label}</dd></div>
-            <div><dt>ENSO</dt><dd>{asm.noaa_status ?? "—"}{asm.noaa_issued ? `, NOAA ${asm.noaa_issued}` : ""}</dd></div>
-            <div><dt>NMME run</dt><dd>{asm.nmme_run ?? "—"}</dd></div>
-            <div>
-              <dt>Next review</dt>
-              <dd>
-                {asm.next_review.overdue ? (
-                  <><Pill tone="dry" small>Overdue</Pill> <span className="hint">{asm.next_review.what}, expected {asm.next_review.expected_label}, not yet received</span></>
-                ) : (
-                  <><b>{asm.next_review.label}</b> <span className="hint">({asm.next_review.what})</span></>
-                )}
-              </dd>
-            </div>
-          </dl>
 
-          <div className="card decision-head" style={{ borderLeftColor: LEVEL_HEX[d.level.key] }}>
-            <div className="decision-head-top">
-              <span className="level-chip big"><span className="swatch" style={{ background: LEVEL_HEX[d.level.key] }} />{LEVEL_NAME[d.level.key]}</span>
-              {d.level.wet_watch && <Pill tone="wet">Wet watch</Pill>}
-              {d.level.outlook_dry && <Pill tone="dry">Outlook tilts dry</Pill>}
-              <span className="hint">{d.rank}</span>
-            </div>
-            <h3>{d.headline}</h3>
-            {d.exposure.status === "partial" && <p className="decision-exposure">{d.exposure.text}</p>}
-            {d.outlooks[0] && <p className="decision-useful">{d.outlooks[0].message}</p>}
-            <p className="hint">{d.level.rule}</p>
-            <div className="decision-head-actions">
-              <Link className="btn btn-primary" to={`/policy-brief${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Policy brief</Link>
-              <Link className="btn btn-ghost" to={`/advisory${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Sector advisories</Link>
-              <button className="btn btn-ghost" onClick={copy}>{copied ? "Copied" : "Copy brief text"}</button>
-              <button className="btn btn-ghost" onClick={downloadCsv}>Download actions (CSV)</button>
-              <Link className="btn btn-ghost" to={`/bulletin${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>Printable bulletin</Link>
-            </div>
-          </div>
+          <Verdict
+            tone={d.level.key === "none" ? "neutral" : "dry"}
+            kicker={LEVEL_NAME[d.level.key]}
+            asOf={asm.generated_label}
+            detail={
+              <>
+                <span>{d.rank}</span>
+                {d.level.wet_watch && <Pill tone="wet" small>Wet watch</Pill>}
+                {d.level.outlook_dry && <Pill tone="dry" small>Outlook tilts dry</Pill>}
+              </>
+            }
+          >
+            {d.headline}
+          </Verdict>
 
-          <div className="decision-grid">
-            <div className="card">
-              <div className="dhead">
-                <h3>Priority regions</h3>
-                <p className="hint">
-                  {d.exposure.status === "partial"
-                    ? "Ranked by the number of dry-stress signals; among equals, a dry outlook first, then more people where it is dry now."
-                    : "Ranked by the number of dry-stress signals, not by people exposed (no exposure data yet)."}
-                </p>
-              </div>
-              <LevelMap rows={d.priorities} pcode={d.pcode} onPick={pick} />
-            </div>
-            <div className="card">
-              <div className="dhead">
-                <h3>All regions</h3>
-                <p className="hint">Click a region for its record. {d.pcode !== "ET" && <button className="link-btn" onClick={() => pick("ET")}>Back to Ethiopia</button>}</p>
-              </div>
-              <PriorityTable rows={d.priorities} pcode={d.pcode} onPick={pick} />
-            </div>
-          </div>
+          <SectionNav items={nav} />
 
-          <div className="timeline-grid">
-            {d.timelines.map((t) => (
-              <section key={t.key} className="card timeline-col">
-                <h3>{t.title}</h3>
-                <p className="hint">{t.sub}</p>
-                <ul className="sig-list">
-                  {byGroup[t.key].map((s) => <SignalRow key={s.key} s={s} />)}
-                </ul>
-                {t.key === "next" && d.outlooks.map((o) => (
-                  <div key={o.season} className="useful-box">
-                    <div>
-                      <b>{o.season_label.split(" ")[0]} {o.year}</b>{" "}
-                      <Pill tone={o.usefulness.key === "some" ? "wet" : o.usefulness.key === "conditional" ? "neutral" : "dry"} small>
-                        {o.usefulness.label}
-                      </Pill>
-                    </div>
-                    <p>{o.message}</p>
-                    <p className="hint">Tests: {testsText(o)}</p>
-                  </div>
-                ))}
-                {t.key === "next" && (d.scenario_review ?? []).length > 0 && (
-                  <Callout tone="info" title="For scenario review, not counted">
-                    {(d.scenario_review ?? []).map((x) => (
-                      <span key={x.season + x.kind}>
-                        <b>{x.label}</b> ({x.value}).{" "}
-                      </span>
-                    ))}
-                    These odds favour a category, but the method has not shown skill when the forecast had to be made in advance, so
-                    they do not count towards any action on their own. Corroborate with the latest EMI and ICPAC outlooks first.
-                  </Callout>
-                )}
-              </section>
-            ))}
-          </div>
-
-          <div className="card">
-            <div className="dhead">
-              <h3>Actions to consider</h3>
-              <p className="hint">
-                Common preparedness measures, triggered by the signals above. Triggers, lead times and leads are assumptions to agree
-                with the implementing institutions; a met trigger is not an action authorised or delivered.
-              </p>
-            </div>
-            {met.length ? (
+          <Section
+            id="dec-actions"
+            title={t.secActions}
+            hint="Common preparedness measures, triggered by the signals below. Triggers, lead times and leads are assumptions to agree with the implementing institutions; a met trigger is not an action authorised or delivered."
+          >
+            {top.length ? (
               <ol className="action-list">
-                {met.map((a) => <ActionCard key={a.key} a={a} stage={stages[stageKey(a)] ?? ""} onStage={(s) => setStage(a, s)} />)}
+                {top.map((a) => <ActionCard key={a.key} a={a} stage={stages[stageKey(a)] ?? ""} onStage={(s) => setStage(a, s)} />)}
               </ol>
             ) : (
               <p>No action trigger is met for {d.name} at this assessment.</p>
+            )}
+            {moreMet.length > 0 && (
+              <details className="action-waiting action-more">
+                <summary>{t.moreTriggered(moreMet.length)}</summary>
+                <ol className="action-list">
+                  {moreMet.map((a) => <ActionCard key={a.key} a={a} stage={stages[stageKey(a)] ?? ""} onStage={(s) => setStage(a, s)} />)}
+                </ol>
+              </details>
             )}
             {waiting.length > 0 && (
               <details className="action-waiting">
@@ -421,30 +412,91 @@ export function Decisions() {
                 </ol>
               </details>
             )}
-          </div>
+          </Section>
 
-          <div className="decision-grid">
+          <Section id="dec-changes" title={t.secChanges} hint={`The latest entries in the alerts feed${d.pcode === "ET" ? "" : ` for ${d.name}`}.`}>
             <div className="card">
-              <div className="dhead">
-                <h3>Confidence and evidence gaps</h3>
-                <p className="hint">Low confidence does not mean low risk.</p>
-              </div>
-              <ul className="conf-list">
-                {d.confidence.map((c) => (
-                  <li key={c.what}>
-                    <div><b>{c.what}</b> <Pill tone={CONF_TONE[c.status]} small>{c.label}</Pill></div>
-                    <p>{c.text}</p>
-                  </li>
-                ))}
-              </ul>
+              {d.changes.length ? (
+                <ul className="change-list">
+                  {d.changes.map((x) => (
+                    <li key={x.id}>
+                      <time dateTime={x.date}>{x.date.slice(0, 10)}</time>
+                      <span>
+                        <b>{x.title}</b>
+                        {x.preliminary && <> <Pill tone="outline" small>Preliminary data</Pill></>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>No recent alerts.</p>}
+              <p><Link to={`/dashboard/alerts${q}`}>All alerts and the Atom feed →</Link></p>
             </div>
-            <div className="card">
-              <div className="dhead">
-                <h3>
-                  People and assets exposed{" "}
-                  {d.exposure.status === "partial" ? <Pill tone="neutral" small>Population and cropland only</Pill> : <Pill tone="dry" small>Data gap</Pill>}
-                </h3>
+          </Section>
+
+          <Section
+            id="dec-priorities"
+            title={t.secPriorities}
+            hint={d.exposure.status === "partial"
+              ? "Ranked by the number of dry-stress signals; among equals, a dry outlook first, then more people where it is dry now."
+              : "Ranked by the number of dry-stress signals, not by people exposed (no exposure data yet)."}
+          >
+            <div className="decision-grid">
+              <div className="card">
+                <LevelMap rows={d.priorities} pcode={d.pcode} onPick={pick} />
               </div>
+              <div className="card">
+                <div className="dhead">
+                  <h4>All regions</h4>
+                  <p className="hint">Click a region for its record. {d.pcode !== "ET" && <button className="link-btn" onClick={() => pick("ET")}>Back to Ethiopia</button>}</p>
+                </div>
+                <PriorityTable rows={d.priorities} pcode={d.pcode} onPick={pick} />
+              </div>
+            </div>
+          </Section>
+
+          <Section id="dec-signals" title={t.secSignals}>
+            <div className="timeline-grid">
+              {d.timelines.map((tl) => (
+                <section key={tl.key} className="card timeline-col" aria-labelledby={`tl-${tl.key}`}>
+                  <h4 id={`tl-${tl.key}`}>{tl.title}</h4>
+                  <p className="hint">{tl.sub}</p>
+                  <ul className="sig-list">
+                    {byGroup[tl.key].map((x) => <SignalRow key={x.key} s={x} />)}
+                  </ul>
+                  {tl.key === "next" && d.outlooks.map((o) => (
+                    <div key={o.season} className="useful-box">
+                      <div>
+                        <b>{o.season_label.split(" ")[0]} {o.year}</b>{" "}
+                        <Pill tone={o.usefulness.key === "some" ? "wet" : o.usefulness.key === "conditional" ? "neutral" : "dry"} small>
+                          {o.usefulness.label}
+                        </Pill>
+                      </div>
+                      <p>{o.message}</p>
+                      <p className="hint">Tests: {testsText(o)}</p>
+                    </div>
+                  ))}
+                  {tl.key === "next" && (d.scenario_review ?? []).length > 0 && (
+                    <Callout tone="info" title="For scenario review, not counted">
+                      {(d.scenario_review ?? []).map((x) => (
+                        <span key={x.season + x.kind}>
+                          <b>{x.label}</b> ({x.value}).{" "}
+                        </span>
+                      ))}
+                      These odds favour a category, but the method has not shown skill when the forecast had to be made in advance, so
+                      they do not count towards any action on their own. Corroborate with the latest EMI and ICPAC outlooks first.
+                    </Callout>
+                  )}
+                </section>
+              ))}
+            </div>
+          </Section>
+
+          <Section
+            id="dec-exposure"
+            title={t.secExposure}
+            actions={d.exposure.status === "partial" ? <Pill tone="neutral" small>Population and cropland only</Pill> : <Pill tone="dry" small>Data gap</Pill>}
+          >
+            <div className="card">
               <p>{d.exposure.text}</p>
               {d.exposure.rows.length > 0 && <ExposureTable rows={d.exposure.rows} />}
               {d.exposure.caveat && <p className="hint">{d.exposure.caveat}</p>}
@@ -460,51 +512,32 @@ export function Decisions() {
               {d.small && <p className="hint">{d.resolution_note}</p>}
               {d.exposure.sources && <p className="hint">Sources: {d.exposure.sources.join("; ")}.</p>}
             </div>
-          </div>
-
-          {d.exposure.status === "partial" && (
-            <div className="card">
-              <div className="dhead">
-                <h3>Where people and cropland are under each condition</h3>
-                <p className="hint">
-                  The cells behind the exposure counts{d.pcode === "ET" ? " for Ethiopia" : ` for ${d.name}`}, 0.25° each.
-                  Pick a rainfall condition and whether to show people or cropland.
-                </p>
+            {d.exposure.status === "partial" && (
+              <div className="card exposure-map-card">
+                <div className="dhead">
+                  <h4>Where people and cropland are under each condition</h4>
+                  <p className="hint">
+                    The cells behind the exposure counts{d.pcode === "ET" ? " for Ethiopia" : ` for ${d.name}`}, 0.25° each.
+                    Pick a rainfall condition and whether to show people or cropland.
+                  </p>
+                </div>
+                <ExposureMap pcode={d.pcode} onPick={pick} />
               </div>
-              <ExposureMap pcode={d.pcode} onPick={pick} />
-            </div>
-          )}
+            )}
+          </Section>
 
-          <div className="card">
-            <div className="dhead">
-              <h3>What has changed</h3>
-              <p className="hint">The latest entries in the alerts feed{d.pcode === "ET" ? "" : ` for ${d.name}`}.</p>
-            </div>
-            {d.changes.length ? (
-              <ul className="change-list">
-                {d.changes.map((c) => (
-                  <li key={c.id}>
-                    <time dateTime={c.date}>{c.date.slice(0, 10)}</time>
-                    <span>
-                      <b>{c.title}</b>
-                      {c.preliminary && <> <Pill tone="outline" small>Preliminary data</Pill></>}
-                    </span>
+          <Section id="dec-confidence" title={t.secConfidence} hint="Low confidence does not mean low risk.">
+            <div className="card">
+              <ul className="conf-list">
+                {d.confidence.map((x) => (
+                  <li key={x.what}>
+                    <div><b>{x.what}</b> <Pill tone={CONF_TONE[x.status]} small>{x.label}</Pill></div>
+                    <p>{x.text}</p>
                   </li>
                 ))}
               </ul>
-            ) : <p>No recent alerts.</p>}
-            <p><Link to={`/dashboard/alerts${d.pcode === "ET" ? "" : `?region=${d.pcode}`}`}>All alerts and the Atom feed →</Link></p>
-          </div>
-
-          <Callout title="How to read this record.">
-            The concern level counts dry-stress signals already observed or expected for the rest of this season, each judged by the rule
-            shown under it; it sorts areas for attention and is not a probability of harm. Above-normal seasonal rain is not a flood
-            forecast, a rainfall deficit alone does not establish crop failure, and people living in a priority area are not all
-            affected. Signals are labelled by source: observed rainfall (CHIRPS), platform model estimates (end-of-season scenarios),
-            the historical ocean relationship (next-season odds from NMME's forecast of ENSO, or of the Indian Ocean Dipole for a season
-            where it has the better record) and official agencies (NOAA's ENSO status). These odds are not EMI's official outlook:
-            compare with EMI and ICPAC before acting. {d.resolution_note}
-          </Callout>
+            </div>
+          </Section>
         </div>
       )}
     </div>

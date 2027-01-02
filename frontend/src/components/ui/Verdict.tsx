@@ -12,6 +12,7 @@ export function Verdict({
   children,
   tone = "neutral",
   kicker,
+  detail,
   asOf,
   loading = false,
   label,
@@ -19,6 +20,8 @@ export function Verdict({
   children?: ReactNode;
   tone?: Tone;
   kicker?: string;
+  /** A small second line (counts, flags) under the sentence. */
+  detail?: ReactNode;
   /** A date already formatted for the reader. */
   asOf?: string;
   loading?: boolean;
@@ -38,6 +41,7 @@ export function Verdict({
           {children}
         </p>
       )}
+      {detail != null && !loading && <div className="verdict-detail">{detail}</div>}
       {asOf && !loading && <p className="verdict-asof">{m.asOf(asOf)}</p>}
     </section>
   );

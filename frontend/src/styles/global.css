@@ -175,11 +175,13 @@ a.tile:hover, a.tile:focus-visible { transform: translateY(-2px); box-shadow: va
 /* PageHeader */
 .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: start; margin-bottom: 18px; }
 .page-head-text { max-width: 74ch; }
+.page-head .head-actions { justify-content: flex-end; max-width: 440px; gap: 8px; }
+.page-head .head-actions a.btn { text-decoration: none; }
 .page-head h2 { font-size: 1.55rem; }
 .page-head-sum { margin-top: 8px; color: var(--ink-2); font-size: 1rem; }
 .page-head-meta { margin-top: 6px; font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
 .how-to { grid-column: 1 / -1; max-width: 86ch; }
-@media (max-width: 600px) { .page-head { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .page-head { grid-template-columns: minmax(0, 1fr); } .page-head .head-actions { justify-content: flex-start; max-width: none; } }
 .how-to > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.86rem; font-weight: 600; color: var(--accent); list-style: none; }
 .how-to > summary::-webkit-details-marker, .control-more > summary::-webkit-details-marker { display: none; }
 /* A small arrow that turns down when open. */
@@ -193,6 +195,7 @@ a.tile:hover, a.tile:focus-visible { transform: translateY(-2px); box-shadow: va
 .verdict { --tone: var(--neutral-ev); margin: 0 0 18px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--hairline); border-left: 4px solid var(--tone); border-radius: var(--radius); }
 .verdict-text { font-family: var(--serif); font-size: 1.14rem; line-height: 1.45; color: var(--ink); }
 .verdict-text .chip { margin-right: 10px; vertical-align: 2px; font-family: var(--sans); }
+.verdict-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 0.84rem; color: var(--ink-2); }
 .verdict-asof { margin-top: 6px; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
 .verdict-wait { min-height: 1.45em; border-radius: 6px; background: linear-gradient(90deg, var(--surface-3), var(--surface-2), var(--surface-3)); background-size: 200% 100%; animation: verdict-wait 1.4s ease-in-out infinite; }
 @keyframes verdict-wait { from { background-position: 100% 0; } to { background-position: -100% 0; } }
@@ -218,6 +221,8 @@ a.tile:hover, a.tile:focus-visible { transform: translateY(-2px); box-shadow: va
 html:has(.section-nav) { --secnav-h: 50px; }
 
 /* ControlBar: "More options", and the phone sheet */
+/* Space between a tab's controls (ControlBar) and what follows them. */
+.ui-controls { margin-bottom: 16px; }
 .control-more { flex: 1 1 100%; border-top: 1px solid var(--hairline); padding-top: 12px; }
 .control-more > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-size: 0.84rem; font-weight: 600; color: var(--accent); }
 .control-more-body { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-end; margin-top: 14px; }
@@ -1161,6 +1166,15 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .regions-table tbody tr:hover { background: var(--hairline); }
 .regions-table tr.selected { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .regions-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.region-legend { margin-top: 10px; }
+.source-note { margin-top: 14px; font-size: 0.8rem; color: var(--muted); max-width: 110ch; }
+.regions-table .col-odds { min-width: 170px; }
+.regions-table td.col-nowrap { white-space: nowrap; }
+/* The region names stay in view while the wide table scrolls sideways. */
+.regions-table.sticky-first th:first-child, .regions-table.sticky-first td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--hairline); }
+.regions-table.sticky-first th:first-child { z-index: 2; }
+.regions-table.sticky-first tbody tr:hover td:first-child { background: color-mix(in srgb, var(--hairline) 100%, var(--surface)); }
+.regions-table.sticky-first tr.selected td:first-child { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .spi-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; outline: 1px solid var(--hairline); }
 @media (max-width: 1000px) { .regions-top { grid-template-columns: 1fr; } }
 
@@ -1200,11 +1214,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .rel-card .rel-ocean { margin: 0 0 8px; }
 
 /* Alerts tab */
-.alerts-subscribe { display: flex; align-items: center; gap: 16px; margin: 18px 0 8px; padding: 16px 20px; }
-.alerts-subscribe > svg { width: 26px; height: 26px; color: var(--accent); flex: none; }
-.alerts-subscribe-text { flex: 1; min-width: 0; font-size: 0.92rem; }
 .alerts-url { display: block; margin-top: 6px; font-size: 0.8rem; color: var(--ink-2); overflow-wrap: anywhere; }
-.alerts-subscribe-actions { display: flex; gap: 8px; flex: none; }
 .alerts-list { margin-top: 12px; }
 .alerts-list ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .alerts-month { font-size: 0.95rem; font-family: var(--sans); color: var(--ink-2); margin: 22px 0 10px; }
@@ -1214,25 +1224,19 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .alerts-entry a { font-size: 0.85rem; }
 .alerts-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-2); }
 .alerts-meta time { font-variant-numeric: tabular-nums; min-width: 84px; }
-@media (max-width: 720px) {
-  .alerts-subscribe { flex-wrap: wrap; }
-  .alerts-subscribe-actions { width: 100%; }
-}
-.alerts-subscribe-actions a.btn { text-decoration: none; }
+/* Alerts as a timeline: a line down the left, a dot per alert in its tone. */
+.alerts-filter { margin: 14px 0 4px; }
+.tone-ocean { --tone: var(--accent); }
+.alerts-timeline ol { position: relative; padding-left: 26px; }
+.alerts-timeline ol::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--hairline); }
+.alerts-timeline .alerts-entry { position: relative; }
+.alerts-timeline .alerts-entry::before { content: ""; position: absolute; left: -25px; top: 20px; width: 12px; height: 12px; border-radius: 50%; background: var(--tone, var(--neutral-ev)); box-shadow: 0 0 0 3px var(--page); }
+.alerts-timeline .alerts-month { margin-left: 26px; }
 
 /* ---- Decisions tab ------------------------------------------------------ */
 :root { --level-none: #f6f1e4; }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --level-none: #3b3a33; } }
 :root[data-theme="dark"] { --level-none: #3b3a33; }
-.decision-dates { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 18px; margin-bottom: 14px; font-size: 0.84rem; }
-.decision-dates dt { font-size: 0.72rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
-.decision-dates dd { margin: 2px 0 0; color: var(--ink); }
-.decision-head { border-left: 5px solid var(--hairline); margin-bottom: 16px; }
-.decision-head h3 { font-family: var(--sans); font-size: 1.12rem; font-weight: 700; line-height: 1.4; margin: 10px 0 8px; }
-.decision-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.decision-useful { background: var(--surface-3); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.9rem; line-height: 1.5; }
-.decision-head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.decision-head-actions a.btn { text-decoration: none; }
 .level-chip { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 0.84rem; white-space: nowrap; }
 .level-chip.big { font-size: 1rem; }
 .level-chip .swatch, .decision-legend .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border); flex: none; }
@@ -1248,12 +1252,12 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .decision-table td { vertical-align: top; white-space: normal; }
 .decision-table .level-chip { margin-right: 4px; }
 .dhead { margin-bottom: 12px; }
-.dhead h3 { font-family: var(--sans); font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.dhead h3, .dhead h4 { font-family: var(--sans); font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .dhead .hint { font-size: 0.78rem; color: var(--muted); margin: 3px 0 0; }
 .decision-table tr.selected td { background: var(--accent-soft); }
 .timeline-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
 .timeline-grid > .card { margin: 0; }
-.timeline-col h3 { font-family: var(--sans); font-size: 1rem; font-weight: 700; }
+.timeline-col h4 { font-family: var(--sans); font-size: 1rem; font-weight: 700; }
 .sig-list { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .sig-row { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 0.84rem; }
 .sig-row.na { opacity: 0.62; }
@@ -1273,7 +1277,8 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .action-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .action-card { margin: 0; padding: 14px 16px; border-left: 4px solid var(--dry); }
 .action-card.opportunity { border-left-color: var(--wet); }
-.action-waiting .action-card { border-left-color: var(--hairline); opacity: 0.85; }
+/* Not triggered now: a dashed edge (and the "Monitoring" chip) tells them apart; no fading, which failed contrast. */
+.action-waiting:not(.action-more) .action-card { border-left: 4px dashed var(--neutral-ev); }
 .action-card h4 { font-size: 0.95rem; font-weight: 700; margin: 8px 0; line-height: 1.35; }
 .action-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .action-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.8rem; margin: 0; }
@@ -1282,6 +1287,7 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .action-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 0.8rem; }
 .action-stage .control-select { padding: 4px 8px; font-size: 0.8rem; }
 .action-waiting { margin-top: 14px; }
+.exposure-map-card { margin-top: 16px; }
 .action-waiting > summary { cursor: pointer; font-weight: 600; font-size: 0.86rem; color: var(--accent); margin-bottom: 10px; }
 .conf-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 0.84rem; }
 .conf-list p { margin: 3px 0 0; color: var(--ink-2); line-height: 1.45; }
@@ -1303,7 +1309,6 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .swatch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: baseline; }
 @media (max-width: 760px) { .advisory-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .decision-table td.decision-people { white-space: nowrap; }
-.decision-exposure { font-size: 0.9rem; line-height: 1.5; margin: 0 0 10px; }
 .change-list { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
 .change-list li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; }
 .change-list time { color: var(--muted); font-variant-numeric: tabular-nums; }
