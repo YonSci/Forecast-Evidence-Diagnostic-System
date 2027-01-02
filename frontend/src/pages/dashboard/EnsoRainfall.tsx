@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
 import { useFetch } from "../../hooks/useFetch";
+import { useReducedMotion } from "../../hooks/useMediaQuery";
 import { SEASON_KIREMT } from "../../hooks/useSeasonParams";
 import { intOrNull, oneOf, useUrlPatch, useUrlPoint, useUrlState, yearsOrNull } from "../../hooks/useUrlState";
 import { ShareLink } from "../../components/ui/ShareLink";
@@ -16,6 +17,13 @@ import { renderRaster } from "../../lib/sstRaster";
 import { PROB_ABOVE_SCALE, PROB_BELOW_SCALE, RAIN_PCT_SCALE } from "../../lib/rainScales";
 import { signed } from "../../lib/oceanFormat";
 import { StatTile } from "../../components/ui/StatTile";
+import { ControlBar } from "../../components/ui/ControlBar";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Section } from "../../components/ui/Section";
+import { Verdict } from "../../components/ui/Verdict";
+import { useMsgs } from "../../i18n";
+import { common } from "../../i18n/tabs/common";
+import { evidence } from "../../i18n/tabs/evidence";
 
 type Metric = "pct" | "below" | "above";
 type EnsoChoice = EnsoPhase | "any";
@@ -66,6 +74,9 @@ export function EnsoRainfall() {
     return { years, label };
   }, [years, matchYear, season]);
   const mapRef = useRef<HTMLDivElement | null>(null);
+  const reduce = useReducedMotion();
+  const t = useMsgs(evidence);
+  const c0 = useMsgs(common);
 
   const params = explicit
     ? { season, years: explicit.years.join(",") }
@@ -88,14 +99,14 @@ export function EnsoRainfall() {
     setEnso(e);
     setIod(i);
     setMinStrength("weak");
-    mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [patch, setEnso, setIod, setMinStrength]);
+    mapRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [patch, setEnso, setIod, setMinStrength, reduce]);
   const mapAnalogs = useCallback((s: RainSeason, ys: number[], match: number) => {
     setSeason(s);
     patch({ years: yearsOrNull.format(ys), match: String(match) });
     setMetric("pct");
-    mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [patch, setSeason, setMetric]);
+    mapRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [patch, setSeason, setMetric, reduce]);
 
   const seasonShort = RAIN_SEASONS.find((x) => x.key === season)!.short;
   const filterText = explicit
@@ -106,23 +117,47 @@ export function EnsoRainfall() {
       ? "Rainfall vs the 1991–2020 normal (%); within ±10% left clear"
       : `Share of these years ${metric === "below" ? "below" : "above"} normal (%); the usual chance is 33%, so less is left clear`;
 
+  const e = c?.ethiopia;
+  const verdictTone = e ? (e.below > e.above ? "dry" : e.above > e.below ? "wet" : "neutral") : "neutral";
+  const placeName = hist.data?.where.label ?? (point ? t.thisLocation : t.ethAverage);
+  const summary = `${RAIN_SEASONS.find((x) => x.key === season)!.label} · ${explicit ? explicit.label : enso === "any" ? "Any ENSO" : enso}${!explicit && iod !== "any" ? ` · ${iod} IOD` : ""}`;
+
   return (
     <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>ENSO &amp; rainfall (observed)</h2>
-          <p className="sub">
-            What El Niño, La Niña and the Indian Ocean Dipole have meant for Ethiopia&apos;s rains in the past: observed CHIRPS rainfall
-            for every Belg, Kiremt and Bega season since 1981, grouped by that season&apos;s ENSO and IOD phase. Use it to see where and
-            how often a phase has brought a dry or wet season, then compare with the forecast tabs.
-          </p>
-        </div>
-        <div className="head-actions">
-          <ShareLink />
-        </div>
-      </div>
+      <PageHeader
+        title={t.rainTitle}
+        summary={t.rainSummary}
+        actions={<ShareLink />}
+        howTo={
+          <>
+            <p>
+              What El Niño, La Niña and the Indian Ocean Dipole have meant for Ethiopia&apos;s rains in the past: observed CHIRPS rainfall
+              for every Belg, Kiremt and Bega season since 1981, grouped by that season&apos;s ENSO and IOD phase. Use it to see where and
+              how often a phase has brought a dry or wet season, then compare with the forecast tabs.
+            </p>
+            <Callout title="How to read this page.">
+              These are observed past seasons, not a forecast. ENSO shifts the odds rather than deciding a season: even in El Niño Kiremts
+              some places were wet, and the Ethiopia average hides big regional differences, which is why the map and the per-location
+              view matter. Samples are small (roughly 7–16 seasons per phase since 1981), so treat percentages as how often something
+              happened. Use them alongside the NMME forecast on the other tabs and the official outlooks.
+            </Callout>
+          </>
+        }
+      />
 
-      <div className="control-bar sst-controls">
+      {comp.error ? null : !c || !e ? (
+        <Verdict loading />
+      ) : (
+        <Verdict
+          tone={verdictTone}
+          kicker={verdictTone === "dry" ? t.rainDrier : verdictTone === "wet" ? t.rainWetter : t.rainMixed}
+          detail={t.rainArea(e.area_mostly_below_pct, e.area_mostly_above_pct)}
+        >
+          {t.rainVerdict(filterText, Math.round(e.anom_pct), e.below, e.above, c.n)}
+        </Verdict>
+      )}
+
+      <ControlBar className="sst-controls" summary={summary}>
         <div className="control-field sst-control-narrow">
           <label>Season</label>
           <div className="scope-toggle" role="group" aria-label="Season">
@@ -135,7 +170,7 @@ export function EnsoRainfall() {
         </div>
         <div className={`control-field sst-control-narrow${explicit ? " is-disabled" : ""}`}>
           <label htmlFor="rain-enso">ENSO phase</label>
-          <select id="rain-enso" className="control-select" value={enso} disabled={!!explicit} onChange={(e) => setEnso(e.target.value as EnsoChoice)}>
+          <select id="rain-enso" className="control-select" value={enso} disabled={!!explicit} onChange={(ev) => setEnso(ev.target.value as EnsoChoice)}>
             <option value="El Niño">El Niño</option>
             <option value="La Niña">La Niña</option>
             <option value="Neutral">Neutral</option>
@@ -155,7 +190,7 @@ export function EnsoRainfall() {
         </div>
         <div className={`control-field sst-control-narrow${explicit ? " is-disabled" : ""}`}>
           <label htmlFor="rain-iod">IOD phase</label>
-          <select id="rain-iod" className="control-select" value={iod} disabled={!!explicit} onChange={(e) => setIod(e.target.value as IodChoice)}>
+          <select id="rain-iod" className="control-select" value={iod} disabled={!!explicit} onChange={(ev) => setIod(ev.target.value as IodChoice)}>
             <option value="any">Any</option>
             <option value="Positive">Positive</option>
             <option value="Neutral">Neutral</option>
@@ -172,17 +207,32 @@ export function EnsoRainfall() {
             ))}
           </div>
         </div>
+      </ControlBar>
+
+      {/* The one selection the map, the year strip and the analog finder all show. */}
+      <div className="rain-selection" aria-label={t.showing} role="group">
+        <span className="rain-selection-k">{t.showing}</span>
+        <span className="rain-selection-item">
+          <b>{t.seasons}:</b> {filterText}
+          {c && <> ({c.years.join(", ")})</>}
+          {explicit && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={clearExplicit}>
+              {t.backToFilter}
+            </button>
+          )}
+        </span>
+        <span className="rain-selection-item">
+          <b>{c0.place}:</b> {placeName}
+          {point && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPoint(null)}>
+              {t.backToEthiopia}
+            </button>
+          )}
+        </span>
+        {comp.loading && c && <span className="hint">{c0.updating}</span>}
       </div>
 
-      <div ref={mapRef} style={{ scrollMarginTop: 150 }}>
-        {explicit && (
-          <div className="rain-explicit">
-            Showing: <b>{explicit.label}</b> ({explicit.years.join(", ")}).{" "}
-            <button type="button" className="btn btn-sm" onClick={clearExplicit}>
-              Back to the ENSO / IOD filter
-            </button>
-          </div>
-        )}
+      <div ref={mapRef} className="rain-map-anchor">
         {comp.error ? (
           <div className="card map-empty-card">
             <p>{comp.error.includes("404") ? "No past seasons match this choice." : `Could not load the rainfall map (${comp.error}).`}</p>
@@ -192,20 +242,14 @@ export function EnsoRainfall() {
           <p className="hint">Loading rainfall…</p>
         ) : (
           <>
-            <div className="rain-summary">
-              <div className="rain-summary-text">
-                <b>{filterText}</b>: {c.n} year{c.n === 1 ? "" : "s"} with CHIRPS data ({c.years.join(", ")}).
-                {comp.loading && <span className="hint"> Updating…</span>}
-              </div>
-              <div className="rain-stats">
-                <StatTile value={`${signed(c.ethiopia.anom_pct, 0)}%`} label="Ethiopia average vs normal" />
-                <StatTile value={`${c.ethiopia.below} of ${c.n}`} label="below normal (Ethiopia average)" />
-                <StatTile value={`${c.ethiopia.above} of ${c.n}`} label="above normal (Ethiopia average)" />
-                <StatTile
-                  value={`${c.ethiopia.area_mostly_below_pct}% / ${c.ethiopia.area_mostly_above_pct}%`}
-                  label="of the rainy area: mostly below / mostly above normal"
-                />
-              </div>
+            <div className="rain-stats rain-stats-gap">
+              <StatTile value={`${signed(c.ethiopia.anom_pct, 0)}%`} label="Ethiopia average vs normal" />
+              <StatTile value={`${c.ethiopia.below} of ${c.n}`} label="below normal (Ethiopia average)" />
+              <StatTile value={`${c.ethiopia.above} of ${c.n}`} label="above normal (Ethiopia average)" />
+              <StatTile
+                value={`${c.ethiopia.area_mostly_below_pct}% / ${c.ethiopia.area_mostly_above_pct}%`}
+                label="of the rainy area: mostly below / mostly above normal"
+              />
             </div>
             <AnomalyLeafletMap
               showRegions
@@ -218,10 +262,10 @@ export function EnsoRainfall() {
               marker={point}
               emptyReason="No map for this choice."
             />
-            <div className="leaflet-map-card" style={{ marginTop: 10 }}>
+            <div className="leaflet-map-card map-legend-gap">
               <BinnedLegend scale={scale} title={legendTitle} format={metric === "pct" ? (v) => `${signed(v, 0)}%` : (v) => `${v}%`} />
             </div>
-            <p className="hint" style={{ marginTop: 6 }}>
+            <p className="hint map-note">
               Click anywhere on the map for that location&apos;s rainfall in every year below. Blank: sea, or the dry season there
               (normal under {c.min_clim_mm} mm). Hover for values.
             </p>
@@ -229,42 +273,28 @@ export function EnsoRainfall() {
         )}
       </div>
 
-      <div className="card-head" style={{ marginTop: 26 }}>
-        <h3>Every year at {hist.data?.where.label ?? (point ? "this location" : "Ethiopia average")}</h3>
-        {point && (
-          <button type="button" className="btn btn-sm" onClick={() => setPoint(null)}>
-            Back to the Ethiopia average
-          </button>
+      <Section id="rain-years" title={`Every year at ${hist.data?.where.label ?? (point ? "this location" : "Ethiopia average")}`}>
+        {hist.error ? (
+          <p className="hint">
+            {hist.error.includes("404") ? "This is the dry season at that location, or it's outside the map. Pick another point." : hist.error}
+          </p>
+        ) : hist.data ? (
+          <RainHistoryStrip
+            history={hist.data}
+            highlight={c?.years ?? []}
+            current={explicit ? null : { enso, iod }}
+            onPickCell={pickCell}
+          />
+        ) : (
+          <p className="hint">Loading…</p>
         )}
-      </div>
-      {hist.error ? (
-        <p className="hint">
-          {hist.error.includes("404") ? "This is the dry season at that location, or it's outside the map. Pick another point." : hist.error}
-        </p>
-      ) : hist.data ? (
-        <RainHistoryStrip
-          history={hist.data}
-          highlight={c?.years ?? []}
-          current={explicit ? null : { enso, iod }}
-          onPickCell={pickCell}
-        />
-      ) : (
-        <p className="hint">Loading…</p>
-      )}
+      </Section>
 
-      <div className="card-head" style={{ marginTop: 30 }}>
-        <h3>Past years most like this one</h3>
-        <span className="hint">Matched on the recent ENSO path (ONI)</span>
-      </div>
-      <AnalogFinder onMap={mapAnalogs} />
+      <Section id="rain-analogs" title="Past years most like this one" hint="Matched on the recent ENSO path (ONI)">
+        <AnalogFinder onMap={mapAnalogs} shown={explicit && matchYear ? { season, years: explicit.years } : null} />
+      </Section>
 
-      <Callout title="How to read this page.">
-        These are observed past seasons, not a forecast. ENSO shifts the odds rather than deciding a season: even in El Niño Kiremts
-        some places were wet, and the Ethiopia average hides big regional differences, which is why the map and the per-location
-        view matter. Samples are small (roughly 7–16 seasons per phase since 1981), so treat percentages as how often something
-        happened. Use them alongside the NMME forecast on the other tabs and the official outlooks.
-      </Callout>
-      <p className="hint">
+      <p className="hint source-note">
         Sources: rainfall {c?.source ?? "CHIRPS v3.0"} (data through {c?.last_month ?? "—"}); ENSO phase per season from NOAA CPC&apos;s
         ONI (see the Oceanic Drivers tab); IOD phase from the season-mean Dipole Mode Index (ERSSTv5, 1982 on, ±0.4 °C). The Ethiopia
         average is area-weighted over the parts of the country where the season is a rainy one.

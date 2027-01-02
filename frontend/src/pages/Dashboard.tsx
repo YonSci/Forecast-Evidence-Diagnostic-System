@@ -31,7 +31,6 @@ const GROUPS: Group[] = [
       { to: "drivers", label: "Oceanic drivers", icon: '<path d="M3 17l5-6 4 3 5-7 4 4"/><circle cx="21" cy="11" r="0.6"/><path d="M3 21h18"/>' },
       { to: "enso-outlook", label: "ENSO & IOD outlook", icon: '<path d="M3 12h4l3-7 4 14 3-7h4"/>' },
       { to: "enso-rainfall", label: "ENSO & rainfall", icon: '<path d="M7 16a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5 3.5 3.5 0 0 1 0 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>' },
-      { to: "matrix", label: "Evidence matrix", icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' },
       { to: "track-record", label: "Track record", icon: '<path d="M4 12l4 4 8-9"/><path d="M14 17h6M17 14v6"/>' },
     ],
   },
@@ -51,6 +50,7 @@ const GROUPS: Group[] = [
     tabs: [
       { to: "maps", label: "Maps & diagnostics", icon: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 4-5 5 4"/>' },
       { to: "methodology", label: "Methodology & data", icon: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' },
+      { to: "matrix", label: "Kiremt 2026 case study", icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' },
     ],
   },
 ];

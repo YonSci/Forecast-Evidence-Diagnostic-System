@@ -3,6 +3,8 @@ import { listText } from "../../lib/format";
 import { ChartFrame } from "../charts/ChartFrame";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useFetch } from "../../hooks/useFetch";
+import { useMsgs } from "../../i18n";
+import { evidence } from "../../i18n/tabs/evidence";
 import type { RainAnalogs, RainSeason } from "../../api/rainfall";
 import { phaseFill, phaseName } from "../../lib/ensoStyle";
 import { signed } from "../../lib/oceanFormat";
@@ -17,8 +19,19 @@ const TERC = { [-1]: "below normal", 0: "near normal", 1: "above normal" } as Re
  * what their next two seasons brought. "Map" hands those seasons' years to
  * the rainfall map above.
  */
-/** onMap(season, years, matchYear): map that season in the years that best match matchYear's ENSO path. */
-export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: number[], matchYear: number) => void }) {
+/**
+ * onMap(season, years, matchYear): map that season in the years that best
+ * match matchYear's ENSO path. `shown` is the set the map shows now, if it is
+ * one of these, so its button says so.
+ */
+export function AnalogFinder({
+  onMap,
+  shown = null,
+}: {
+  onMap: (season: RainSeason, years: number[], matchYear: number) => void;
+  shown?: { season: RainSeason; years: number[] } | null;
+}) {
+  const t = useMsgs(evidence);
   const [win, setWin] = useState(6);
   const [k, setK] = useState(5);
   const { data, error, loading } = useFetch<RainAnalogs>("/api/rainfall/analogs", { window: String(win), k: String(k) });
@@ -41,7 +54,7 @@ export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: num
 
   return (
     <div className="card analog-card">
-      <div className="control-bar sst-controls" style={{ border: "none", padding: 0, background: "none" }}>
+      <div className="control-bar sst-controls analog-controls">
         <div className="control-field sst-control-narrow">
           <label>Match the last</label>
           <div className="chip-toggle" role="group" aria-label="Months of ONI to match">
@@ -145,20 +158,22 @@ export function AnalogFinder({ onMap }: { onMap: (season: RainSeason, years: num
           <div className="analog-actions">
             {data.upcoming.map((u, idx) => {
               const ys = data.analogs.map((a) => a.next[idx].year).filter((y) => y >= 1981);
+              const on = shown != null && shown.season === u.season && shown.years.join(",") === ys.join(",");
               return (
                 <button
                   key={u.season}
                   type="button"
-                  className="btn btn-sm"
+                  className={`btn btn-sm${on ? " btn-on" : ""}`}
+                  aria-pressed={on}
                   disabled={!ys.length}
                   onClick={() => onMap(u.season, ys, data.current.year)}
                 >
-                  Map the next {u.season_label.split(" ")[0]} of these years ({ys.join(", ")})
+                  Map the next {u.season_label.split(" ")[0]} of these years ({ys.join(", ")}){on && <> · {t.onTheMap}</>}
                 </button>
               );
             })}
           </div>
-          <p className="hint" style={{ marginTop: 8 }}>
+          <p className="hint analog-method">
             {data.method} Upcoming seasons for {data.current.year}: {data.upcoming.map((u) => `${u.season_label} ${u.year}`).join(", ")}. A
             handful of past years is a rough guide only; read it next to the official outlooks.
           </p>

@@ -14,6 +14,14 @@ export interface NavItem {
  * that appear later (once their data loads) are picked up as they come, as
  * the one in view is worked out from the page's positions on each scroll.
  */
+/** Open a disclosure that is the target, or is marked to open inside it, so a jump lands on its content. */
+function openIn(el: HTMLElement) {
+  if (el instanceof HTMLDetailsElement) el.open = true;
+  el.querySelectorAll<HTMLDetailsElement>("details[data-open-on-jump]").forEach((d) => {
+    d.open = true;
+  });
+}
+
 export function SectionNav({ items }: { items: NavItem[] }) {
   const m = useT();
   const reduce = useReducedMotion();
@@ -54,6 +62,26 @@ export function SectionNav({ items }: { items: NavItem[] }) {
     };
   }, [ids]);
 
+  // Opened from a link that names a section (…#id): wait for it to be drawn
+  // (its data may still be loading), open it if it is closed, and go there.
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id || !ids.split(" ").includes(id)) return;
+    let tries = 0;
+    let timer = 0;
+    const go = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        openIn(el);
+        el.scrollIntoView({ block: "start" });
+        return;
+      }
+      if (++tries < 60) timer = window.setTimeout(go, 150);
+    };
+    go();
+    return () => window.clearTimeout(timer);
+  }, [ids]);
+
   // On a phone the row scrolls sideways: keep the marked link in sight.
   useEffect(() => {
     const nav = navRef.current;
@@ -68,6 +96,7 @@ export function SectionNav({ items }: { items: NavItem[] }) {
     const el = document.getElementById(id);
     if (!el) return;
     ev.preventDefault();
+    openIn(el);
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     if (el.hasAttribute("tabindex")) el.focus({ preventScroll: true });
     // Keep the choices in the address and add the section, so the link can be shared.

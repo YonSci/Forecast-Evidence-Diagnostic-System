@@ -9,6 +9,9 @@ import type { DivergingDatum } from "../../components/charts/DivergingBarChart";
 import { Pill, directionTone } from "../../components/ui/Pill";
 import { Callout } from "../../components/ui/Callout";
 import { fmt, sign, titleCase } from "../../lib/format";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useMsgs } from "../../i18n";
+import { evidence } from "../../i18n/tabs/evidence";
 
 type SortKey = keyof EvidenceRow;
 const PERIODS = ["Jun", "Jul", "Aug", "Sep", "JJA", "JJAS"];
@@ -26,6 +29,7 @@ const SOURCES: Codec<Record<string, boolean>> = {
 };
 
 export function EvidenceMatrix() {
+  const t = useMsgs(evidence);
   const { data: summary } = useFetch<EvidenceSummaryRow[]>("/api/evidence/summary");
   // All kept in the address, so a shared link opens this view.
   const [search, setSearch] = useUrlState("q", text);
@@ -72,20 +76,19 @@ export function EvidenceMatrix() {
 
   return (
     <div className="tabpanel">
-      <div className="panel-head outlook-head">
-        <div>
-          <h2>Integrated evidence matrix</h2>
-          <p className="sub">
+      <PageHeader
+        title={t.mxTitle}
+        summary={t.mxSummary}
+        actions={<ShareLink />}
+        howTo={
+          <p>
             Every diagnostic scored on one framework: NMME anomaly evidence carries full weight (1.0), CFSv2 raw
             dynamical fields carry reduced weight (0.5, or 0.25 for context-only fields) because they are not yet
             bias-corrected to an anomaly, and ERA5 climatology is informational context only (weight 0.0) &mdash; it
             describes the normal circulation, not the 2026 anomaly.
           </p>
-        </div>
-        <div className="head-actions">
-          <ShareLink />
-        </div>
-      </div>
+        }
+      />
 
       <Callout tone="warn" title="Historical case study: Kiremt 2026, not live evidence">
         These {matrix?.length ?? 408} rows come from the May 2026 NMME run and the June 2026 CFSv2 run for June–September 2026. They are
@@ -94,7 +97,7 @@ export function EvidenceMatrix() {
         side. For the current outlook, see the ENSO &amp; IOD outlook, Decisions and Track record tabs.
       </Callout>
 
-      <div className="chart-card" style={{ marginBottom: 26 }}>
+      <div className="chart-card matrix-chart">
         <div className="card-head">
           <h3>Weighted evidence score by period</h3>
           <span className="hint">positive = dry-support, negative = wet-support</span>
@@ -106,8 +109,8 @@ export function EvidenceMatrix() {
         </div>
       </div>
 
-      <div className="table-scroll" style={{ marginBottom: 32 }} tabIndex={0} role="region" aria-label="Weighted evidence score by period">
-        <table className="data-table" style={{ minWidth: 900 }}>
+      <div className="table-scroll matrix-summary" tabIndex={0} role="region" aria-label="Table of weighted evidence score by period">
+        <table className="data-table">
           <thead>
             <tr>
               <th>Period</th>
@@ -137,7 +140,7 @@ export function EvidenceMatrix() {
         </table>
       </div>
 
-      <h3 style={{ marginBottom: 14, fontSize: "1.05rem", fontFamily: "var(--sans)" }}>Full evidence matrix</h3>
+      <h3 className="matrix-full-head">Full evidence matrix</h3>
       <div className="table-toolbar">
         <input className="tt-input" aria-label="Search diagnostics" placeholder="Search diagnostic…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="tt-select" aria-label="Domain" value={domain} onChange={(e) => setDomain(e.target.value)}>

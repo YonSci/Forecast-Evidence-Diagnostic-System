@@ -166,7 +166,7 @@ export const am: Messages = {
   tab_drivers: "የውቅያኖስ አንቀሳቃሾች",
   "tab_enso-outlook": "የኤንሶና የIOD ትንበያ",
   "tab_enso-rainfall": "ኤንሶና ዝናብ",
-  tab_matrix: "የማስረጃ ሰንጠረዥ",
+  tab_matrix: "የክረምት 2026 ጉዳይ ጥናት",
   "tab_track-record": "ያለፈ ትክክለኛነት",
   tab_season: "ወቅቱ እስካሁን",
   tab_onset: "የዝናብ መጀመሪያ",

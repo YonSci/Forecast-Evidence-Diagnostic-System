@@ -216,7 +216,7 @@ export function NmmeTrack({ d, seasonShort, onArea }: { d: NmmeTrackData; season
       )}
       <details className="nmme-track-regions">
         <summary>All regions, {seasonShort} {d.first_year}–{d.last_year}</summary>
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="All regions">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="All regions, with NMME's odds">
           <table className="regions-table">
             <thead>
               <tr>

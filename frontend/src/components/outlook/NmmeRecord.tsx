@@ -54,12 +54,11 @@ function CallCell({ call, d, observed }: { call: SeasonCall | undefined; d: Reco
 }
 
 /**
- * NMME's track record for the IOD (DMI) or ENSO (Niño 3.4): every archived
- * multi-model-mean run since April 2018 against what came. Summary, the
- * forecast-vs-observed line at one lead, each year's calls for an Ethiopian
- * season, error and skill by lead, and how honest the chances were.
+ * The record in a few sentences: the typical error and how often the phase
+ * was named right, near and far ahead, and how often its calls came. Shown
+ * in the record's opening, or by the tab in its verdict.
  */
-export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
+export function NmmeRecordText({ d }: { d: Record_ }) {
   const [cool, , warm] = d.cats;
   const isIod = d.index === "dmi";
   const events = isIod ? "a positive or negative IOD" : `${d.names[warm]} or ${d.names[cool]}`;
@@ -67,6 +66,36 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
   const o = d.overall;
   const s1 = d.short_range;
   const s2 = d.long_range;
+  const springNames = d.spring_runs.map((m) => MONTHS[m - 1]);
+  return (
+    <>
+          <b>NMME&apos;s {d.label} forecasts, {d.runs} monthly runs from {monthLabel(d.first_run)} to {monthLabel(d.last_run)}</b>.
+          One to three months ahead, its 3-month value was typically within <b>{deg(s1?.rmse)}</b> of what came and it named the
+          phase ({phases}, at ±{d.threshold} °C) right{" "}
+          <b>{s1?.phase_right_pct ?? "–"}%</b> of the time; four to seven months ahead, {deg(s2?.rmse)} and {s2?.phase_right_pct ?? "–"}%.
+          When it gave {events} {d.call_min}% or more, that came <b>{o ? `${o.call_hits} of ${o.calls} times (${pct(o.call_hits, o.calls)})` : "–"}</b>.
+          {isIod && (
+            <span className="hint">
+              {" "}Runs started {springNames[0]}–{springNames[springNames.length - 1]} have to cross the Indian Ocean&apos;s spring
+              barrier: seven months ahead they were typically {deg(d.by_lead[6]?.spring?.rmse)} out, against{" "}
+              {deg(d.by_lead[6]?.rest?.rmse)} for the other runs.
+            </span>
+          )}
+    </>
+  );
+}
+
+/**
+ * NMME's track record for the IOD (DMI) or ENSO (Niño 3.4): every archived
+ * multi-model-mean run since April 2018 against what came. Summary, the
+ * forecast-vs-observed line at one lead, each year's calls for an Ethiopian
+ * season, error and skill by lead, and how honest the chances were.
+ */
+export function NmmeRecord({ d, lead, hideSummary = false }: { d: Record_; lead: number; hideSummary?: boolean }) {
+  const [cool, , warm] = d.cats;
+  const isIod = d.index === "dmi";
+  const events = isIod ? "a positive or negative IOD" : `${d.names[warm]} or ${d.names[cool]}`;
+  const o = d.overall;
   const l1 = d.by_lead[0]?.all;
   const l7 = d.by_lead[d.by_lead.length - 1]?.all;
   const atLead: RecordScore | null = d.by_lead.find((b) => b.lead === lead)?.all ?? null;
@@ -110,20 +139,11 @@ export function NmmeRecord({ d, lead }: { d: Record_; lead: number }) {
   return (
     <>
       <div className="rain-summary">
-        <div className="rain-summary-text">
-          <b>NMME&apos;s {d.label} forecasts, {d.runs} monthly runs from {monthLabel(d.first_run)} to {monthLabel(d.last_run)}</b>.
-          One to three months ahead, its 3-month value was typically within <b>{deg(s1?.rmse)}</b> of what came and it named the
-          phase ({phases}, at ±{d.threshold} °C) right{" "}
-          <b>{s1?.phase_right_pct ?? "–"}%</b> of the time; four to seven months ahead, {deg(s2?.rmse)} and {s2?.phase_right_pct ?? "–"}%.
-          When it gave {events} {d.call_min}% or more, that came <b>{o ? `${o.call_hits} of ${o.calls} times (${pct(o.call_hits, o.calls)})` : "–"}</b>.
-          {isIod && (
-            <span className="hint">
-              {" "}Runs started {springNames[0]}–{springNames[springNames.length - 1]} have to cross the Indian Ocean&apos;s spring
-              barrier: seven months ahead they were typically {deg(d.by_lead[6]?.spring?.rmse)} out, against{" "}
-              {deg(d.by_lead[6]?.rest?.rmse)} for the other runs.
-            </span>
-          )}
-        </div>
+        {!hideSummary && (
+          <div className="rain-summary-text">
+            <NmmeRecordText d={d} />
+          </div>
+        )}
         <div className="rain-stats">
           <StatTile value={deg(l1?.rmse)} label="typical error one month ahead (RMSE of the 3-month value)" />
           <StatTile value={deg(l7?.rmse)} label="typical error seven months ahead" />

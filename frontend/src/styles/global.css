@@ -183,10 +183,10 @@ a.tile:hover, a.tile:focus-visible { transform: translateY(-2px); box-shadow: va
 .how-to { grid-column: 1 / -1; max-width: 86ch; }
 @media (max-width: 760px) { .page-head { grid-template-columns: minmax(0, 1fr); } .page-head .head-actions { justify-content: flex-start; max-width: none; } }
 .how-to > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.86rem; font-weight: 600; color: var(--accent); list-style: none; }
-.how-to > summary::-webkit-details-marker, .control-more > summary::-webkit-details-marker { display: none; }
+.how-to > summary::-webkit-details-marker, .control-more > summary::-webkit-details-marker, .drivers-data > summary::-webkit-details-marker { display: none; }
 /* A small arrow that turns down when open. */
-.how-to > summary::before, .control-more > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
-.how-to[open] > summary::before, .control-more[open] > summary::before { transform: rotate(45deg); }
+.how-to > summary::before, .control-more > summary::before, .drivers-data > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.how-to[open] > summary::before, .control-more[open] > summary::before, .drivers-data[open] > summary::before { transform: rotate(45deg); }
 .how-to-body { margin-top: 10px; padding: 14px 18px; background: var(--surface-3); border-radius: var(--radius); font-size: 0.92rem; color: var(--ink-2); line-height: 1.55; }
 .how-to-body > * + * { margin-top: 10px; }
 .how-to-body .callout { margin: 10px 0 0; }
@@ -765,8 +765,6 @@ table.heat-table { border-collapse: separate; border-spacing: 2px; font-family: 
 @media (max-width: 760px) { .enso-steps { grid-template-columns: repeat(3, 1fr); row-gap: 12px; } .enso-steps::before { display: none; } }
 
 /* ENSO & Rainfall tab (pages/dashboard/EnsoRainfall.tsx, components/rainfall/*) */
-.rain-explicit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.86rem; margin: 4px 0 12px; padding: 10px 14px;
-  border: 1px solid var(--hairline); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); }
 .rain-summary { margin: 4px 0 12px; }
 .rain-summary-text { font-size: 0.88rem; color: var(--ink-2); margin-bottom: 10px; }
 .rain-summary-text b { color: var(--ink); }
@@ -809,11 +807,6 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .csv-group-sep { color: var(--muted); }
 .csv-link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .csv-link:hover { text-decoration-thickness: 2px; }
-.outlook-toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; margin: -10px 0 22px; }
-.outlook-toc a { color: var(--accent); text-decoration: none; }
-.outlook-toc a:hover { text-decoration: underline; }
-.outlook-section { margin-bottom: 34px; }
-.outlook-section > .card-head h3 { font-size: 1.12rem; }
 .outlook-section .hint, .briefing .hint, .sst-anim .hint { font-size: 0.8rem; color: var(--muted); }
 .outlook-section p.hint { line-height: 1.5; }
 
@@ -1167,6 +1160,35 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
 .regions-table tr.selected { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .regions-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .region-legend { margin-top: 10px; }
+/* Evidence group (Phase 3): sub-headings inside a Section, the closed Data
+   block, the one "Showing" line of ENSO & rainfall, Track record's view switch. */
+.ui-section .sub-head { margin-top: 26px; }
+.ui-section > .sub-head:first-of-type, .drivers-data > .sub-head:first-of-type { margin-top: 16px; }
+.ui-section .sub-head h4 { font-size: 0.95rem; font-family: var(--sans); font-weight: 700; }
+.drivers-seed { margin-top: 8px; }
+.drivers-status + .verdict, .drivers-seed + .verdict { margin-top: 14px; }
+.drivers-chart { margin-bottom: 18px; }
+.drivers-latest { margin-bottom: 8px; }
+.drivers-data > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--accent); list-style: none; padding: 10px 0; }
+.drivers-data .source-note { overflow-wrap: anywhere; }
+.rain-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; font-size: 0.86rem; margin: 0 0 14px; padding: 10px 14px;
+  border: 1px solid var(--hairline); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); }
+.rain-selection-k { font-size: 0.72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rain-selection-item { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.rain-map-anchor { scroll-margin-top: calc(var(--sticky-top, 0px) + 12px); }
+.rain-stats-gap { margin-bottom: 14px; }
+.map-legend-gap { margin-top: 10px; }
+.map-note { margin-top: 6px; }
+.analog-controls { border: none; padding: 0; background: none; }
+.analog-method { margin-top: 8px; }
+.btn.btn-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.view-switch { margin: 0 0 16px; }
+.ui-anchor { margin-top: 30px; }
+.ui-anchor:focus { outline: none; }
+.matrix-chart { margin-bottom: 26px; }
+.matrix-summary { margin-bottom: 32px; }
+.matrix-summary .data-table { min-width: 900px; }
+.matrix-full-head { margin-bottom: 14px; font-size: 1.05rem; font-family: var(--sans); }
 .source-note { margin-top: 14px; font-size: 0.8rem; color: var(--muted); max-width: 110ch; }
 .regions-table .col-odds { min-width: 170px; }
 .regions-table td.col-nowrap { white-space: nowrap; }
@@ -1423,8 +1445,6 @@ table.odds-table { border-collapse: separate; border-spacing: 3px; width: 100%; 
   .sig-rule > summary { padding-block: 6px; margin-block: -3px -6px; } /* keeps its 3 px top gap */
   .enso-chip { padding-block: 7px; }
   details > summary { padding-block: 5px; }
-  .outlook-toc { row-gap: 12px; }
-  .outlook-toc a { padding-block: 6px; margin-block: -6px; }
   input[type="range"] { min-height: 32px; }
 }
 /* ---- Phones: nothing wider than the screen --------------------------------

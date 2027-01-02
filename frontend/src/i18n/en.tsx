@@ -42,7 +42,7 @@ export const en = {
   tab_drivers: "Oceanic drivers",
   "tab_enso-outlook": "ENSO & IOD outlook",
   "tab_enso-rainfall": "ENSO & rainfall",
-  tab_matrix: "Evidence matrix",
+  tab_matrix: "Kiremt 2026 case study",
   "tab_track-record": "Track record",
   tab_season: "Season so far",
   tab_onset: "Season onset",

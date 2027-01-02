@@ -13,6 +13,7 @@ import { EnsoTracker } from "../../components/drivers/EnsoTracker";
 import { EnsoEventCompare } from "../../components/drivers/EnsoEventCompare";
 import { EnsoAfterEvents } from "../../components/drivers/EnsoAfterEvents";
 import { useFetch } from "../../hooks/useFetch";
+import { useReducedMotion } from "../../hooks/useMediaQuery";
 import type { IndexSeries } from "../../components/charts/IndexHistoryChart";
 import { dayLabel, localDateTime, monthLabel, signed, timeAgo } from "../../lib/oceanFormat";
 import { mixFill } from "../../lib/contrast";
@@ -20,6 +21,12 @@ import { DownloadCsv } from "../../components/ui/DownloadCsv";
 import { ShareLink } from "../../components/ui/ShareLink";
 import type { Codec } from "../../hooks/useUrlState";
 import { oneOf, useUrlState } from "../../hooks/useUrlState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Section } from "../../components/ui/Section";
+import { SectionNav } from "../../components/ui/SectionNav";
+import { Verdict } from "../../components/ui/Verdict";
+import { useMsgs } from "../../i18n";
+import { evidence } from "../../i18n/tabs/evidence";
 
 // Re-read the cached indices this often while the page is open, so a month
 // published by the API's background updater appears without a reload.
@@ -164,7 +171,7 @@ function ChartCard({
   const prov = data.provisional;
   const visible = series.filter((s) => !hidden.has(s.key));
   return (
-    <div className="chart-card" style={{ marginBottom: 18 }}>
+    <div className="chart-card drivers-chart">
       <div className="card-head">
         <h3>{title}</h3>
         <span className="hint">
@@ -201,7 +208,7 @@ function LatestTable({ data }: { data: OceanIndices }) {
   const prov = data.provisional;
   const byKey = Object.fromEntries(data.indices.map((i) => [i.key, i]));
   return (
-    <div className="table-scroll" style={{ marginBottom: 8 }} tabIndex={0} role="region" aria-label="Latest index values">
+    <div className="table-scroll drivers-latest" tabIndex={0} role="region" aria-label="Latest index values">
       <table className="data-table">
         <thead>
           <tr>
@@ -319,11 +326,12 @@ export function OceanicDrivers() {
   const events = useFetch<EnsoEvents>("/api/drivers/enso-events");
   const [ensoSeason, setEnsoSeason] = useUrlState("season", ENSO_SEASON);
   const [pick, setPick] = useState<YearPick | null>(null);
-  const mapsRef = useRef<HTMLDivElement | null>(null);
+  const t = useMsgs(evidence);
+  const reduce = useReducedMotion();
   const pickYear = useCallback((year: number) => {
     setPick((p) => ({ year, n: (p?.n ?? 0) + 1 }));
-    mapsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+    document.getElementById("drv-maps")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [reduce]);
 
   const stopPolling = () => {
     if (pollRef.current) window.clearInterval(pollRef.current);
@@ -394,27 +402,38 @@ export function OceanicDrivers() {
     }, STATUS_POLL_MS);
   }, [status, load]);
 
-  const head = (
-    <div className="panel-head outlook-head">
-      <div>
-        <h2>Oceanic drivers (observed)</h2>
-        <p className="sub">
-          The current, observed state of ENSO and the Indian Ocean Dipole from NOAA, as context for the NMME forecast on the
-          other tabs. Unlike the Oceanic Evidence tab (model proxies from the NMME tmpsfc field), these are measured index
-          values, and the API re-checks NOAA for new data by itself.
-        </p>
-      </div>
-      <div className="head-actions">
-        <ShareLink />
-        <DownloadCsv name="ocean-indices" label="Download indices (CSV)" what="every monthly index value since 1982" />
-      </div>
-    </div>
+  const header = (
+    <PageHeader
+      title={t.drvTitle}
+      summary={t.drvSummary}
+      actions={
+        <>
+          <ShareLink />
+          <DownloadCsv name="ocean-indices" label="Download indices (CSV)" what="every monthly index value since 1982" />
+        </>
+      }
+      howTo={
+        <>
+          <p>
+            The current, observed state of ENSO and the Indian Ocean Dipole from NOAA, as context for the NMME forecast on the
+            other tabs. Unlike the Oceanic Evidence tab (model proxies from the NMME tmpsfc field), these are measured index
+            values, and the API re-checks NOAA for new data by itself.
+          </p>
+          <Callout title="Typical relevance for Ethiopia (climatological tendencies, not a forecast).">
+            El Niño tends to suppress Kiremt (JJAS) rainfall over northern, central and western Ethiopia, and La Niña tends to
+            favour it; that is why the evidence matrix counts an El Niño-like ocean as support for dry risk. The IOD&apos;s Kiremt
+            effect is spatially mixed, so the matrix gives it no weight. In Bega (OND), El Niño and a positive IOD tend to enhance
+            rainfall in southern and south-eastern Ethiopia.
+          </Callout>
+        </>
+      }
+    />
   );
 
   if (error && !data) {
     return (
       <div className="tabpanel">
-        {head}
+        {header}
         <Callout tone="warn" title="Observed ocean indices aren't available yet.">
           {error}. {status?.refreshing && "A check is running now; this page reloads when it finishes. "}
           The API downloads them from NOAA a few seconds after it starts (it needs internet access), or run{" "}
@@ -426,7 +445,8 @@ export function OceanicDrivers() {
   if (!data || !status) {
     return (
       <div className="tabpanel">
-        {head}
+        {header}
+        <Verdict loading />
         <p className="hint">Loading ocean indices…</p>
       </div>
     );
@@ -444,139 +464,158 @@ export function OceanicDrivers() {
         ? { tone: "wet", label: "Kiremt: supports wet" }
         : { tone: "neutral", label: "Kiremt: no ENSO push" };
   const iodKiremt: { tone: PillTone; label: string } = { tone: "outline", label: "Kiremt: mixed, context only" };
+  const alert = events.data?.alert;
 
   return (
     <div className="tabpanel">
-      {head}
+      {header}
 
       <StatusBar data={data} status={status} onRefresh={onRefresh} refreshing={refreshing} refreshMsg={refreshMsg} />
       {data.from_seed && (
-        <p className="hint" style={{ marginTop: 8 }}>
+        <p className="hint drivers-seed">
           Showing the snapshot bundled with this deploy; the server&apos;s own first NOAA check replaces it shortly after start-up.
         </p>
       )}
 
-      <div className="grid-2 drivers-states">
-        <StateCard
-          title="ENSO"
-          phase={enso.phase === "Neutral" ? "ENSO-neutral" : `${enso.phase} conditions`}
-          tone={ensoTone}
-          headline={`${enso.strength ? enso.strength[0].toUpperCase() + enso.strength.slice(1) + " · " : ""}Niño 3.4 ${enso.period}: ${signed(enso.value)} °C`}
-          lines={[
-            `3-month running mean vs the ±${enso.threshold} °C threshold; latest month ${signed(enso.latest_monthly)} °C.`,
-            enso.phase === "Neutral"
-              ? "Within the neutral range."
-              : `${enso.consecutive_seasons} consecutive overlapping season(s) beyond threshold${
-                  enso.episode_criterion_met ? ", which meets NOAA's 5-season episode criterion." : " (NOAA requires 5 for an episode)."
-                }`,
-          ]}
-          kiremt={ensoKiremt}
-        />
-        <StateCard
-          title="Indian Ocean Dipole"
-          phase={iod.phase === "Neutral" ? "IOD-neutral" : `${iod.phase} conditions`}
-          tone={iodTone}
-          headline={`DMI ${iod.period}: ${signed(iod.value)} °C`}
-          lines={[
-            `Monthly DMI vs the ±${iod.threshold} °C threshold${iod.phase === "Neutral" ? "." : `; ${iod.consecutive_months} consecutive month(s) beyond it.`}`,
-            iod.in_iod_season
-              ? "IOD events typically develop May–June and peak Sep–Nov."
-              : "Outside the usual IOD season (Dec–Apr): the dipole is not normally sustained then, so read with caution.",
-          ]}
-          kiremt={iodKiremt}
-        />
-      </div>
+      {/* Neutral tone: the ocean's state is not a rainfall call for every season. */}
+      <Verdict
+        kicker={alert?.status ?? (enso.phase === "Neutral" ? "ENSO-neutral" : enso.phase)}
+        detail={alert?.issued ? t.drvAlert(alert.status, dayLabel(alert.issued)) : undefined}
+      >
+        {t.drvEnso(enso.phase, enso.strength, signed(enso.value), enso.period, enso.consecutive_seasons)}
+        {t.drvIod(iod.phase, signed(iod.value), iod.period)}
+      </Verdict>
+
+      <SectionNav
+        items={[
+          { id: "drv-now", label: t.navNow },
+          ...(events.data?.stage ? [{ id: "drv-event", label: t.navEvent }] : []),
+          { id: "drv-maps", label: t.navMaps },
+          { id: "drv-history", label: t.navHistory },
+          { id: "drv-data", label: t.navData },
+        ]}
+      />
+
+      <Section id="drv-now" title={t.drvNow}>
+        <div className="grid-2 drivers-states">
+          <StateCard
+            title="ENSO"
+            phase={enso.phase === "Neutral" ? "ENSO-neutral" : `${enso.phase} conditions`}
+            tone={ensoTone}
+            headline={`${enso.strength ? enso.strength[0].toUpperCase() + enso.strength.slice(1) + " · " : ""}Niño 3.4 ${enso.period}: ${signed(enso.value)} °C`}
+            lines={[
+              `3-month running mean vs the ±${enso.threshold} °C threshold; latest month ${signed(enso.latest_monthly)} °C.`,
+              enso.phase === "Neutral"
+                ? "Within the neutral range."
+                : `${enso.consecutive_seasons} consecutive overlapping season(s) beyond threshold${
+                    enso.episode_criterion_met ? ", which meets NOAA's 5-season episode criterion." : " (NOAA requires 5 for an episode)."
+                  }`,
+            ]}
+            kiremt={ensoKiremt}
+          />
+          <StateCard
+            title="Indian Ocean Dipole"
+            phase={iod.phase === "Neutral" ? "IOD-neutral" : `${iod.phase} conditions`}
+            tone={iodTone}
+            headline={`DMI ${iod.period}: ${signed(iod.value)} °C`}
+            lines={[
+              `Monthly DMI vs the ±${iod.threshold} °C threshold${iod.phase === "Neutral" ? "." : `; ${iod.consecutive_months} consecutive month(s) beyond it.`}`,
+              iod.in_iod_season
+                ? "IOD events typically develop May–June and peak Sep–Nov."
+                : "Outside the usual IOD season (Dec–Apr): the dipole is not normally sustained then, so read with caution.",
+            ]}
+            kiremt={iodKiremt}
+          />
+        </div>
+        {events.data?.stage && (
+          <>
+            <div className="card-head sub-head">
+              <h4>ENSO event tracker</h4>
+              <span className="hint">NOAA CPC ONI, weekly OISST Niño 3.4 and the official ENSO alert</span>
+            </div>
+            <EnsoTracker data={events.data} />
+          </>
+        )}
+      </Section>
 
       {events.data?.stage && (
-        <>
-          <div className="card-head" style={{ marginTop: 30 }}>
-            <h3>ENSO event tracker</h3>
-            <span className="hint">NOAA CPC ONI, weekly OISST Niño 3.4 and the official ENSO alert</span>
-          </div>
-          <EnsoTracker data={events.data} />
-
-          <div className="card-head" style={{ marginTop: 30 }}>
-            <h3>This event against past events</h3>
-            <span className="hint">ONI (3-month running mean of Niño 3.4), °C</span>
-          </div>
+        <Section id="drv-event" title={t.drvEvent} hint="ONI (3-month running mean of Niño 3.4), °C">
           <EnsoEventCompare data={events.data} />
-        </>
+        </Section>
       )}
 
-      <div className="card-head" style={{ marginTop: 30, scrollMarginTop: 150 }} ref={mapsRef}>
-        <h3>SST maps: this year against past events</h3>
-        <span className="hint">NOAA OISST v2.1, any week or month since Sept 1981</span>
-      </div>
-      <SstMapCompare events={events.data} season={ensoSeason} pick={pick} />
+      <Section id="drv-maps" title={t.drvMaps} hint="NOAA OISST v2.1, any week or month since Sept 1981">
+        <SstMapCompare events={events.data} season={ensoSeason} pick={pick} />
+      </Section>
 
-      <div className="card-head" style={{ marginTop: 30 }}>
-        <h3>Historical El Niño and La Niña years</h3>
-        <span className="hint">NOAA Oceanic Niño Index, Kiremt and Belg classified separately</span>
-      </div>
-      {events.data ? (
-        <>
-          <EnsoYears data={events.data} season={ensoSeason} onSeason={setEnsoSeason} onPickYear={pickYear} />
-          <div className="card-head" style={{ marginTop: 30 }}>
-            <h3>What usually followed</h3>
-            <span className="hint">The next Belg and Kiremt after past El Niño or La Niña Kiremts</span>
-          </div>
-          <EnsoAfterEvents data={events.data} />
-        </>
-      ) : events.error ? (
-        <p className="hint">The ENSO year list isn&apos;t available right now ({events.error}).</p>
-      ) : (
-        <p className="hint">Loading ENSO years…</p>
-      )}
-
-      <div className="card-head" style={{ marginTop: 30 }}>
-        <h3>Latest index values, {monthLabel(data.latest_month)}</h3>
-      </div>
-      <LatestTable data={data} />
-      {data.provisional && (
-        <p className="hint" style={{ marginBottom: 30 }}>
-          * Provisional: mean of {data.provisional.days} daily NOAA OISST v2.1 values ({dayLabel(data.provisional.first_day)}–
-          {dayLabel(data.provisional.through)}) against OISST&apos;s own 1991–2020 daily climatology. OISST and ERSSTv5 differ
-          slightly, so this can move by a few tenths when the official monthly value comes out (normally in the first week of
-          the next month).
-        </p>
-      )}
-
-      <div className="drivers-range-row">
-        <h3>Time series</h3>
-        <div className="chip-toggle" role="group" aria-label="Time range">
-          {RANGES.map((r) => (
-            <button key={r.label} className={range === r.months ? "on" : undefined} aria-pressed={range === r.months} onClick={() => setRange(r.months)}>
-              {r.label}
-            </button>
-          ))}
+      <Section id="drv-history" title={t.drvHistory} hint={t.drvHistoryHint}>
+        <div className="card-head sub-head">
+          <h4>Historical El Niño and La Niña years</h4>
+          <span className="hint">NOAA Oceanic Niño Index, Kiremt and Belg classified separately</span>
         </div>
-      </div>
-      <ChartCard data={data} title="ENSO: Niño regions" series={ENSO_SERIES} threshold={0.5} thresholdNote="= ±0.5 °C ENSO threshold" months={range} />
-      <ChartCard data={data} title="Indian Ocean Dipole" series={IOD_SERIES} threshold={0.4} thresholdNote="= ±0.4 °C IOD threshold (DMI)" months={range} />
+        {events.data ? (
+          <>
+            <EnsoYears data={events.data} season={ensoSeason} onSeason={setEnsoSeason} onPickYear={pickYear} />
+            <div className="card-head sub-head">
+              <h4>What usually followed</h4>
+              <span className="hint">The next Belg and Kiremt after past El Niño or La Niña Kiremts</span>
+            </div>
+            <EnsoAfterEvents data={events.data} />
+          </>
+        ) : events.error ? (
+          <p className="hint">The ENSO year list isn&apos;t available right now ({events.error}).</p>
+        ) : (
+          <p className="hint">Loading ENSO years…</p>
+        )}
 
-      <div className="card-head" style={{ marginTop: 30 }}>
-        <h3>Last 12 months</h3>
-        <span className="hint">
-          Anomaly °C vs {data.baseline}. Red = warmer than normal, blue = cooler; colour saturates at ±2.5 °C (Niño) and ±1.2 °C
-          (IOD). * = provisional.
-        </span>
-      </div>
-      <MonthlyGrid data={data} />
+        <div className="drivers-range-row sub-head">
+          <h4>Time series</h4>
+          <div className="chip-toggle" role="group" aria-label="Time range">
+            {RANGES.map((r) => (
+              <button key={r.label} className={range === r.months ? "on" : undefined} aria-pressed={range === r.months} onClick={() => setRange(r.months)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ChartCard data={data} title="ENSO: Niño regions" series={ENSO_SERIES} threshold={0.5} thresholdNote="= ±0.5 °C ENSO threshold" months={range} />
+        <ChartCard data={data} title="Indian Ocean Dipole" series={IOD_SERIES} threshold={0.4} thresholdNote="= ±0.4 °C IOD threshold (DMI)" months={range} />
+      </Section>
 
-      <Callout title="Typical relevance for Ethiopia (climatological tendencies, not a forecast).">
-        El Niño tends to suppress Kiremt (JJAS) rainfall over northern, central and western Ethiopia, and La Niña tends to
-        favour it; that is why the evidence matrix counts an El Niño-like ocean as support for dry risk. The IOD&apos;s Kiremt
-        effect is spatially mixed, so the matrix gives it no weight. In Bega (OND), El Niño and a positive IOD tend to enhance
-        rainfall in southern and south-eastern Ethiopia.
-      </Callout>
+      <Section id="drv-data" title={t.drvData}>
+        <details className="drivers-data" data-open-on-jump>
+          <summary>{t.drvDataOpen}</summary>
+          <div className="card-head sub-head">
+            <h4>Latest index values, {monthLabel(data.latest_month)}</h4>
+          </div>
+          <LatestTable data={data} />
+          {data.provisional && (
+            <p className="hint">
+              * Provisional: mean of {data.provisional.days} daily NOAA OISST v2.1 values ({dayLabel(data.provisional.first_day)}–
+              {dayLabel(data.provisional.through)}) against OISST&apos;s own 1991–2020 daily climatology. OISST and ERSSTv5 differ
+              slightly, so this can move by a few tenths when the official monthly value comes out (normally in the first week of
+              the next month).
+            </p>
+          )}
 
-      <p className="hint" style={{ overflowWrap: "anywhere" }}>
-        Sources: NOAA CPC monthly Niño indices (ERSSTv5); IOD West/East and DMI computed here from NOAA ERSSTv5 (area-weighted
-        box means, {data.baseline} calendar-month baseline); provisional month-to-date from NOAA OISST v2.1. ENSO state is
-        ONI-style (3-month running mean of Niño 3.4) but on the fixed {data.baseline} baseline, not CPC&apos;s re-centred one.
-        Cache generated {localDateTime(data.generated_at)}.
-        {data.warnings && data.warnings.length > 0 && <> Notes from the last check: {data.warnings.join(" ")}</>}
-      </p>
+          <div className="card-head sub-head">
+            <h4>Last 12 months</h4>
+            <span className="hint">
+              Anomaly °C vs {data.baseline}. Red = warmer than normal, blue = cooler; colour saturates at ±2.5 °C (Niño) and ±1.2 °C
+              (IOD). * = provisional.
+            </span>
+          </div>
+          <MonthlyGrid data={data} />
+
+          <p className="hint source-note">
+            Sources: NOAA CPC monthly Niño indices (ERSSTv5); IOD West/East and DMI computed here from NOAA ERSSTv5 (area-weighted
+            box means, {data.baseline} calendar-month baseline); provisional month-to-date from NOAA OISST v2.1. ENSO state is
+            ONI-style (3-month running mean of Niño 3.4) but on the fixed {data.baseline} baseline, not CPC&apos;s re-centred one.
+            Cache generated {localDateTime(data.generated_at)}.
+            {data.warnings && data.warnings.length > 0 && <> Notes from the last check: {data.warnings.join(" ")}</>}
+          </p>
+        </details>
+      </Section>
     </div>
   );
 }

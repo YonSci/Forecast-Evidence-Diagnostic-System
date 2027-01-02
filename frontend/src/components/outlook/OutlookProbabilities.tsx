@@ -4,6 +4,7 @@ import type { RainComposite } from "../../api/rainfall";
 import { useFetch } from "../../hooks/useFetch";
 import { COOL, WARM } from "../../lib/ensoStyle";
 import { signed, chancePct } from "../../lib/oceanFormat";
+import { likelyPhase, strongChance } from "../../lib/ensoOdds";
 
 const CATS: { key: "la_nina" | "neutral" | "el_nino"; name: string; fill: string; ink: string }[] = [
   { key: "la_nina", name: "La Niña", fill: COOL, ink: "#ffffff" },
@@ -40,12 +41,6 @@ export function ProbLegend() {
   );
 }
 
-/** Most likely category, if one has at least half the probability. */
-function likelyPhase(p: CategoryProbs): "El Niño" | "La Niña" | "Neutral" | null {
-  const best = [...CATS].sort((a, b) => p[b.key] - p[a.key])[0];
-  return p[best.key] >= 50 ? (best.name as "El Niño" | "La Niña" | "Neutral") : null;
-}
-
 function strengthFor(nino34: number | null): "weak" | "moderate" {
   return nino34 != null && Math.abs(nino34) >= 1.0 ? "moderate" : "weak";
 }
@@ -55,7 +50,7 @@ function SeasonCard({ s }: { s: OutlookEthiopiaSeason }) {
   const minStrength = phase && phase !== "Neutral" ? strengthFor(s.nino34) : "weak";
   const comp = useFetch<RainComposite>(phase ? "/api/rainfall/enso-composite" : null, phase ? { season: s.season, enso: phase, min_strength: minStrength } : undefined);
   const c = comp.data;
-  const strongPct = s.nino34 != null && s.nino34 >= 0 ? s.probs.strong_el_nino : s.probs.strong_la_nina;
+  const strongPct = strongChance(s);
   const link = phase ? `/dashboard/enso-rainfall?season=${s.season}&enso=${encodeURIComponent(phase)}&min_strength=${minStrength}` : "/dashboard/enso-rainfall";
   return (
     <div className="card outlook-season-card">
